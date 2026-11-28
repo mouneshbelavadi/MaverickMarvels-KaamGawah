@@ -20,8 +20,8 @@
 | **`M4`: Multilingual Voice** | Phase 4 | `PASS (LIVE MIC NOT RUN)` | Web Speech/TTS adapters (`voice/capabilities.ts`, `voice/speechAdapter.ts`), 11-state `voiceReducer`, `VoiceCapturePanel`, zero-autoplay `SpeechReadbackBar`, multilingual parser (`backend/app/services/parser.py`). See `docs/voice-capabilities.md` and `docs/phases/phase-4-report.md`. |
 | **`M5`: Resilience & Controls** | Phase 5 | `PASS (MOCKED MEDIA/SHARE; OFFLINE STT OMITTED)` | Versioned PWA shell cache (`public/sw.js` skipping `/api/*`, `/favicon.ico`, `/icons/icon.svg`), consent-gated recorder, 7-day IndexedDB queue, Share/Copy/Download recovery, Settings local clear. See `docs/phases/phase-5-report.md`. |
 | **`M6`: QA & Cold-Start** | Phase 6 | `PASS (LIVE MIC & MANUAL SCREEN READER NOT RUN)` | Closed `F01–F14, F17–F18` gaps (`F15` `NOT APPLICABLE`); fixed modal focus/inertness/subcodes/`F14` precedence/PWA icon/stale copy/bundle split; `59/59 pytest`; all 5 Playwright suites + clean disposable `git clone` keyless Docker cold-start (`Docker 29.4.3`, `F16` volume persistence across `restart` and `down`/`up`). See `docs/qa/*` and `docs/phases/phase-6-report.md`. |
-| **`M7`: Submission Assets** | Phase 7 | `NOT STARTED` | Needs finalized repo decision for public push, `<=180s` video demo script/recording, selectable-text PDF presentation deck, and public GitHub push. |
-| **`M8`: Final Readiness** | Phase 8 | `NOT STARTED` | Needs live portal deadline recheck (`29 Nov` vs `30 Nov`), logged-out link checks, independent teammate report completion, `docs/submission-checklist.md`, final team-lead submit. |
+| **`M7`: Submission Assets** | Phase 7 | `LOCAL ASSETS PASS (RECORDING / GITHUB PUSH / YOUTUBE UPLOAD PENDING)` | Finalized [README.md](../README.md), [repo-publication.md](submission/repo-publication.md), `2:50` (`170s`) [demo-video-script-and-guide.md](submission/demo-video-script-and-guide.md) (`INCOMPLETE` live human capture), `6` real UI PNGs in `docs/submission/assets/`, editable [kaamgawah-deck.html](submission/kaamgawah-deck.html), and verified 7-page selectable-text [kaamgawah-pitch-deck.pdf](submission/kaamgawah-pitch-deck.pdf) (`0` `U+FFFD` glyphs). Zero external push/upload run without authorization. See `docs/phases/phase-7-report.md`. |
+| **`M8`: Final Readiness** | Phase 8 | `NOT STARTED` | Needs live human demo recording + YouTube upload, team identity export if supplied, authorized public GitHub push + remote teammate clean clone check, live portal deadline recheck (`29 Nov` vs `30 Nov`), `docs/submission-checklist.md`, final team-lead submit. |
 
 ---
 
@@ -57,8 +57,9 @@
 
 ---
 
-## 5. Exact Prerequisites for `M7` (Submission Assets, Public Repo Push, Video & PDF)
+## 5. Exact Prerequisites for `M8` (Final Verification, Authorized Publishing & Single Submission)
 
-- *(Awaiting explicit user instruction before executing Phase 7.)*
-- Confirm public GitHub repository visibility & clean git history (`README.md` LOC metrics refreshed; temporary QA clone deleted).
-- Complete external/human items prior to final `M8` sign-off: consenting live speaker trials ([live-voice-and-speaker-protocol.md](qa/live-voice-and-speaker-protocol.md)), manual TalkBack/NVDA verification, independent remote teammate clone test ([independent-repro-kit.md](qa/independent-repro-kit.md)), <=180-second video recording, and selectable-text PDF pitch deck.
+- *(Awaiting explicit user instruction before executing Phase 8.)*
+- Complete live human voice + screen recording (`<=180s` per [demo-video-script-and-guide.md](submission/demo-video-script-and-guide.md)) and YouTube Public/Unlisted upload + logged-out playback verification.
+- Supply final team identity for [kaamgawah-deck.html](submission/kaamgawah-deck.html) -> re-run `python tests/build_submission_pdf.py` if replacing `PENDING TEAM DETAILS`.
+- Authorize & push public GitHub repo ([repo-publication.md](submission/repo-publication.md)) and record remote teammate clean-clone result ([independent-repro-kit.md](qa/independent-repro-kit.md)) alongside live portal (`29 Nov` vs `30 Nov`) & Round 2 statement check before single team-lead submission.

@@ -655,6 +655,7 @@ export function App() {
               marginBottom: "var(--kg-space-4)",
               padding: "var(--kg-space-3) var(--kg-space-4)",
               display: "flex",
+              flexDirection: "row",
               flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
