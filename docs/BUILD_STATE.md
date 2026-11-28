@@ -4,7 +4,7 @@
 **Last Updated:** 2026-11-28 (IST)  
 **Working Deadline:** `30 November 2026, 11:59 PM IST` (authenticated dashboard wording; conflicting `29 November` on public organizer page must be re-verified live before submission)  
 **Separate Round 2 Statement Compatibility:** `UNVERIFIED` (proceeding with KaamGawah under explicit user authorization; modular architecture retained)  
-**Current Revision:** Isolated local Git repository on `main` inside `c:\Users\moune\OneDrive\Desktop\kaamgawah`
+**Current Revision:** Release-candidate build audited & verified locally (`main`, `M6` QA complete; docs finalized below)
 
 ---
 
@@ -12,29 +12,28 @@
 
 | Stage / Milestone | Playbook Ref | Status | Gate Evidence / Key Artifacts |
 |---|---|---|---|
-| **Pre-Build Context & Readiness** | Context Load | `PASS` | Both source docs read completely; 10 read-only audit checks verified zero pre-existing code; [PHASE_BUILD_SUMMARY.md](file:///c:/Users/moune/OneDrive/Desktop/kaamgawah/PHASE_BUILD_SUMMARY.md) initialized. |
+| **Pre-Build Context & Readiness** | Context Load | `PASS` | Both source docs read completely; 10 read-only audit checks verified zero pre-existing code; [PHASE_BUILD_SUMMARY.md](../PHASE_BUILD_SUMMARY.md) initialized. |
 | **`M0`: Scope & Contracts** | Phase 0 | `PASS` | `docs/requirements.md`, `docs/architecture.md`, `docs/DECISIONS.md`, `docs/design-system.md`, `docs/voice-localization-plan.md`, `docs/roadmap-and-cut-plan.md`, `.gitignore`, 5 materialized skills in `.agents/skills/` with MIT/Apache-2.0 notices. |
-| **`M1`: Foundation & Docker** | Phase 1 | `LOCAL PASS (DOCKER RUNTIME NOT RUN)` | Built `Dockerfile`, root `docker-compose.yml` (`3000:8000`), `.dockerignore`, `.env.example`, `README.md`, FastAPI backend (`/api/health`, `/api/capabilities`, SQLite `001_initial_schema.sql`, JSON error envelope, SPA/API isolation), React+TS shell (`frontend/` + `package-lock.json`), `17/17` backend `pytest`, `tsc --noEmit` + `vite build`, `tests/smoke_e2e.py` Playwright Chromium (`320px/360px/390px/1280px`), `docker compose config -q` (`PASS`). Live Docker image build/start: **`NOT RUN`** (`dockerDesktopLinuxEngine` named pipe unavailable). |
-| **`M2`: Ledger & Reconciliation** | Phase 2 | `PASS` | Implemented integer-paise deterministic engine (`clock.py`, `money.py`, `reconciliation.py`), transactional SQLite ledger (`ledger.py`), demo seed (`seed.py`), strict Pydantic v2 DTOs (`schemas_ledger.py`), FastAPI routes (`orders`, `events`, `summary`, `demo`, `voice`), API fixtures (`tests/fixtures/`), and full integration suite (`52/52 pytest` passed + `SMOKE_E2E_PASSED`). See `docs/phases/phase-2-report.md`. |
-| **`M3`: Passbook UI** | Phase 3 | `PASS` | Connected responsive accessible React passbook (`SpeakHomeScreen`, `WorkPassbookScreen`, `EarningsScreen`, `SettingsScreen`, `SharedDraftReview`, `BatchSwitcherModal`) to real M2 SQLite APIs across `en-IN`, `hi-IN` (unreviewed), `ta-IN` (provisional). Verified `tsc --noEmit`, `vite build`, `smoke_e2e.py`, `phase3_ui_e2e.py` (canonical Lakshmi journey, failed-save key retention, `320–1280px` + `200%` text zoom), and `52/52 pytest`. See `docs/phases/phase-3-report.md`. |
-| **`M4`: Multilingual Voice** | Phase 4 | `PASS (LIVE MIC NOT RUN)` | Built capability-checked Web Speech/TTS adapters (`voice/capabilities.ts`, `voice/speechAdapter.ts`), 11-state `voiceReducer` (`voice/voiceStateMachine.ts`), localized voice copy (`i18n/voiceCopy.ts`), `VoiceCapturePanel`, `SpeechReadbackBar` (zero autoplay), and modular Hindi/Hinglish/Tamil/English deterministic parser (`backend/app/services/parser.py`). Verified `tsc --noEmit`, `vite build`, `57/57 pytest`, `phase3_ui_e2e.py`, and `phase4_voice_e2e.py` (`MOCKED_BROWSER_SPEECH_API`). Documented honest capability boundaries & live-mic protocol in `docs/voice-capabilities.md`. See `docs/phases/phase-4-report.md`. |
-| **`M5`: Resilience & Controls** | Phase 5 | `PASS (MOCKED MEDIA/SHARE; OFFLINE STT LIMITATION DOCUMENTED)` | Added versioned PWA shell cache (`public/sw.js` skipping `/api/*`), consent-gated recorder (`audioRecorder.ts`), 7-day bounded IndexedDB queue (`pendingQueue.ts`, `PendingQueuePanel.tsx`), upload STT client (`transcribeVoiceAudio`), unrelated/hedged-number parser guards, `ReceiptPreviewModal` native-share/download recovery, and Settings local cache clearing + storage/volume limits. Verified `tsc --noEmit`, `vite build`, `58/58 pytest`, `smoke_e2e.py`, `phase3_ui_e2e.py`, `phase4_voice_e2e.py`, and `phase5_resilience_e2e.py` (includes lost-response single-save idempotency & delete-during-upload race). Offline blob STT honestly omitted & documented. See `docs/phases/phase-5-report.md`. |
-| **`M6`: QA & Cold-Start** | Phase 6 | `NOT STARTED` | Needs `F01–F18` report, consenting speaker trials, live mic/TalkBack checks, independent clean-clone Docker run. |
-| **`M7`: Submission Assets** | Phase 7 | `NOT STARTED` | Needs finalized `README.md` LOC count, public GitHub push, ≤180s YouTube demo, selectable-text PDF deck. |
-| **`M8`: Final Readiness** | Phase 8 | `NOT STARTED` | Needs live portal recheck, logged-out link checks, `docs/submission-checklist.md`, team lead submit. |
+| **`M1`: Foundation & Docker** | Phase 1 | `PASS (VERIFIED IN M6 COLD-START)` | `Dockerfile` (`node:24-slim` -> `python:3.13-slim`, non-root `appuser`), root `docker-compose.yml` (`3000:8000`), `.dockerignore`, `.env.example`, `README.md`, FastAPI `/api/health` + `/api/capabilities`, SQLite `001_initial_schema.sql`, React+TS shell. |
+| **`M2`: Ledger & Reconciliation** | Phase 2 | `PASS` | Integer-paise deterministic engine (`clock.py`, `money.py`, `reconciliation.py`), transactional SQLite ledger (`ledger.py`), demo seed (`seed.py`), strict Pydantic v2 DTOs (`schemas_ledger.py`), FastAPI routes, API fixtures (`tests/fixtures/`). See `docs/phases/phase-2-report.md`. |
+| **`M3`: Passbook UI** | Phase 3 | `PASS` | Connected responsive accessible React passbook (`SpeakHomeScreen`, `WorkPassbookScreen`, `EarningsScreen`, `SettingsScreen`, `SharedDraftReview`, `BatchSwitcherModal`) across `en-IN`, `hi-IN` (unreviewed), `ta-IN` (provisional). See `docs/phases/phase-3-report.md`. |
+| **`M4`: Multilingual Voice** | Phase 4 | `PASS (LIVE MIC NOT RUN)` | Web Speech/TTS adapters (`voice/capabilities.ts`, `voice/speechAdapter.ts`), 11-state `voiceReducer`, `VoiceCapturePanel`, zero-autoplay `SpeechReadbackBar`, multilingual parser (`backend/app/services/parser.py`). See `docs/voice-capabilities.md` and `docs/phases/phase-4-report.md`. |
+| **`M5`: Resilience & Controls** | Phase 5 | `PASS (MOCKED MEDIA/SHARE; OFFLINE STT OMITTED)` | Versioned PWA shell cache (`public/sw.js` skipping `/api/*`, `/favicon.ico`, `/icons/icon.svg`), consent-gated recorder, 7-day IndexedDB queue, Share/Copy/Download recovery, Settings local clear. See `docs/phases/phase-5-report.md`. |
+| **`M6`: QA & Cold-Start** | Phase 6 | `PASS (LIVE MIC & MANUAL SCREEN READER NOT RUN)` | Closed `F01–F14, F17–F18` gaps (`F15` `NOT APPLICABLE`); fixed modal focus/inertness/subcodes/`F14` precedence/PWA icon/stale copy/bundle split; `59/59 pytest`; all 5 Playwright suites + clean disposable `git clone` keyless Docker cold-start (`Docker 29.4.3`, `F16` volume persistence across `restart` and `down`/`up`). See `docs/qa/*` and `docs/phases/phase-6-report.md`. |
+| **`M7`: Submission Assets** | Phase 7 | `NOT STARTED` | Needs finalized repo decision for public push, `<=180s` video demo script/recording, selectable-text PDF presentation deck, and public GitHub push. |
+| **`M8`: Final Readiness** | Phase 8 | `NOT STARTED` | Needs live portal deadline recheck (`29 Nov` vs `30 Nov`), logged-out link checks, independent teammate report completion, `docs/submission-checklist.md`, final team-lead submit. |
 
 ---
 
 ## 2. Frozen Stack & Local Toolchain Snapshot
 
-- **Stack Implemented (`M1`):** React `19.3.1` + TypeScript `7.0.2` (Vite `8.4.0`) compiled static frontend served from FastAPI `0.141.1` + Uvicorn `0.52.4` + Pydantic `2.13.5` + SQLite (`001_initial_schema.sql`).
-- **Verified Commands Run in `M5`:**
-  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; built `42` modules, `578.22 kB` JS + `34.55 kB` CSS).
-  - `python -m pytest backend/tests -v` — `PASS` (`58 passed, 0 failed`, including Phase 5 unrelated-draft preservation & hedged-number tests).
-  - `python tests/smoke_e2e.py` — `PASS` (`SMOKE_E2E_PASSED`).
-  - `python tests/phase3_ui_e2e.py` — `PASS` (`PHASE3_UI_E2E_PASSED`).
-  - `python tests/phase4_voice_e2e.py` — `PASS` (`PHASE4_VOICE_MOCKED_E2E_PASSED (MOCKED_BROWSER_SPEECH_API)`).
-  - `python tests/phase5_resilience_e2e.py` — `PASS` (`PHASE5_RESILIENCE_E2E_PASSED (MOCKED_MEDIA_AND_SHARE_APIS)`).
+- **Stack Implemented (`M1–M6`):** React `19.3.1` + TypeScript `7.0.2` (Vite `8.4.0`) compiled static frontend (`44` modules, split chunks <= `233.88 kB`) served from FastAPI `0.141.1` + Uvicorn `0.52.4` + Pydantic `2.13.5` + SQLite (`001_initial_schema.sql`).
+- **Original Authored Scope (`1074b93`):** `59` app source files (`28,935` total / `26,534` non-blank LOC) + `16` test/fixture files (`4,469` total / `3,981` non-blank LOC) + `12` config files (`368` / `338` LOC); adapted `.agents/skills/` (`13` files) & lockfile/docs tracked separately.
+- **Verified Commands Run in `M6`:**
+  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; `44` modules, `0` chunk-size warnings).
+  - `python -m pytest backend/tests -v` — `PASS` (`59 passed, 0 failed`).
+  - `python tests/smoke_e2e.py`, `phase3_ui_e2e.py`, `phase4_voice_e2e.py` (`MOCKED_BROWSER_SPEECH_API`), `phase5_resilience_e2e.py` (`MOCKED_MEDIA_AND_SHARE_APIS`), `phase6_qa_e2e.py` — ALL `PASS`.
+  - Clean disposable `git clone` keyless `docker compose -p kg_qa_coldstart up --build -d` (`Docker 29.4.3`, zero `.env`): verified `/api/health`, `/api/capabilities`, `503 /api/voice/transcribe`, `uid=999(appuser)`, `smoke_e2e.py`, `phase6_qa_e2e.py`, `restart` & `down`/`up` SQLite persistence, and `down -v` cleanup (`PASS`).
 
 ---
 
@@ -58,6 +57,8 @@
 
 ---
 
-## 5. Exact Prerequisites for `M5` (Resilience, Error Recovery, Privacy Controls & Optional Offline Helpers)
+## 5. Exact Prerequisites for `M7` (Submission Assets, Public Repo Push, Video & PDF)
 
-*(Awaiting explicit user instruction before executing Phase 5+.)*
+- *(Awaiting explicit user instruction before executing Phase 7.)*
+- Confirm public GitHub repository visibility & clean git history (`README.md` LOC metrics refreshed; temporary QA clone deleted).
+- Complete external/human items prior to final `M8` sign-off: consenting live speaker trials ([live-voice-and-speaker-protocol.md](qa/live-voice-and-speaker-protocol.md)), manual TalkBack/NVDA verification, independent remote teammate clone test ([independent-repro-kit.md](qa/independent-repro-kit.md)), <=180-second video recording, and selectable-text PDF pitch deck.
