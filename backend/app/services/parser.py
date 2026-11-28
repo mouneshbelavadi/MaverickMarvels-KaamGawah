@@ -1257,15 +1257,13 @@ def _resolve_target_order(
     canonical_text: str,
     original_text: str,
 ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    """Resolve target active order by explicit ID, contractor alias, work type, or single active."""
+    """Resolve target active order by explicit disambiguation, contractor/work-type filter, or active default."""
     from app.services.ledger import _fetch_order
 
-    if req.active_order_id is not None:
+    if req.active_order_id is not None and (req.conversation_context or {}).get(
+        "order_disambiguated"
+    ):
         return _fetch_order(conn, req.workspace_id, req.active_order_id), []
-    if not active_orders:
-        return None, []
-    if len(active_orders) == 1:
-        return active_orders[0], []
 
     combined_low = f"{original_text} {canonical_text}".lower()
     by_contractor = [
@@ -1280,18 +1278,34 @@ def _resolve_target_order(
     inferred_work_type = _extract_work_type(canonical_text)
     has_explicit_work_type = inferred_work_type != "piecework"
 
-    pool = by_contractor if by_contractor else active_orders
-    if len(pool) == 1:
-        return pool[0], []
+    # Explicit contractor or explicit work_type in speech takes priority over passive active_order_id:
+    # if it narrows to 1 batch, route there; if >=2 batches match the spoken filter, require disambiguation (F14).
+    if by_contractor:
+        if len(by_contractor) == 1:
+            return by_contractor[0], []
+        if has_explicit_work_type:
+            by_work = [o for o in by_contractor if str(o["work_type"]).lower() == inferred_work_type]
+            if len(by_work) == 1:
+                return by_work[0], []
+            if by_work:
+                return None, by_work
+        return None, by_contractor
 
     if has_explicit_work_type:
-        by_work = [o for o in pool if str(o["work_type"]).lower() == inferred_work_type]
+        by_work = [o for o in active_orders if str(o["work_type"]).lower() == inferred_work_type]
         if len(by_work) == 1:
             return by_work[0], []
-        if by_work:
+        if len(by_work) >= 2:
             return None, by_work
 
-    return None, pool
+    if req.active_order_id is not None:
+        return _fetch_order(conn, req.workspace_id, req.active_order_id), []
+    if not active_orders:
+        return None, []
+    if len(active_orders) == 1:
+        return active_orders[0], []
+
+    return None, active_orders
 
 
 def _resolve_delivery_date(

@@ -7,8 +7,8 @@
  * - Cleans prior shell caches on activate.
  */
 
-const SHELL_CACHE_NAME = "kaamgawah-shell-v1";
-const PRECACHE_URLS = ["/", "/manifest.webmanifest"];
+const SHELL_CACHE_NAME = "kaamgawah-shell-v2";
+const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/favicon.ico"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -48,7 +48,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isStaticAsset = url.pathname.startsWith("/assets/") || url.pathname === "/manifest.webmanifest";
+  const isStaticAsset =
+    url.pathname.startsWith("/assets/") ||
+    url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/icons/icon.svg" ||
+    url.pathname === "/favicon.ico";
   const isNavigation = request.mode === "navigate";
 
   if (!isStaticAsset && !isNavigation) {
@@ -87,3 +91,4 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+

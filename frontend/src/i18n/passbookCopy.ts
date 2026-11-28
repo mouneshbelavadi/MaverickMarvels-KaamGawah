@@ -361,8 +361,8 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
     speakHome: {
       heroMicHeading: "Log piecework & review your passbook",
       heroMicDisabledNotice:
-        "Live browser microphone capture arrives in Phase 4. In Phase 3, every workflow works through the permanent keyless touch/text passbook route and the labeled sample inputs below.",
-      heroMicButtonLabel: "Microphone arrives in Phase 4 — Use touch entry",
+        "Use the browser microphone or type/paste spoken phrases above, or enter work batches anytime through touch controls and the labeled sample inputs below.",
+      heroMicButtonLabel: "Use touch entry",
       quickActionsHeading: "Quick touch entry",
       quickActions: {
         newOrder: "New Work Batch",
@@ -777,8 +777,8 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
     speakHome: {
       heroMicHeading: "काम दर्ज करें और पासबुक देखें",
       heroMicDisabledNotice:
-        "लाइव ब्राउज़र माइक पहचान Phase 4 में आएगी। Phase 3 में हर काम की एंट्री स्थायी टच/टेक्स्ट पासबुक और नीचे दिए गए लेबल किए हुए सैंपल से पूरी तरह चलती है।",
-      heroMicButtonLabel: "माइक Phase 4 में आएगा — टच से दर्ज करें",
+        "ऊपर माइक या टाइप करके बोलें, या नीचे दिए गए टच बटन और लेबल किए हुए नमूना वाक्यों से हर एंट्री बिना किसी API कुंजी के दर्ज करें।",
+      heroMicButtonLabel: "टच से दर्ज करें",
       quickActionsHeading: "तुरंत टच एंट्री",
       quickActions: {
         newOrder: "नया काम बैच",
@@ -1192,8 +1192,8 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
     speakHome: {
       heroMicHeading: "வேலையைப் பதிவு செய்து பாஸ்புக்கைச் சரிபார்க்கவும்",
       heroMicDisabledNotice:
-        "நேரடி உலாவி மைக்ரோஃபோன் பதிவு Phase 4-இல் வரும். Phase 3-இல் சாவி-இல்லாத தொடு/எழுத்து வழியும் கீழே உள்ள பெயரிடப்பட்ட மாதிரி உள்ளீடுகளும் முழுமையாக இயங்குகின்றன.",
-      heroMicButtonLabel: "மைக்ரோஃபோன் Phase 4-இல் வரும் — தொடு உள்ளீட்டைப் பயன்படுத்துக",
+        "மேலே உலாவி மைக்ரோஃபோன் அல்லது தட்டச்சு வழியாகப் பேசலாம்; அல்லது கீழே உள்ள தொடு உள்ளீடு மற்றும் பெயரிடப்பட்ட மாதிரி வாக்கியங்களைப் பயன்படுத்தலாம்.",
+      heroMicButtonLabel: "தொடு உள்ளீட்டைப் பயன்படுத்துக",
       quickActionsHeading: "விரைவு தொடு பதிவுகள்",
       quickActions: {
         newOrder: "புதிய வேலைத் தொகுப்பு",

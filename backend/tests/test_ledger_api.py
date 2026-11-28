@@ -568,7 +568,9 @@ def test_ist_overdue_boundaries_period_windows_and_non_demo_reset_guard(tmp_path
         clock.set_utc(datetime(2026, 11, 28, 18, 35, tzinfo=timezone.utc))
         detail_after = client.get(f"/api/orders/{order_id}").json()
         assert detail_after["summary"]["is_overdue"] is True
-        assert any(flag["code"] == "OVERDUE_BALANCE" for flag in detail_after["flags"])
+        overdue_flags = [flag for flag in detail_after["flags"] if flag["code"] == "OVERDUE_BALANCE"]
+        assert overdue_flags
+        assert "according to your records" in overdue_flags[0]["message"].lower()
 
         # Bad custom date range returns 422
         bad_range = client.get("/api/summary?period=custom&from_date_ist=2026-11-29&to_date_ist=2026-11-28")
@@ -616,3 +618,100 @@ def test_ist_overdue_boundaries_period_windows_and_non_demo_reset_guard(tmp_path
         reloaded = fresh_client.get(f"/api/orders/{order_id}").json()
         assert reloaded["order"]["version"] == 2
         assert reloaded["summary"]["outstanding_paise"] == 20000
+
+
+def test_quantity_conservation_and_decreased_cumulative_progress_rejected(
+    tmp_path: Path,
+) -> None:
+    """Verify HTTP 422 subcodes for delivery conservation mismatch and cumulative rollback."""
+    client, _ = _build_app(tmp_path)
+    with client:
+        created = client.post(
+            "/api/events/confirm",
+            json={
+                "idempotency_key": "cons-1",
+                "confirmed_by_user": True,
+                "operations": [
+                    {
+                        "kind": "order_created",
+                        "work_type": "stitching",
+                        "unit": "pair",
+                        "quantity": 100,
+                        "unit_rate_paise": 1800,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201
+        order_id = created.json()["order"]["id"]
+
+        snap_ok = client.post(
+            "/api/events/confirm",
+            json={
+                "idempotency_key": "cons-2",
+                "order_id": order_id,
+                "expected_order_version": 1,
+                "confirmed_by_user": True,
+                "operations": [
+                    {
+                        "kind": "progress_added",
+                        "quantity": 80,
+                        "mode": "cumulative_snapshot",
+                    }
+                ],
+            },
+        )
+        assert snap_ok.status_code == 200
+        assert snap_ok.json()["summary"]["completed_qty"] == 80
+
+        # Cumulative snapshot below existing completed total -> 422 DECREASED_CUMULATIVE_PROGRESS
+        snap_down = client.post(
+            "/api/events/confirm",
+            json={
+                "idempotency_key": "cons-3",
+                "order_id": order_id,
+                "expected_order_version": 2,
+                "confirmed_by_user": True,
+                "operations": [
+                    {
+                        "kind": "progress_added",
+                        "quantity": 50,
+                        "mode": "cumulative_snapshot",
+                    }
+                ],
+            },
+        )
+        assert snap_down.status_code == 422
+        assert snap_down.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert (
+            snap_down.json()["error"]["details"]["field_errors"][0]["subcode"]
+            == "DECREASED_CUMULATIVE_PROGRESS"
+        )
+
+        # Delivery split mismatch (80 + 10 + 5 + 0 = 95 != 100) -> 422 QUANTITY_CONSERVATION_ERROR
+        bad_deliv = client.post(
+            "/api/events/confirm",
+            json={
+                "idempotency_key": "cons-4",
+                "order_id": order_id,
+                "expected_order_version": 2,
+                "confirmed_by_user": True,
+                "operations": [
+                    {
+                        "kind": "delivery_classified",
+                        "delivered_qty": 100,
+                        "accepted_qty": 80,
+                        "rework_qty": 10,
+                        "rejected_qty": 5,
+                        "unaccounted_qty": 0,
+                    }
+                ],
+            },
+        )
+        assert bad_deliv.status_code == 422
+        assert bad_deliv.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert (
+            bad_deliv.json()["error"]["details"]["field_errors"][0]["subcode"]
+            == "QUANTITY_CONSERVATION_ERROR"
+        )
+

@@ -48,7 +48,7 @@ export const LOCALE_METADATA: Record<SupportedLocale, LocaleMetadata> = {
     reviewed: true,
     statusTag: "Fallback baseline",
     disclosureNote:
-      "Baseline UI copy ready. Live voice recognition and speech playback arrive in Phase 4.",
+      "Baseline UI copy ready. Live browser speech recognition and speech playback depend on device/browser support.",
   },
   "hi-IN": {
     code: "hi-IN",
@@ -70,7 +70,7 @@ export const LOCALE_METADATA: Record<SupportedLocale, LocaleMetadata> = {
     reviewed: false,
     statusTag: "Provisional · Unreviewed",
     disclosureNote:
-      "Provisional 2nd locale — unreviewed pending consenting Tamil speaker verification (kn-IN swap option retained prior to Phase 3/4).",
+      "Provisional 2nd locale — unreviewed pending consenting Tamil speaker verification (kn-IN swap option documented prior to release).",
   },
 };
 
@@ -216,7 +216,7 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
         earnings: "Confirmed earnings and expenses",
         settings: "Language, diagnostics, and controls",
       },
-      persistentSpeakLabel: "Speak (Phase 4)",
+      persistentSpeakLabel: "Speak",
     },
     demoBanner: {
       badge: "Synthetic Demo Mode",
@@ -235,7 +235,7 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       label: "Active batch",
       emptyLabel: "No active work batch selected yet",
       emptyHint:
-        "Once Phase 2–3 ledger persistence is connected, your current batch (pairs, rate, and due date) will stay visible here.",
+        "Once saved batches exist in your passbook, your current batch (pairs, rate, and due date) will stay visible here.",
       switchActionLabel: "Switch",
       switchUnavailableNote: "Batch switching activates once work orders are enabled in Phases 2–3.",
     },
@@ -260,8 +260,8 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       phaseBadgePrefix: "Foundation Release (M1)",
       microphoneHeading: "Microphone capture is not active yet",
       microphoneBody:
-        "Live browser speech recognition (SpeechRecognition) and spoken read-back (TTS) will be added in Phase 4. This Foundation release never simulates live mic capture or canned transcripts.",
-      microphoneButtonLabel: "Microphone unavailable in M1",
+        "Live browser speech recognition (SpeechRecognition) and spoken read-back (TTS) depend on your browser and installed voices. KaamGawah never simulates live mic capture or canned transcripts.",
+      microphoneButtonLabel: "Speak or use touch entry",
       ledgerHeading: "Deterministic piecework ledger coming next",
       ledgerBody:
         "Authoritative SQLite event storage, atomic progress + expense bundles, 4-way piece reconciliation, and exact integer-paise math arrive in Phases 2–3.",
@@ -270,7 +270,7 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
         "This route (/work) will list your piecework batches with progress, rate, due date, and quick switching once the server ledger endpoints are connected.",
       workDetailHeading: "Batch Detail & 4-Way Reconciliation",
       workDetailBody:
-        "Batch inspection (/work/:id) will display accepted, rework, rejected, and unaccounted counts alongside confirmed vs. conditional totals in Phase 3.",
+        "Batch inspection (/work/:id) displays accepted, rework, rejected, and unaccounted counts alongside confirmed vs. conditional totals.",
       earningsTabHeading: "Earnings & Expenses — Coming in Phases 2–3",
       earningsTabBody:
         "This view will separate confirmed Earned, Received, and Outstanding balances from thread expenses, net cash, and conditional potential values.",
@@ -354,7 +354,7 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
         earnings: "पक्की कमाई और खर्च का हिसाब",
         settings: "भाषा, सिस्टम जांच और नियंत्रण",
       },
-      persistentSpeakLabel: "बोलें (Phase 4)",
+      persistentSpeakLabel: "बोलें",
     },
     demoBanner: {
       badge: "सिंथेटिक डेमो मोड",
@@ -373,15 +373,15 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       label: "सक्रिय बैच",
       emptyLabel: "अभी कोई सक्रिय काम बैच चुना नहीं गया है",
       emptyHint:
-        "Phase 2–3 में काम का बहीखाता जुड़ने के बाद आपका चालू बैच (जोड़ी, रेट और तारीख) यहाँ दिखेगा।",
+        "काम का बैच सेव होने के बाद आपका चालू बैच (जोड़ी, रेट और तारीख) यहाँ दिखेगा।",
       switchActionLabel: "बदलें",
-      switchUnavailableNote: "Phase 2–3 में काम बैच बनने के बाद बैच बदलना शुरू होगा।",
+      switchUnavailableNote: "कम से कम एक काम बैच बनने के बाद बैच बदलना सक्रिय होगा।",
     },
     emptyPassbook: {
       eyebrow: "फाउंडेशन पासबुक · खाली स्थिति",
       heading: "आपकी निजी काम पासबुक तैयार है",
       description:
-        "अभी कोई काम बैच, डिलीवरी या भुगतान दर्ज नहीं है। Phase 2–3 में बहीखाता जुड़ने पर आप हर एंट्री को जांचकर और पुष्टि करके ही सेव कर पाएँगे।",
+        "अभी कोई काम बैच, डिलीवरी या भुगतान दर्ज नहीं है। हर एंट्री आपकी जांच और पुष्टि के बाद ही पक्के बहीखाते में सेव होगी।",
       primaryActionLabel: "काम पासबुक देखें",
       secondaryActionLabel: "सिस्टम और भाषा स्थिति जांचें",
       confirmedSummaryTitle: "पक्का पासबुक सार",
@@ -398,22 +398,22 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       phaseBadgePrefix: "फाउंडेशन रिलीज़ (M1)",
       microphoneHeading: "माइक्रोफ़ोन रिकॉर्डिंग अभी सक्रिय नहीं है",
       microphoneBody:
-        "असली ब्राउज़र वॉइस पहचान (SpeechRecognition) और बोलकर पढ़ना (TTS) Phase 4 में जुड़ेंगे। इस M1 रिलीज़ में कोई नकली माइक पहचान नहीं दिखाई जाती।",
+        "असली ब्राउज़र वॉइस पहचान (SpeechRecognition) और बोलकर पढ़ना (TTS) डिवाइस/ब्राउज़र सपोर्ट पर निर्भर हैं। यहाँ कोई नकली माइक पहचान नहीं दिखाई जाती।",
       microphoneButtonLabel: "M1 में माइक उपलब्ध नहीं",
       ledgerHeading: "सटीक पीस-रेट बहीखाता अगले चरण में",
       ledgerBody:
-        "SQLite लेजर, काम + धागा खर्च एक साथ सेव करने, 4-तरफ़ा पीस मिलान और पैसे-आधारित सटीक गणित Phase 2–3 में जुड़ेंगे।",
-      workTabHeading: "काम पासबुक — Phase 2–3 में उपलब्ध",
+        "SQLite लेजर, काम + धागा खर्च एक साथ सेव, 4-तरफ़ा पीस मिलान और पैसे-आधारित सटीक गणित स्थानीय पासबुक में उपलब्ध हैं।",
+      workTabHeading: "काम पासबुक",
       workTabBody:
         "सर्वर लेजर जुड़ने के बाद इस पेज (/work) पर आपके सभी काम बैच, प्रगति, रेट और सक्रिय बैच बदलने के विकल्प दिखेंगे।",
       workDetailHeading: "बैच विवरण और 4-तरफ़ा पीस मिलान",
       workDetailBody:
-        "Phase 3 में /work/:id पर स्वीकृत, सुधार, अस्वीकृत और हिसाब-बाकी पीस की बड़ी गिनती व पक्का/संभावित हिसाब दिखेगा।",
-      earningsTabHeading: "कमाई और खर्च — Phase 2–3 में उपलब्ध",
+        "/work/:id पर स्वीकृत, सुधार, अस्वीकृत और हिसाब-बाकी पीस की बड़ी गिनती व पक्का/संभावित हिसाब दिखता है।",
+      earningsTabHeading: "कमाई और खर्च",
       earningsTabBody:
         "यहाँ स्वीकृत कमाई, मिला पैसा और बाकी रकम को धागे-सुई के खर्च, शुद्ध नकद और संभावित रकम से अलग दिखाया जाएगा।",
       settingsControlsNote:
-        "रिकॉर्ड मिटाना, डेमो रीसेट, ऑफ़लाइन ऑडियो कतार और म्यूट कंट्रोल Phase 2–5 में जुड़ेंगे।",
+        "रिकॉर्ड सुधार/हटाना, डेमो रीसेट, ऑफ़लाइन ऑडियो कतार और म्यूट कंट्रोल सेटिंग्स व पासबुक में उपलब्ध हैं।",
       backToSpeakLabel: "बोलें होम पर लौटें",
     },
     diagnostics: {
@@ -492,7 +492,7 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
         earnings: "உறுதியான வருமானம் மற்றும் செலவுகள்",
         settings: "மொழி, கணினி நிலை மற்றும் கட்டுப்பாடுகள்",
       },
-      persistentSpeakLabel: "பேசுக (Phase 4)",
+      persistentSpeakLabel: "பேசுக",
     },
     demoBanner: {
       badge: "மாதிரிச் சோதனை முறை · தற்காலிக தமிழ்",
@@ -511,16 +511,16 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       label: "செயலில் உள்ள வேலை",
       emptyLabel: "செயலில் உள்ள வேலைத் தொகுப்பு எதுவும் தேர்ந்தெடுக்கப்படவில்லை",
       emptyHint:
-        "Phase 2–3 வேலைப் பதிவேடு இணைக்கப்பட்ட பிறகு உங்கள் நடப்பு தொகுப்பு (எண்ணிக்கை, வீதம், தேதி) இங்கே தெரியும்.",
+        "வேலைத் தொகுப்பு சேமிக்கப்பட்ட பிறகு உங்கள் நடப்பு தொகுப்பு (எண்ணிக்கை, வீதம், தேதி) இங்கே தெரியும்.",
       switchActionLabel: "மாற்று",
       switchUnavailableNote:
-        "Phase 2–3-இல் வேலைத் தொகுப்புகள் இணைக்கப்பட்ட பிறகு மாற்றலாம்.",
+        "வேலைத் தொகுப்புகள் சேமிக்கப்பட்ட பிறகு மாற்றலாம்.",
     },
     emptyPassbook: {
       eyebrow: "அடிப்படைப் பாஸ்புக் (M1) · காலி நிலை",
       heading: "உங்கள் தனிப்பட்ட வேலைப் பாஸ்புக் தயாராக உள்ளது",
       description:
-        "இதுவரை எந்த வேலைத் தொகுப்போ பணவரவோ சேமிக்கப்படவில்லை. Phase 2–3-இல் பதிவேடு திறந்த பிறகு ஒவ்வொரு பதிவையும் சரிபார்த்து உறுதிசெய்த பின்னரே சேமிக்க முடியும்.",
+        "இதுவரை எந்த வேலைத் தொகுப்போ பணவரவோ சேமிக்கப்படவில்லை. ஒவ்வொரு பதிவையும் சரிபார்த்து உறுதிசெய்த பின்னரே சேமிக்க முடியும்.",
       primaryActionLabel: "வேலைப் பாஸ்புக்கைத் திறக்கவும்",
       secondaryActionLabel: "கணினி மற்றும் மொழி நிலையைச் சரிபார்க்கவும்",
       confirmedSummaryTitle: "உறுதியான பாஸ்புக் சுருக்கம்",
@@ -537,22 +537,22 @@ export const STRINGS: Record<SupportedLocale, AppStrings> = {
       phaseBadgePrefix: "அடிப்படை வெளியீடு (M1)",
       microphoneHeading: "மைக்ரோஃபோன் பதிவு இன்னும் செயல்படுத்தப்படவில்லை",
       microphoneBody:
-        "நேரடி உலாவி பேச்சு அறிதல் (SpeechRecognition) மற்றும் குரல் வாசிப்பு (TTS) Phase 4-இல் சேர்க்கப்படும். இந்த M1 பதிப்பில் போலி மைக் பதிவு இயக்கப்படாது.",
+        "நேரடி உலாவி பேச்சு அறிதல் (SpeechRecognition) மற்றும் குரல் வாசிப்பு (TTS) உலாவி/சாதன ஆதரவைப் பொறுத்தது. போலி மைக் பதிவு எதுவும் இயக்கப்படாது.",
       microphoneButtonLabel: "M1-இல் மைக்ரோஃபோன் இல்லை",
       ledgerHeading: "துல்லியமான கணக்குப் பதிவேடு அடுத்து வருகிறது",
       ledgerBody:
-        "SQLite நிகழ்வுப் பதிவேடு, வேலை + நூல் செலவு இணைப்பு, 4-வகை எண்ணிக்கை சரிபார்ப்பு மற்றும் பைசா துல்லியக் கணக்கு Phase 2–3-இல் இணைக்கப்படும்.",
-      workTabHeading: "வேலைப் பாஸ்புக் — Phase 2–3-இல் வருகிறது",
+        "SQLite நிகழ்வுப் பதிவேடு, வேலை + நூல் செலவு இணைப்பு, 4-வகை எண்ணிக்கை சரிபார்ப்பு மற்றும் பைசா துல்லியக் கணக்கு உள்ளூர் பாஸ்புக்கில் உள்ளன.",
+      workTabHeading: "வேலைப் பாஸ்புக்",
       workTabBody:
         "பதிவேடு இணைக்கப்பட்ட பிறகு (/work) உங்கள் வேலைத் தொகுப்புகள், முன்னேற்றம், வீதம் மற்றும் தேதிகளை இங்கே பார்க்கலாம்.",
       workDetailHeading: "தொகுப்பு விவரம் மற்றும் 4-வகை சரிபார்ப்பு",
       workDetailBody:
-        "Phase 3-இல் /work/:id பக்கத்தில் ஏற்கப்பட்டவை, திருத்தம், நிராகரிக்கப்பட்டவை மற்றும் கணக்கில் சேராதவை தனித்தனியாகக் காட்டப்படும்.",
-      earningsTabHeading: "வருமானம் மற்றும் செலவுகள் — Phase 2–3-இல் வருகிறது",
+        "/work/:id பக்கத்தில் ஏற்கப்பட்டவை, திருத்தம், நிராகரிக்கப்பட்டவை மற்றும் கணக்கில் சேராதவை தனித்தனியாகக் காட்டப்படுகின்றன.",
+      earningsTabHeading: "வருமானம் மற்றும் செலவுகள்",
       earningsTabBody:
         "உறுதியான வருமானம், பெற்ற பணம், நிலுவை ஆகியவை நூல் செலவு மற்றும் நிபந்தனை மதிப்புகளிலிருந்து தனித்து இங்கு காட்டப்படும்.",
       settingsControlsNote:
-        "பதிவு நீக்கம், மாதிரித் தரவு மீட்டமைப்பு, ஆஃப்லைன் ஒலி வரிசை மற்றும் ஒலி முடக்கக் கட்டுப்பாடுகள் Phase 2–5-இல் சேர்க்கப்படும்.",
+        "பதிவு திருத்தம்/நீக்கம், மாதிரித் தரவு மீட்டமைப்பு, ஆஃப்லைன் ஒலி வரிசை மற்றும் ஒலி முடக்கக் கட்டுப்பாடுகள் அமைப்புகள் & பாஸ்புக்கில் உள்ளன.",
       backToSpeakLabel: "பேசுக முகப்புக்குத் திரும்புக",
     },
     diagnostics: {

@@ -27,7 +27,17 @@ html {
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: var(--kg-topbar-clearance);
-  scroll-padding-bottom: calc(var(--kg-bottom-nav-height) + 1.5rem);
+  scroll-padding-bottom: calc(var(--kg-bottom-nav-height) + 2rem);
+}
+
+button,
+a,
+input,
+select,
+textarea,
+[tabindex]:not([tabindex='-1']) {
+  scroll-margin-top: var(--kg-topbar-clearance);
+  scroll-margin-bottom: calc(var(--kg-bottom-nav-height) + 2rem);
 }
 
 body {
@@ -288,6 +298,7 @@ svg {
 }
 
 .kg-lang-btn {
+  min-width: var(--kg-tap-min);
   min-height: var(--kg-tap-min);
   padding: var(--kg-space-2) var(--kg-space-3);
   font-family: inherit;
@@ -484,7 +495,7 @@ svg {
 /* Desktop side-rail shell (>= 900px) */
 @media (min-width: 900px) {
   html {
-    scroll-padding-top: 6rem;
+    scroll-padding-top: var(--kg-topbar-clearance);
     scroll-padding-bottom: 2rem;
   }
 

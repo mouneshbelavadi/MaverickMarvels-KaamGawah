@@ -8,6 +8,7 @@ delete-during-upload race guard, and share-cancel recovery are tested determinis
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -268,9 +269,15 @@ def run_phase5_checks(base_url: str, screenshot_dir: Path) -> None:
 
 
 def main() -> int:
-    screenshot_dir = Path(
-        r"C:\Users\moune\.gemini\antigravity\brain\41f894f4-5dd9-4aa1-96c3-0e230b0d2779\scratch\phase5_screenshots"
+    parser = argparse.ArgumentParser(description="KaamGawah resilience E2E checks.")
+    parser.add_argument(
+        "--screenshot-dir",
+        type=Path,
+        default=Path(tempfile.gettempdir()) / "kaamgawah-e2e-screenshots" / "phase5",
+        help="Directory to write verification screenshots into.",
     )
+    args = parser.parse_args()
+    screenshot_dir = args.screenshot_dir
     with tempfile.TemporaryDirectory() as tmp:
         db_path = Path(tmp) / "phase5_resilience.db"
         log_path = Path(tmp) / "uvicorn_phase5.log"

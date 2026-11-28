@@ -390,3 +390,17 @@ def test_phase5_unrelated_draft_preservation_hedged_numbers_and_transcribe_error
         assert bad_loc.status_code == 422
         assert bad_loc.json()["error"]["code"] == "VALIDATION_ERROR"
 
+        # Omitted payment due date remains absent/None rather than defaulted or fabricated
+        no_due = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "New order 40 pairs stitching at 20 rupees per pair for Meena",
+                "locale": "en-IN",
+            },
+        )
+        assert no_due.status_code == 200
+        nd = no_due.json()
+        assert nd["intent"] == "create_order"
+        assert nd["operations"][0].get("payment_due_date_ist") is None
+
+

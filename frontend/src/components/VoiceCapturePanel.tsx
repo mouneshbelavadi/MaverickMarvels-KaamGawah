@@ -18,6 +18,7 @@ import {
   getPassbookCopy,
 } from "../i18n/passbookCopy";
 import { getStrings, type SupportedLocale } from "../i18n/strings";
+import { getResilienceCopy } from "../i18n/resilienceCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import { formatInrFromPaise, formatIstDateLabel } from "../utils/format";
 import {
@@ -278,8 +279,10 @@ export function VoiceCapturePanel({
       opts?.sessionIdOverride ?? sessionRef.current + 1;
 
     if (opts?.sessionIdOverride === undefined) {
+      sessionRef.current = targetSessionId;
       dispatch({ type: "SUBMIT_TRANSCRIPT", transcript: trimmed });
     } else {
+      sessionRef.current = targetSessionId;
       dispatch({
         type: "SUBMIT_TRANSCRIPT",
         transcript: trimmed,
@@ -308,7 +311,10 @@ export function VoiceCapturePanel({
               activeOrder?.order.id ??
               null),
         current_draft: hasOpenDraft ? { operations: priorOps } : null,
-        conversation_context: opts?.conversationContext ?? null,
+        conversation_context:
+          opts?.overrideOrderId !== undefined
+            ? { ...(opts.conversationContext ?? {}), order_disambiguated: true }
+            : (opts?.conversationContext ?? null),
       },
       controller.signal,
     );
@@ -628,7 +634,12 @@ export function VoiceCapturePanel({
       ) : null}
 
       {voiceState.touchFallbackRecommended ? (
-        <div className="kg-voice-fallback-card" role="region" aria-live="polite">
+        <div
+          className="kg-voice-fallback-card"
+          role="region"
+          aria-label={voiceCopy.twoFailureTitle}
+          aria-live="polite"
+        >
           <p style={{ fontWeight: 700 }}>{voiceCopy.twoFailureTitle}</p>
           <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
             {voiceCopy.twoFailureBody}
@@ -658,7 +669,7 @@ export function VoiceCapturePanel({
           title={voiceCopy.statusBadges.clarifying}
           body={parsed.clarification_prompt.text}
           locale={locale}
-          role="region"
+          role="status"
         >
           {voiceState.clarificationCandidates.length > 0 ? (
             <div className="kg-section" style={{ gap: "var(--kg-space-2)" }}>
@@ -724,7 +735,12 @@ export function VoiceCapturePanel({
 
       {/* Reviewed Voice Draft Confirmation Card */}
       {voiceState.status === "reviewing_draft" && parsed && draftOps.length > 0 ? (
-        <div className="kg-review-summary" role="region" aria-live="polite">
+        <div
+          className="kg-review-summary"
+          role="region"
+          aria-label={voiceCopy.statusBadges.reviewing_draft}
+          aria-live="polite"
+        >
           <div className="kg-section-header">
             <h3>{voiceCopy.statusBadges.reviewing_draft}</h3>
             <span className="kg-pill kg-pill--worker">
@@ -772,7 +788,10 @@ export function VoiceCapturePanel({
               checked={saveTranscriptOptIn}
               onChange={(e) => setSaveTranscriptOptIn(e.target.checked)}
             />
-            <span>{passbookCopy.draftReview.fields.note.label} — Save voice transcript</span>
+            <span>
+              {passbookCopy.draftReview.fields.note.label} —{" "}
+              {getResilienceCopy(locale).labels.saveVoiceTranscriptLabel}
+            </span>
           </label>
 
           <SpeechReadbackBar
@@ -829,7 +848,12 @@ export function VoiceCapturePanel({
 
       {/* Read-Only Query Answer Card (Zero Autoplay) */}
       {parsed?.query_answer ? (
-        <div className="kg-voice-query-card" role="region" aria-live="polite">
+        <div
+          className="kg-voice-query-card"
+          role="region"
+          aria-label={voiceCopy.queryAnswerHeading}
+          aria-live="polite"
+        >
           <div className="kg-section-header">
             <h3>{voiceCopy.queryAnswerHeading}</h3>
             <span className="kg-pill kg-pill--info">

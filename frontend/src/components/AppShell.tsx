@@ -173,7 +173,12 @@ export function AppShell({
   }
 
   return (
-    <div className={shellClassName} lang={getDocumentLang(locale)}>
+    <div
+      className={shellClassName}
+      lang={getDocumentLang(locale)}
+      aria-hidden={isModalOpen || undefined}
+      {...(isModalOpen ? { inert: true } : {})}
+    >
       <a className="kg-skip-link" href="#main-content">
         {strings.skipToMain}
       </a>

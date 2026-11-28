@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import type { OrderWithSummary } from "../api/client";
 import {
   formatUnitLabel,
@@ -7,6 +7,7 @@ import {
 } from "../i18n/passbookCopy";
 import type { SupportedLocale } from "../i18n/strings";
 import { formatInrFromPaise } from "../utils/format";
+import { useModalFocus } from "../utils/useModalFocus";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
@@ -50,25 +51,11 @@ export function BatchSwitcherModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const copy = getPassbookCopy(locale);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    dialogRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  useModalFocus({
+    isOpen,
+    containerRef: dialogRef,
+    onClose,
+  });
 
   if (!isOpen) {
     return null;

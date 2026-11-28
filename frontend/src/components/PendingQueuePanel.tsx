@@ -490,7 +490,7 @@ export function PendingQueuePanel({
       <p className="kg-field-hint">
         <strong>{copy.recorder.retentionPolicyBadge}</strong>
         {quotaInfo && quotaInfo.remainingBytes !== null
-          ? ` · Free storage: ${formatByteSize(quotaInfo.remainingBytes)}`
+          ? ` · ${copy.pendingQueue.freeStoragePrefix} ${formatByteSize(quotaInfo.remainingBytes)}`
           : ""}
       </p>
 
@@ -553,7 +553,12 @@ export function PendingQueuePanel({
 
       {/* Explicit worker consent before storing raw audio blob in IndexedDB */}
       {pendingConsentCapture ? (
-        <div className="kg-consent-box" role="region" aria-live="polite">
+        <div
+          className="kg-consent-box"
+          role="region"
+          aria-label={copy.recorder.consentHeading}
+          aria-live="polite"
+        >
           <div className="kg-section-header">
             <h3>{copy.recorder.consentHeading}</h3>
             <span className="kg-pill kg-pill--worker">
@@ -614,7 +619,11 @@ export function PendingQueuePanel({
                 ) : null}
 
                 {item.lastError ? (
-                  <p className="kg-field-hint" style={{ color: "var(--kg-caution-ink)" }}>
+                  <p
+                    className="kg-field-hint"
+                    role="alert"
+                    style={{ color: "var(--kg-caution-ink)" }}
+                  >
                     {item.lastError}
                   </p>
                 ) : null}

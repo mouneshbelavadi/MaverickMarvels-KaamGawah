@@ -30,6 +30,7 @@ import {
   type WorkTypeKey,
 } from "../i18n/passbookCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
+import { getResilienceCopy } from "../i18n/resilienceCopy";
 import type { SupportedLocale } from "../i18n/strings";
 import {
   formatInrFromPaise,
@@ -37,6 +38,7 @@ import {
   parsePositiveIntInput,
   parseRupeesInputToPaise,
 } from "../utils/format";
+import { useModalFocus } from "../utils/useModalFocus";
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -1029,6 +1031,7 @@ export function SharedDraftReview({
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inFlightAbortRef = useRef<AbortController | null>(null);
+  const previousStepRef = useRef<"edit" | "review">(step);
 
   const selectedOrder =
     orders.find((item) => item.order.id === formValues.selectedOrderId) ??
@@ -1037,25 +1040,25 @@ export function SharedDraftReview({
       : null) ??
     (activeOrder?.order.id === formValues.selectedOrderId ? activeOrder : null);
 
+  useModalFocus({
+    isOpen: true,
+    containerRef: dialogRef,
+    onClose: onCancel,
+    canDismiss: !isSaving && !isRefreshingBatch,
+  });
+
   useEffect(() => {
-    dialogRef.current?.focus();
     return () => {
       inFlightAbortRef.current?.abort();
     };
   }, []);
 
   useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && !isSaving && !isRefreshingBatch) {
-        event.preventDefault();
-        onCancel();
-      }
+    if (previousStepRef.current !== step) {
+      previousStepRef.current = step;
+      dialogRef.current?.focus({ preventScroll: true });
     }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isSaving, isRefreshingBatch, onCancel]);
+  }, [step]);
 
   // Update expectedOrderVersion ONLY after the user deliberately clicked Refresh.
   useEffect(() => {
@@ -1125,6 +1128,12 @@ export function SharedDraftReview({
     if (!validation.ok) {
       setFieldErrors(validation.fieldErrors);
       setSubmitError(copy.draftReview.genericValidationError);
+      window.requestAnimationFrame(() => {
+        const firstInvalid = dialogRef.current?.querySelector<HTMLElement>(
+          '[aria-invalid="true"]',
+        );
+        firstInvalid?.focus();
+      });
       return;
     }
 
@@ -2518,7 +2527,9 @@ export function SharedDraftReview({
                 <span className="kg-summary-row-note">{op.note}</span>
               ) : null}
             </div>
-            <strong className="kg-num">{op.duration_minutes} min</strong>
+            <strong className="kg-num">
+              {op.duration_minutes} {getResilienceCopy(locale).labels.minutesUnit}
+            </strong>
           </li>
         );
 

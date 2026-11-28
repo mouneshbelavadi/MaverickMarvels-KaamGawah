@@ -74,9 +74,9 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
     languageCardHeading: "Passbook Language & Honest Scope",
     coverageHeading: "Separate capability tracking (no fake 6-language claim)",
     coveragePoints: [
-      "Active UI shell locales: English (en-IN), Hindi / Hinglish (hi-IN, unreviewed draft), and Tamil (ta-IN, provisional & unreviewed; kn-IN swap option retained before Phase 3/4 lock).",
+      "Active UI shell & parser locales: English (en-IN), Hindi / Hinglish (hi-IN, unreviewed draft), and Tamil (ta-IN, provisional & unreviewed; speaker check pending).",
       "Deferred locales: Telugu (te-IN) and Marathi (mr-IN) remain deferred and are not advertised as active.",
-      "UI text availability does not guarantee browser speech recognition (STT) or speech synthesis (TTS) voices on every phone; speech coverage is checked separately at runtime in Phase 4.",
+      "UI text availability does not guarantee browser speech recognition (STT) or speech synthesis (TTS) voices on every phone; speech coverage is checked separately at runtime on this device.",
     ],
     lastCheckedLabel: "Last checked (UTC)",
     privacyHeading: "Local Storage, Privacy & Worker Ownership",
@@ -97,9 +97,9 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
     languageCardHeading: "पासबुक भाषा और ईमानदार भाषा सीमा",
     coverageHeading: "अलग-अलग क्षमता जांच (कोई नकली 6-भाषा दावा नहीं)",
     coveragePoints: [
-      "सक्रिय UI भाषाएँ: English (en-IN), हिन्दी / Hinglish (hi-IN, स्पीकर समीक्षा बाकी), और तमिल (ta-IN, अस्थायी व समीक्षा बाकी; Phase 3/4 लॉक से पहले kn-IN विकल्प खुला है)।",
+      "सक्रिय UI और पार्सर भाषाएँ: English (en-IN), हिन्दी / Hinglish (hi-IN, स्पीकर समीक्षा बाकी), और तमिल (ta-IN, अस्थायी व स्पीकर समीक्षा बाकी)।",
       "स्थगित भाषाएँ: तेलुगु (te-IN) और मराठी (mr-IN) अभी स्थगित हैं और सक्रिय नहीं दिखाई जातीं।",
-      "UI अनुवाद होने का अर्थ यह नहीं है कि हर फ़ोन में ब्राउज़र वॉइस पहचान (STT) या आवाज़ (TTS) मौजूद हो; Phase 4 में ब्राउज़र आवाज़ जांच अलग से होगी।",
+      "UI अनुवाद होने का अर्थ यह नहीं है कि हर फ़ोन में ब्राउज़र वॉइस पहचान (STT) या आवाज़ (TTS) मौजूद हो; इस डिवाइस पर ब्राउज़र आवाज़ क्षमता अलग से जांची जाती है।",
     ],
     lastCheckedLabel: "आखिरी जांच (UTC)",
     privacyHeading: "स्थानीय डेटा, गोपनीयता और कारीगर स्वामित्व",
@@ -120,9 +120,9 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
     languageCardHeading: "பாஸ்புக் மொழி மற்றும் நேர்மையான மொழி வரம்பு",
     coverageHeading: "தனித்தனி திறன் நிலை (போலி 6-மொழி கூற்று இல்லை)",
     coveragePoints: [
-      "செயலில் உள்ள UI மொழிகள்: English (en-IN), हिन्दी / Hinglish (hi-IN, சரிபார்ப்பு நிலுவை), மற்றும் தமிழ் (ta-IN, தற்காலிகம் & சரிபார்ப்பு நிலுவை; Phase 3/4-க்கு முன் kn-IN மாற்று வாய்ப்பு உள்ளது).",
+      "செயலில் உள்ள UI மற்றும் பாகுபடுத்தி மொழிகள்: English (en-IN), हिन्दी / Hinglish (hi-IN, சரிபார்ப்பு நிலுவை), மற்றும் தமிழ் (ta-IN, தற்காலிகம் & சரிபார்ப்பு நிலுவை).",
       "ஒத்திவைக்கப்பட்ட மொழிகள்: தெலுங்கு (te-IN) மற்றும் மராத்தி (mr-IN) ஒத்திவைக்கப்பட்டுள்ளன.",
-      "UI உரை இருப்பது எல்லா கைபேசிகளிலும் உலாவி பேச்சு அறிதல் (STT) அல்லது குரல் வாசிப்பு (TTS) இயங்கும் என்பதற்கு உத்தரவாதம் அல்ல; Phase 4-இல் தனித்தனியே சரிபார்க்கப்படும்.",
+      "UI உரை இருப்பது எல்லா கைபேசிகளிலும் உலாவி பேச்சு அறிதல் (STT) அல்லது குரல் வாசிப்பு (TTS) இயங்கும் என்பதற்கு உத்தரவாதம் அல்ல; இந்தச் சாதனத்தில் தனியே சரிபார்க்கப்படுகிறது.",
     ],
     lastCheckedLabel: "கடைசியாகச் சரிபார்த்தது (UTC)",
     privacyHeading: "உள்ளூர் சேமிப்பு, தனியுரிமை & தொழிலாளர் உரிமை",
@@ -772,7 +772,11 @@ export function SettingsScreen({
               </button>
             </div>
           ) : (
-            <div className="kg-card kg-card--caution" role="region">
+            <div
+              className="kg-card kg-card--caution"
+              role="region"
+              aria-label={resilienceCopy.privacyControls.clearLocalCacheQueueBtn}
+            >
               <p>{resilienceCopy.privacyControls.confirmClearLocalMsg}</p>
               <div className="kg-action-group">
                 <button

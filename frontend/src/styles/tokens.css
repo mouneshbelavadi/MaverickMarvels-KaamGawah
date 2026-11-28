@@ -82,7 +82,7 @@
   --kg-rail-width: 17rem;
   --kg-content-max: 65rem;
   --kg-bottom-nav-height: 4.75rem;
-  --kg-topbar-clearance: 8.5rem;
+  --kg-topbar-clearance: 10.5rem;
 
   /* Subtle non-blur elevation */
   --kg-shadow-card: 0 1px 2px rgba(26, 34, 32, 0.06);

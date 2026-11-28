@@ -42,6 +42,7 @@ import {
   formatIsoTimestampCompact,
   formatIstDateLabel,
 } from "../utils/format";
+import { useModalFocus } from "../utils/useModalFocus";
 
 /** Props for the live Phase 3 `/work` and `/work/:id` Work Passbook screen. */
 export interface WorkPassbookScreenProps {
@@ -68,8 +69,6 @@ export interface WorkPassbookScreenProps {
     orderId: string,
     expectedOrderVersion: number,
   ) => Promise<ApiResult<DeleteOrderResponse>>;
-  lastSavedBanner: string | null;
-  onDismissSavedBanner: () => void;
 }
 
 interface WorkLocalCopy {
@@ -425,26 +424,12 @@ function ReceiptPreviewModal({
     }
   }, [isOpen, order?.id]);
 
-  // Focus dialog and bind Escape dismissal while open.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    dialogRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  // Focus dialog, trap Tab/Shift+Tab, bind Escape dismissal, and restore focus on close.
+  useModalFocus({
+    isOpen,
+    containerRef: dialogRef,
+    onClose,
+  });
 
   // Fetch read-only receipt preview whenever open, locale, or includeExpenses changes.
   useEffect(() => {
@@ -793,8 +778,6 @@ export function WorkPassbookScreen({
   onResetDemo,
   onDeleteEvent,
   onDeleteOrder,
-  lastSavedBanner,
-  onDismissSavedBanner,
 }: WorkPassbookScreenProps) {
   const pageHeadingId = useId();
   const batchListHeadingId = useId();
@@ -1028,34 +1011,7 @@ export function WorkPassbookScreen({
         </div>
       </div>
 
-      {/* Saved Confirmation Banner */}
-      {lastSavedBanner ? (
-        <div className="kg-saved-banner" role="status" aria-live="polite">
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "var(--kg-space-2)",
-              minWidth: 0,
-              flex: "1 1 14rem",
-            }}
-          >
-            <span className="kg-pill kg-pill--confirmed">
-              <CheckCircleIcon size={20} />
-              <span>{copy.common.savedBadge}</span>
-            </span>
-            <p style={{ fontWeight: 600 }}>{lastSavedBanner}</p>
-          </div>
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            onClick={onDismissSavedBanner}
-          >
-            <span>{copy.draftReview.dismissSuccessAction}</span>
-          </button>
-        </div>
-      ) : null}
+      {/* Saved Confirmation Banner rendered globally in App shell */}
 
       {/* Inline Action Error Banner (Reset / Delete failures) */}
       {actionError ? (

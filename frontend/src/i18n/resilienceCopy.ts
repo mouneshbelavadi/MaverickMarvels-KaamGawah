@@ -32,6 +32,7 @@ export interface ResilienceCopy {
     sectionHeading: string;
     pendingBadge: string;
     emptyQueueNote: string;
+    freeStoragePrefix: string;
     keylessUploadLimitationNotice: string;
     playClipBtn: string;
     retryUploadBtn: string;
@@ -59,6 +60,10 @@ export interface ResilienceCopy {
     retentionPolicyHeading: string;
     retentionPolicyDetails: string;
     volumeLimitsNote: string;
+  };
+  labels: {
+    saveVoiceTranscriptLabel: string;
+    minutesUnit: string;
   };
 }
 
@@ -95,6 +100,7 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       sectionHeading: "Pending Audio Input Queue",
       pendingBadge: "Pending input — NOT saved earnings",
       emptyQueueNote: "No pending voice recordings stored on this device.",
+      freeStoragePrefix: "Free storage:",
       keylessUploadLimitationNotice:
         "Keyless browser mode cannot transcribe audio files automatically. Play back your recording below and type what you said or re-dictate.",
       playClipBtn: "Play Clip",
@@ -138,6 +144,10 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       volumeLimitsNote:
         "Server ledger records persist in the Docker SQLite volume (kaamgawah_data) without automatic cloud backup; export text receipts or back up your volume manually.",
     },
+    labels: {
+      saveVoiceTranscriptLabel: "Save voice transcript",
+      minutesUnit: "min",
+    },
   },
 
   "hi-IN": {
@@ -172,6 +182,7 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       sectionHeading: "पेंडिंग ऑडियो कतार",
       pendingBadge: "पेंडिंग इनपुट — पक्की कमाई नहीं",
       emptyQueueNote: "इस डिवाइस पर कोई पेंडिंग ऑडियो क्लिप सेव नहीं है।",
+      freeStoragePrefix: "खाली स्थान:",
       keylessUploadLimitationNotice:
         "बिना-कुंजी (Keyless) ब्राउज़र मोड ऑडियो फ़ाइल से अपने-आप टेक्स्ट नहीं बना सकता। नीचे क्लिप सुनें और टाइप करें या फिर से बोलें।",
       playClipBtn: "क्लिप सुनें",
@@ -215,6 +226,10 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       volumeLimitsNote:
         "सर्वर लेजर डेटा Docker SQLite वॉल्यूम (kaamgawah_data) में बिना क्लाउड बैकअप के रहता है; ज़रूरी रसीदें डाउनलोड या अलग से सुरक्षित रखें।",
     },
+    labels: {
+      saveVoiceTranscriptLabel: "बोला गया टेक्स्ट सेव करें",
+      minutesUnit: "मिनट",
+    },
   },
 
   "ta-IN": {
@@ -249,6 +264,7 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       sectionHeading: "நிலுவை ஒலிப் பதிவுப் பட்டியல்",
       pendingBadge: "நிலுவை உள்ளீடு — சேமித்த வருமானம் அல்ல",
       emptyQueueNote: "இந்த சாதனத்தில் நிலுவை ஒலிப் பதிவுகள் எதுவும் இல்லை.",
+      freeStoragePrefix: "காலி இடம்:",
       keylessUploadLimitationNotice:
         "சாவி-இல்லா (Keyless) உலாவி முறையில் ஒலிக்கோப்பைத் தானாக உரையாக மாற்ற முடியாது. பதிவைக் கேட்டு கீழே தட்டச்சு செய்யவும் அல்லது மீண்டும் பேசவும்.",
       playClipBtn: "ஒலியைக் கேள்",
@@ -292,9 +308,14 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       volumeLimitsNote:
         "சர்வர் கணக்குகள் Docker SQLite தொகுதியில் (kaamgawah_data) தானியங்கி மேகக் காப்பு இன்றி சேமிக்கப்படுகின்றன; முக்கிய ரசீதுகளைப் பதிவிறக்கி வைக்கவும்.",
     },
+    labels: {
+      saveVoiceTranscriptLabel: "பேச்சு உரையைச் சேமிக்கவும்",
+      minutesUnit: "நிமி",
+    },
   },
 };
 
 export function getResilienceCopy(locale: SupportedLocale): ResilienceCopy {
   return RESILIENCE_COPY[locale];
 }
+

@@ -57,8 +57,6 @@ export interface SpeakHomeScreenProps {
   onOpenDraft: (session: DraftSessionInput) => void;
   onResetDemo: (seedMode: "empty" | "canonical_demo") => Promise<ApiResult<DemoResetResponse>>;
   onSwitchBatch: () => void;
-  lastSavedBanner: string | null;
-  onDismissSavedBanner: () => void;
   onDraftSaved?: (result: {
     order: OrderHeader;
     summary: OrderReconciliationSummary;
@@ -107,7 +105,7 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     greetingEyebrow: "Welcome to your passbook",
     greetingHeading: "Namaste — Keep your piecework clear in your own words",
     greetingSubtext:
-      "Every piece counts. Every rupee matters. Choose your language below, record work via touch entry or labeled sample phrases, and verify server readiness.",
+      "Every piece counts. Every rupee matters. Choose your language below, speak/type your work, use touch entry or labeled sample phrases, and verify server readiness.",
     welcomeLanguageHeading: "Choose your passbook language",
     disclosureBullet1: "No employer login, no AI account, and no API keys needed.",
     disclosureBullet2:
@@ -146,7 +144,7 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     greetingEyebrow: "आपकी पासबुक में स्वागत है",
     greetingHeading: "नमस्ते — अपने काम और पैसों का साफ हिसाब रखें",
     greetingSubtext:
-      "हर पीस की गिनती, हर रुपये का हिसाब। नीचे भाषा चुनें, टच एंट्री या नमूना वाक्यों से काम दर्ज करें और सर्वर की स्थिति जांचें।",
+      "हर पीस की गिनती, हर रुपये का हिसाब। नीचे भाषा चुनें, बोलकर या टाइप करके, टच एंट्री या नमूना वाक्यों से काम दर्ज करें और सर्वर स्थिति जांचें।",
     welcomeLanguageHeading: "अपनी पासबुक भाषा चुनें",
     disclosureBullet1:
       "कोई मालिक लॉगिन, AI खाता या API कुंजी की जरूरत नहीं है।",
@@ -186,7 +184,7 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     greetingEyebrow: "உங்கள் பாஸ்புக்கிற்கு வரவேற்கிறோம்",
     greetingHeading: "வணக்கம் — உங்கள் வேலை மற்றும் வருமானக் கணக்கைத் தெளிவாக வையுங்கள்",
     greetingSubtext:
-      "ஒவ்வொரு எண்ணிக்கையும் முக்கியம். ஒவ்வொரு ரூபாயும் முக்கியம். கீழே மொழியைத் தேர்ந்தெடுத்து, தொடு உள்ளீடு அல்லது மாதிரி வாக்கியங்கள் வழியாகப் பதிவு செய்யவும்.",
+      "ஒவ்வொரு எண்ணிக்கையும் முக்கியம். ஒவ்வொரு ரூபாயும் முக்கியம். கீழே மொழியைத் தேர்ந்தெடுத்து, பேச்சு/தட்டச்சு, தொடு உள்ளீடு அல்லது மாதிரி வாக்கியங்கள் வழியாகப் பதிவு செய்யவும்.",
     welcomeLanguageHeading: "உங்கள் பாஸ்புக் மொழியைத் தேர்ந்தெடுக்கவும்",
     disclosureBullet1:
       "முதலாளி உள்நுழைவு, AI கணக்கு அல்லது API சாவி எதுவும் தேவையில்லை.",
@@ -288,8 +286,6 @@ export function SpeakHomeScreen({
   onOpenDraft,
   onResetDemo,
   onSwitchBatch,
-  lastSavedBanner,
-  onDismissSavedBanner,
   onDraftSaved,
 }: SpeakHomeScreenProps) {
   const greetingHeadingId = useId();
@@ -431,33 +427,6 @@ export function SpeakHomeScreen({
 
   return (
     <div className="kg-section">
-      {lastSavedBanner ? (
-        <div className="kg-saved-banner" role="status" aria-live="polite">
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "var(--kg-space-2)",
-              minWidth: 0,
-              flex: "1 1 14rem",
-            }}
-          >
-            <span className="kg-pill kg-pill--confirmed">
-              <CheckCircleIcon size={20} />
-              <span>{passbookCopy.common.savedBadge}</span>
-            </span>
-            <p style={{ fontWeight: 600 }}>{lastSavedBanner}</p>
-          </div>
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            onClick={onDismissSavedBanner}
-          >
-            <span>{passbookCopy.draftReview.dismissSuccessAction}</span>
-          </button>
-        </div>
-      ) : null}
 
       <section className="kg-card" aria-labelledby={greetingHeadingId}>
         <div
@@ -836,7 +805,11 @@ export function SpeakHomeScreen({
               ) : null}
 
               {demoConfirmOpen ? (
-                <div className="kg-banner kg-banner--caution" role="region">
+                <div
+                  className="kg-banner kg-banner--caution"
+                  role="region"
+                  aria-label={copy.confirmLoadDemoLabel}
+                >
                   <p style={{ color: "var(--kg-ink)" }}>
                     {passbookCopy.speakHome.demoConfirmPrompt}
                   </p>

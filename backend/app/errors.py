@@ -266,6 +266,16 @@ def _format_validation_subcode(error_type: object) -> str:
     return normalized or "VALIDATION_ERROR"
 
 
+def _extract_validation_subcode_and_message(err: Mapping[str, Any]) -> tuple[str, str]:
+    """Extract explicit `CODE: msg` subcode from validator errors or normalize Pydantic's `type`."""
+    raw_msg = str(err.get("msg", "Invalid value."))
+    cleaned_msg = re.sub(r"^Value error,\s*", "", raw_msg)
+    match = re.match(r"^([A-Z][A-Z0-9_]{2,}):\s*(.+)$", cleaned_msg)
+    if match:
+        return match.group(1), match.group(2)
+    return _format_validation_subcode(err.get("type", "validation_error")), raw_msg
+
+
 async def api_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle explicit `ApiError` exceptions using the normalized JSON envelope."""
     assert isinstance(exc, ApiError)
@@ -283,14 +293,16 @@ async def api_error_handler(request: Request, exc: Exception) -> JSONResponse:
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Handle FastAPI `RequestValidationError` with `422 VALIDATION_ERROR` and `field_errors`."""
     assert isinstance(exc, RequestValidationError)
-    field_errors: list[dict[str, str]] = [
-        {
-            "field": _format_validation_field(err.get("loc", ())),
-            "subcode": _format_validation_subcode(err.get("type", "validation_error")),
-            "message": str(err.get("msg", "Invalid value.")),
-        }
-        for err in exc.errors()
-    ]
+    field_errors: list[dict[str, str]] = []
+    for err in exc.errors():
+        subcode, message = _extract_validation_subcode_and_message(err)
+        field_errors.append(
+            {
+                "field": _format_validation_field(err.get("loc", ())),
+                "subcode": subcode,
+                "message": message,
+            }
+        )
     return build_error_response(
         request=request,
         status_code=422,

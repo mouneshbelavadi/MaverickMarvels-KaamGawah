@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteEvent,
   deleteOrder,
@@ -23,11 +23,7 @@ import {
   type WorkspaceSummaryResponse,
 } from "../api/client";
 import { AppShell } from "../components/AppShell";
-import { BatchSwitcherModal } from "../components/BatchSwitcherModal";
-import {
-  SharedDraftReview,
-  type DraftSessionInput,
-} from "../components/SharedDraftReview";
+import type { DraftSessionInput } from "../components/SharedDraftReview";
 import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
 import { getResilienceCopy } from "../i18n/resilienceCopy";
 import {
@@ -36,11 +32,34 @@ import {
   isSupportedLocale,
   type SupportedLocale,
 } from "../i18n/strings";
-import { AlertTriangleIcon, InfoIcon } from "../components/Icons";
-import { EarningsScreen } from "../screens/EarningsScreen";
-import { SettingsScreen } from "../screens/SettingsScreen";
+import { AlertTriangleIcon, CheckCircleIcon, InfoIcon } from "../components/Icons";
 import { SpeakHomeScreen } from "../screens/SpeakHomeScreen";
-import { WorkPassbookScreen } from "../screens/WorkPassbookScreen";
+
+const BatchSwitcherModal = lazy(() =>
+  import("../components/BatchSwitcherModal").then((m) => ({
+    default: m.BatchSwitcherModal,
+  })),
+);
+const SharedDraftReview = lazy(() =>
+  import("../components/SharedDraftReview").then((m) => ({
+    default: m.SharedDraftReview,
+  })),
+);
+const WorkPassbookScreen = lazy(() =>
+  import("../screens/WorkPassbookScreen").then((m) => ({
+    default: m.WorkPassbookScreen,
+  })),
+);
+const EarningsScreen = lazy(() =>
+  import("../screens/EarningsScreen").then((m) => ({
+    default: m.EarningsScreen,
+  })),
+);
+const SettingsScreen = lazy(() =>
+  import("../screens/SettingsScreen").then((m) => ({
+    default: m.SettingsScreen,
+  })),
+);
 import {
   buildWorkOrderPath,
   navigateTo,
@@ -487,7 +506,11 @@ export function App() {
         ? { ...prev, order: result.order, summary: result.summary }
         : prev,
     );
-    setLastSavedBanner(result.message);
+    const warningSuffix =
+      result.warnings.length > 0
+        ? ` — ${result.warnings.map((w) => w.message).join(" ")}`
+        : "";
+    setLastSavedBanner(`${result.message}${warningSuffix}`);
     void refreshOrders().then(() => refreshOrderDetail(result.order.id));
     void refreshSummary(period, fromDateIst, toDateIst);
   }
@@ -510,8 +533,6 @@ export function App() {
             onOpenDraft={setDraftSession}
             onResetDemo={handleResetDemo}
             onSwitchBatch={() => setIsBatchSwitcherOpen(true)}
-            lastSavedBanner={lastSavedBanner}
-            onDismissSavedBanner={() => setLastSavedBanner(null)}
             onDraftSaved={handleDraftSaved}
           />
         );
@@ -535,8 +556,6 @@ export function App() {
             onResetDemo={handleResetDemo}
             onDeleteEvent={handleDeleteEvent}
             onDeleteOrder={handleDeleteOrder}
-            lastSavedBanner={lastSavedBanner}
-            onDismissSavedBanner={() => setLastSavedBanner(null)}
           />
         );
       case "earnings":
@@ -573,85 +592,128 @@ export function App() {
   }
 
   const resilienceCopy = getResilienceCopy(locale);
+  const passbookCopy = getPassbookCopy(locale);
 
   return (
-    <AppShell
-      activeTab={route.tab}
-      locale={locale}
-      onLocaleChange={setLocale}
-      onNavigate={handleNavigate}
-      activeBatchLabel={activeBatchLabel}
-      onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
-      isModalOpen={draftSession !== null || isBatchSwitcherOpen}
-    >
-      {!isOnline ? (
-        <div className="kg-offline-banner" role="alert" style={{ marginBottom: "var(--kg-space-4)" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--kg-space-2)" }}>
-            <AlertTriangleIcon size={20} />
-            <div>
-              <strong>{resilienceCopy.connectivity.offlineTitle}</strong>
-              <p className="kg-field-hint" style={{ color: "inherit" }}>
-                {resilienceCopy.connectivity.offlineBody}
-              </p>
+    <div lang={getDocumentLang(locale)}>
+      <AppShell
+        activeTab={route.tab}
+        locale={locale}
+        onLocaleChange={setLocale}
+        onNavigate={handleNavigate}
+        activeBatchLabel={activeBatchLabel}
+        onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
+        isModalOpen={draftSession !== null || isBatchSwitcherOpen}
+      >
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {lastSavedBanner ? (
+            <div className="kg-saved-banner" style={{ marginBottom: "var(--kg-space-4)" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "var(--kg-space-2)",
+                  minWidth: 0,
+                  flex: "1 1 14rem",
+                }}
+              >
+                <span className="kg-pill kg-pill--confirmed">
+                  <CheckCircleIcon size={20} />
+                  <span>{passbookCopy.common.savedBadge}</span>
+                </span>
+                <p style={{ fontWeight: 600 }}>{lastSavedBanner}</p>
+              </div>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={() => setLastSavedBanner(null)}
+              >
+                <span>{passbookCopy.draftReview.dismissSuccessAction}</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        {!isOnline ? (
+          <div className="kg-offline-banner" role="alert" style={{ marginBottom: "var(--kg-space-4)" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--kg-space-2)" }}>
+              <AlertTriangleIcon size={20} />
+              <div>
+                <strong>{resilienceCopy.connectivity.offlineTitle}</strong>
+                <p className="kg-field-hint" style={{ color: "inherit" }}>
+                  {resilienceCopy.connectivity.offlineBody}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      ) : showConnectivityHint ? (
-        <div
-          className="kg-card"
-          role="region"
-          style={{
-            marginBottom: "var(--kg-space-4)",
-            padding: "var(--kg-space-3) var(--kg-space-4)",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "var(--kg-space-2)",
-          }}
-        >
-          <p className="kg-field-hint" style={{ flex: "1 1 16rem", color: "var(--kg-ink)" }}>
-            <InfoIcon size={16} /> {resilienceCopy.connectivity.firstVisitStorageNote}
-          </p>
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            onClick={() => setShowConnectivityHint(false)}
+        ) : showConnectivityHint ? (
+          <div
+            className="kg-card"
+            role="status"
+            style={{
+              marginBottom: "var(--kg-space-4)",
+              padding: "var(--kg-space-3) var(--kg-space-4)",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "var(--kg-space-2)",
+            }}
           >
-            <span>{getPassbookCopy(locale).common.close}</span>
-          </button>
-        </div>
-      ) : null}
+            <p className="kg-field-hint" style={{ flex: "1 1 16rem", color: "var(--kg-ink)" }}>
+              <InfoIcon size={16} /> {resilienceCopy.connectivity.firstVisitStorageNote}
+            </p>
+            <button
+              type="button"
+              className="kg-btn kg-btn--secondary"
+              onClick={() => setShowConnectivityHint(false)}
+            >
+              <span>{passbookCopy.common.close}</span>
+            </button>
+          </div>
+        ) : null}
 
-      {renderActiveScreen()}
+        <Suspense
+          fallback={
+            <div className="kg-skeleton" role="status" aria-busy="true">
+              {passbookCopy.common.loading}
+            </div>
+          }
+        >
+          {renderActiveScreen()}
+        </Suspense>
+      </AppShell>
 
-      <BatchSwitcherModal
-        isOpen={isBatchSwitcherOpen}
-        locale={locale}
-        orders={orders}
-        activeOrderId={activeOrderId}
-        onSelectOrder={(orderId) => {
-          setIsBatchSwitcherOpen(false);
-          handleSelectOrder(orderId);
-        }}
-        onCreateNewBatch={() => {
-          setIsBatchSwitcherOpen(false);
-          setDraftSession({ preset: "create_order" });
-        }}
-        onClose={() => setIsBatchSwitcherOpen(false)}
-      />
-
-      {draftSession ? (
-        <SharedDraftReview
+      <Suspense fallback={null}>
+        <BatchSwitcherModal
+          isOpen={isBatchSwitcherOpen}
           locale={locale}
           orders={orders}
-          activeOrder={activeOrder}
-          session={draftSession}
-          onSaved={handleDraftSaved}
-          onRefreshWorkspace={refreshWorkspace}
-          onCancel={() => setDraftSession(null)}
+          activeOrderId={activeOrderId}
+          onSelectOrder={(orderId) => {
+            setIsBatchSwitcherOpen(false);
+            handleSelectOrder(orderId);
+          }}
+          onCreateNewBatch={() => {
+            setIsBatchSwitcherOpen(false);
+            setDraftSession({ preset: "create_order" });
+          }}
+          onClose={() => setIsBatchSwitcherOpen(false)}
         />
-      ) : null}
-    </AppShell>
+
+        {draftSession ? (
+          <SharedDraftReview
+            locale={locale}
+            orders={orders}
+            activeOrder={activeOrder}
+            session={draftSession}
+            onSaved={handleDraftSaved}
+            onRefreshWorkspace={refreshWorkspace}
+            onCancel={() => setDraftSession(null)}
+          />
+        ) : null}
+      </Suspense>
+    </div>
   );
 }
