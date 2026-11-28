@@ -216,7 +216,7 @@ def login_worker_profile(
             raise ApiError(
                 status_code=404,
                 code="PROFILE_NOT_FOUND",
-                message="No account matched that name or phone. Tap Register to create one.",
+                message="No account matched that name or phone yet. Tap New Account above to create one.",
                 details={"field": "name"},
             )
 

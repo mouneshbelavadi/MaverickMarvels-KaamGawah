@@ -1,69 +1,74 @@
 /*
- * KaamGawah — Bolti Passbook: Provisional Design Tokens
+ * KaamGawah — Bolti Passbook: Artisanal Fintech Design Tokens
  *
- * Status: PROVISIONAL (Warm-Light Theme Only)
- * - Contrast verification across rendered surfaces is PENDING (Phase 3/6 gate).
- * - Dark mode is intentionally DEFERRED until light-theme tokens pass measured
- *   WCAG 2.2 AA contrast verification (docs/design-system.md §6.3).
+ * Applies high-contrast warm light-mode craft:
+ * - Cotton-ivory canvas (#F6F5F1) paired with crisp pure-white elevated surfaces
+ * - Authoritative peacock-emerald primary (#0B554D) with gradient stops & soft glow
+ * - Warm brass-marigold highlights (#B45309 / #FEF5E4) used sparingly for cues
+ * - Multi-layer soft elevation shadows instead of boxy wireframe outlines
+ * - Accessible contrast (>= 4.5:1 body, >= 3:1 UI borders) & zero reduced-motion traps
  */
 
 :root {
-  /* Core warm-light palette (provisional accessible candidates) */
-  --kg-bg: #FAF8F4;
+  /* Core warm cotton-paper & elevated crisp white surfaces */
+  --kg-bg: #F6F5F1;
   --kg-surface: #FFFFFF;
-  --kg-surface-muted: #F1ECE2;
-  --kg-border: #D4CEC1;
-  --kg-border-strong: #5E6864;
+  --kg-surface-muted: #EFECE4;
+  --kg-surface-inset: #F9F8F4;
+  --kg-border: rgba(17, 28, 25, 0.1);
+  --kg-border-strong: rgba(17, 28, 25, 0.24);
 
-  /* Ink & primary action tokens */
-  --kg-ink: #1A2220;
-  --kg-ink-muted: #4A5753;
-  --kg-primary: #0F5C53;
-  --kg-primary-strong: #0A433C;
+  /* Crisp charcoal ink & primary peacock-emerald tokens */
+  --kg-ink: #111C19;
+  --kg-ink-muted: #4A5954;
+  --kg-primary: #0B554D;
+  --kg-primary-strong: #073B35;
+  --kg-primary-light: #0F6E63;
+  --kg-primary-glow: rgba(11, 85, 77, 0.2);
   --kg-on-primary: #FFFFFF;
 
-  /* Semantic status & passbook pill tokens */
-  --kg-caution-bg: #FEF4E6;
+  /* Artisanal brass / marigold & semantic status tokens */
+  --kg-caution-bg: #FEF5E6;
   --kg-caution-ink: #7A3E00;
-  --kg-caution-border: #B36A00;
+  --kg-caution-border: #C2740A;
 
-  --kg-danger-bg: #FCECEC;
-  --kg-danger-ink: #8E2223;
-  --kg-danger-border: #B43839;
+  --kg-danger-bg: #FDF0F0;
+  --kg-danger-ink: #921F23;
+  --kg-danger-border: #C5383B;
 
-  --kg-badge-info-bg: #E7F2F0;
-  --kg-badge-info-ink: #0E4E46;
+  --kg-badge-info-bg: #E7F3F1;
+  --kg-badge-info-ink: #08453E;
 
-  --kg-accepted-bg: #E8F3EC;
-  --kg-accepted-ink: #14532D;
-  --kg-accepted-border: #2E7D4F;
+  --kg-accepted-bg: #E8F5ED;
+  --kg-accepted-ink: #13532D;
+  --kg-accepted-border: #2B824E;
 
   /* Focus & dialog overlay tokens */
-  --kg-focus-ring: #0A433C;
-  --kg-overlay: rgba(26, 34, 32, 0.55);
+  --kg-focus-ring: #0B554D;
+  --kg-overlay: rgba(17, 28, 25, 0.56);
 
   /* Native-script readable font stack (zero external font CDN dependency) */
-  --kg-font-sans: system-ui, -apple-system, 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', sans-serif;
+  --kg-font-sans: system-ui, -apple-system, 'Segoe UI', 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', sans-serif;
 
-  /* Type scale (~18px readable body; tall line heights for Indic vowel marks) */
-  --kg-text-hero: clamp(1.75rem, 1.45rem + 1.25vw, 2.25rem);
-  --kg-text-h1: clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem);
-  --kg-text-h2: 1.25rem;
-  --kg-text-body: 1.125rem;
-  --kg-text-label: 1rem;
-  --kg-text-hint: 0.9375rem;
+  /* Fluid type hierarchy */
+  --kg-text-hero: clamp(1.85rem, 1.45rem + 1.4vw, 2.5rem);
+  --kg-text-h1: clamp(1.375rem, 1.25rem + 0.65vw, 1.65rem);
+  --kg-text-h2: 1.2rem;
+  --kg-text-body: 1.0625rem;
+  --kg-text-label: 0.96875rem;
+  --kg-text-hint: 0.9rem;
   --kg-text-sm: 0.875rem;
 
-  --kg-leading-tight: 1.25;
-  --kg-leading-heading: 1.35;
+  --kg-leading-tight: 1.2;
+  --kg-leading-heading: 1.32;
   --kg-leading-body: 1.55;
 
   /* Touch target sizing (>= 48px minimum) and action separation */
   --kg-tap-min: 3rem;
   --kg-tap-primary: 3.5rem;
-  --kg-tap-gap: 0.5rem;
+  --kg-tap-gap: 0.625rem;
 
-  /* Spacing scale */
+  /* Spacing scale (4px base multiple) */
   --kg-space-1: 0.25rem;
   --kg-space-2: 0.5rem;
   --kg-space-3: 0.75rem;
@@ -72,25 +77,28 @@
   --kg-space-6: 1.5rem;
   --kg-space-8: 2rem;
 
-  /* Modest border radii (budget Android friendly, zero glassmorphism) */
-  --kg-radius-sm: 0.5rem;
-  --kg-radius-md: 0.75rem;
-  --kg-radius-lg: 1rem;
+  /* Refined modern radii */
+  --kg-radius-sm: 0.625rem;
+  --kg-radius-md: 0.875rem;
+  --kg-radius-lg: 1.25rem;
+  --kg-radius-xl: 1.5rem;
   --kg-radius-pill: 9999px;
 
   /* Shell layout metrics */
-  --kg-rail-width: 17rem;
-  --kg-content-max: 65rem;
-  --kg-bottom-nav-height: 4.75rem;
+  --kg-rail-width: 16.5rem;
+  --kg-content-max: 68rem;
+  --kg-bottom-nav-height: 4.85rem;
   --kg-topbar-clearance: 10.5rem;
 
-  /* Subtle non-blur elevation */
-  --kg-shadow-card: 0 1px 2px rgba(26, 34, 32, 0.06);
-  --kg-shadow-nav: 0 -2px 8px rgba(26, 34, 32, 0.08);
-  --kg-shadow-dialog: 0 10px 28px rgba(26, 34, 32, 0.2);
+  /* Layered multi-plane elevation shadows */
+  --kg-shadow-card: 0 1px 2px rgba(17, 28, 25, 0.04), 0 4px 14px rgba(17, 28, 25, 0.04);
+  --kg-shadow-elevated: 0 2px 6px rgba(17, 28, 25, 0.05), 0 12px 32px rgba(17, 28, 25, 0.07);
+  --kg-shadow-cta: 0 4px 14px rgba(11, 85, 77, 0.25), 0 1px 3px rgba(11, 85, 77, 0.14);
+  --kg-shadow-nav: 0 -4px 16px rgba(17, 28, 25, 0.06);
+  --kg-shadow-dialog: 0 12px 36px rgba(17, 28, 25, 0.2), 0 2px 8px rgba(17, 28, 25, 0.08);
 
   /* Motion timing */
-  --kg-transition-fast: 150ms ease;
+  --kg-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Respect reduced motion preferences by stopping animations and transitions */

@@ -699,10 +699,21 @@ function normalizeHttpError(
       const parsed: unknown = JSON.parse(trimmed);
       if (isApiErrorBody(parsed)) {
         const err = parsed.error;
+        const details = isPlainRecord(err.details) ? err.details : {};
+        let resolvedMessage = err.message;
+        if (err.code === "VALIDATION_ERROR" && Array.isArray(details.field_errors)) {
+          const firstFieldErr = details.field_errors.find(
+            (item): item is Record<string, unknown> =>
+              isPlainRecord(item) && typeof item.message === "string" && item.message.trim().length > 0,
+          );
+          if (firstFieldErr) {
+            resolvedMessage = String(firstFieldErr.message).replace(/^Value error,\s*/i, "");
+          }
+        }
         return {
           code: err.code,
-          message: err.message,
-          details: isPlainRecord(err.details) ? err.details : {},
+          message: resolvedMessage,
+          details,
           retryable: typeof err.retryable === "boolean" ? err.retryable : defaultRetryable,
           request_id:
             typeof err.request_id === "string" && err.request_id.length > 0

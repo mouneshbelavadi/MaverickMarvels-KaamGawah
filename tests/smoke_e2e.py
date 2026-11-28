@@ -100,6 +100,8 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
 
                 # Sign in cleanly if on LoginScreen (persisted SQLite active profile stays signed in across viewports)
                 if page.locator("button.kg-btn--speak").count() == 0:
+                    login_text = page.locator("main").inner_text()
+                    assert "What work do you usually do" not in login_text, "Removed work/rate card must not appear on Login"
                     if screenshot_dir is not None:
                         screenshot_dir.mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=str(screenshot_dir / f"{label}-login.png"), full_page=True)
@@ -107,6 +109,8 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                         page.get_by_role("button", name="Lakshmi").first.click()
                     else:
                         page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+                        page.get_by_label("Phone Number", exact=False).fill("8123007634")
+                        page.get_by_label("4-Digit PIN", exact=False).fill("1234")
                         page.get_by_role("button", name="Start My Passbook").click()
                     page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
@@ -126,8 +130,16 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 if label == "desktop-1280":
                     page.get_by_role("button", name="Log Out").first.click()
                     page.get_by_role("button", name="Try Sample Account (Lakshmi)").wait_for(state="visible", timeout=5000)
+                    if screenshot_dir is not None:
+                        screenshot_dir.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(screenshot_dir / "desktop-1280-login.png"), full_page=True)
                     if page.get_by_role("button", name="Lakshmi").count() > 0:
                         page.get_by_role("button", name="Lakshmi").first.click()
+                        page.wait_for_timeout(120)
+                        quick_pin = page.locator("input[name='kg_quick_pin_unlock']")
+                        if quick_pin.count() > 0 and quick_pin.first.is_visible():
+                            quick_pin.first.fill("1234")
+                            quick_pin.first.locator("..").get_by_role("button", name="Sign In").click()
                     else:
                         page.get_by_label("Your Name", exact=False).fill("Lakshmi")
                         page.get_by_role("button", name="Start My Passbook").click()

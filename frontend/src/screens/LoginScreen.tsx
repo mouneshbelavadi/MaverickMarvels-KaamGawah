@@ -19,11 +19,10 @@ import {
   CheckCircleIcon,
   LanguageIcon,
   MicIcon,
+  PassbookIcon,
   VolumeIcon,
 } from "../components/Icons";
-import {
-  probeVoiceCapabilities,
-} from "../voice/capabilities";
+import { probeVoiceCapabilities } from "../voice/capabilities";
 import {
   speakLocalizedText,
   startBrowserRecognitionSession,
@@ -38,14 +37,18 @@ export interface LoginScreenProps {
   onAuthenticated: (session: AuthSessionResponse, loadedDemo?: boolean) => Promise<void> | void;
 }
 
-const WORK_PRESETS = ["stitching", "hemming", "packing", "beading"] as const;
-const RATE_PRESETS = [15, 18, 20, 25] as const;
-
 function cleanSpokenPersonName(rawTranscript: string): string {
   return rawTranscript
-    .replace(/^(my name is|i am|mera naam|mera name|naam|ennoda peyar|naan|naa peru|nanna hesaru|ente peru)\s+/i, "")
+    .replace(
+      /^(my name is|i am|mera naam|mera name|naam|ennoda peyar|naan|naa peru|nanna hesaru|ente peru)\s+/i,
+      "",
+    )
     .replace(/\s+(hai|hoon|hu|ahe|undhi|ide|aanu)$/i, "")
     .trim();
+}
+
+function normalizeNumericDigits(raw: string, maxLen: number): string {
+  return raw.replace(/\D/g, "").slice(0, maxLen);
 }
 
 export function LoginScreen({
@@ -58,8 +61,6 @@ export function LoginScreen({
   const nameInputId = useId();
   const phoneInputId = useId();
   const pinInputId = useId();
-  const rateInputId = useId();
-  const contractorInputId = useId();
 
   const copy = getAuthAndChatCopy(locale).login;
   const passbookCopy = getPassbookCopy(locale);
@@ -70,10 +71,7 @@ export function LoginScreen({
   const [name, setName] = useState<string>("");
   const [phone, setPhone] = useState<string>("");
   const [pin, setPin] = useState<string>("");
-  const [showPrefs, setShowPrefs] = useState<boolean>(false);
-  const [usualWork, setUsualWork] = useState<string>("stitching");
-  const [usualRateRupees, setUsualRateRupees] = useState<string>("18");
-  const [usualContractor, setUsualContractor] = useState<string>("");
+  const [showPinDigits, setShowPinDigits] = useState<boolean>(false);
 
   const [selectedProfileForPin, setSelectedProfileForPin] =
     useState<WorkerProfileDTO | null>(null);
@@ -185,10 +183,15 @@ export function LoginScreen({
     event.preventDefault();
     if (!selectedProfileForPin || isSubmitting) return;
     setErrorMessage(null);
+    const cleanQuickPin = normalizeNumericDigits(profilePinInput, 6);
+    if (cleanQuickPin.length < 4) {
+      setErrorMessage(copy.pinRequiredPrompt);
+      return;
+    }
     setIsSubmitting(true);
     const res = await loginWorkerProfile({
       profile_id: selectedProfileForPin.id,
-      pin: profilePinInput.trim(),
+      pin: cleanQuickPin,
     });
     setIsSubmitting(false);
     if (!res.ok) {
@@ -206,7 +209,12 @@ export function LoginScreen({
 
     const trimmedName = name.trim();
     const trimmedPhone = phone.trim();
-    const trimmedPin = pin.trim();
+    const cleanPin = normalizeNumericDigits(pin, 6);
+
+    if (pin.trim().length > 0 && cleanPin.length < 4) {
+      setErrorMessage("Optional PIN must be 4 digits (or leave it empty).");
+      return;
+    }
 
     if (mode === "signin") {
       if (!trimmedName && !trimmedPhone) {
@@ -217,7 +225,7 @@ export function LoginScreen({
       const res = await loginWorkerProfile({
         name: trimmedName || null,
         phone: trimmedPhone || null,
-        pin: trimmedPin || null,
+        pin: cleanPin || null,
       });
       setIsSubmitting(false);
       if (!res.ok) {
@@ -233,24 +241,12 @@ export function LoginScreen({
       return;
     }
 
-    let ratePaise: number | null = null;
-    if (showPrefs && usualRateRupees.trim()) {
-      const numeric = Number(usualRateRupees.trim());
-      if (Number.isFinite(numeric) && numeric > 0) {
-        ratePaise = Math.round(numeric * 100);
-      }
-    }
-
     setIsSubmitting(true);
     const res = await registerWorkerProfile({
       name: trimmedName,
       phone: trimmedPhone || null,
-      pin: trimmedPin || null,
+      pin: cleanPin || null,
       preferred_locale: locale,
-      default_work_type: showPrefs ? usualWork : null,
-      default_unit: showPrefs ? "pair" : null,
-      default_rate_paise: ratePaise,
-      default_contractor: showPrefs && usualContractor.trim() ? usualContractor.trim() : null,
     });
     setIsSubmitting(false);
 
@@ -273,7 +269,6 @@ export function LoginScreen({
       return;
     }
 
-    // Sign into existing Lakshmi or register a fresh Lakshmi profile cleanly
     const existing = savedProfiles.find((p) => p.name.toLowerCase() === "lakshmi");
     const authRes =
       existing && !existing.has_pin
@@ -297,19 +292,57 @@ export function LoginScreen({
 
   return (
     <div className="kg-login-page" lang={getDocumentLang(locale)}>
-      <div className="kg-login-container">
-        {/* Clean Brand Header & 6-Language Selector */}
-        <header className="kg-login-header">
-          <div className="kg-brand">
-            <span className="kg-brand-mark" aria-hidden="true">
-              KG
-            </span>
-            <div className="kg-brand-text">
-              <span className="kg-brand-title">{BRAND_NAME}</span>
-              <span className="kg-brand-tagline">{copy.subtitle}</span>
+      <div className="kg-login-shell">
+        {/* Left Spotlight Hero Panel: Voice Guide + Brand + Quick Sample */}
+        <section className="kg-login-hero" aria-label={BRAND_NAME}>
+          <div className="kg-login-hero-top">
+            <div className="kg-login-crest">
+              <span className="kg-login-crest-icon" aria-hidden="true">
+                <PassbookIcon size={24} />
+              </span>
+              <span className="kg-login-brand-name">{BRAND_NAME}</span>
             </div>
+
+            <h1 id={headingId} className="kg-login-hero-title">
+              {copy.heading}
+            </h1>
+            <p className="kg-login-hero-sub">{copy.subtitle}</p>
           </div>
 
+          <div className="kg-login-voice-card">
+            <button
+              type="button"
+              className="kg-btn kg-login-voice-btn kg-btn--full"
+              onClick={handleHearInstructions}
+            >
+              <VolumeIcon size={22} />
+              <span>
+                {isSpeakingGuide ? copy.stopInstructionsBtn : copy.hearInstructionsBtn}
+              </span>
+            </button>
+            {guideCaption ? (
+              <p className="kg-login-guide-caption">{guideCaption}</p>
+            ) : null}
+          </div>
+
+          <div className="kg-login-hero-footer">
+            <button
+              type="button"
+              className="kg-btn kg-login-sample-btn kg-btn--full"
+              disabled={isSubmitting || isLoadingSample}
+              onClick={() => void handleExploreSample()}
+            >
+              <LanguageIcon size={18} />
+              <span>
+                {isLoadingSample ? copy.sampleCreatingLabel : copy.exploreSampleBtn}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Right Clean Form Surface */}
+        <main className="kg-login-panel" aria-labelledby={headingId}>
+          {/* 6-Language Selector */}
           <div
             className="kg-lang-group"
             role="group"
@@ -331,30 +364,6 @@ export function LoginScreen({
               );
             })}
           </div>
-        </header>
-
-        {/* Main Simple Card */}
-        <main className="kg-card kg-login-card" aria-labelledby={headingId}>
-          <h1 id={headingId}>{copy.heading}</h1>
-
-          {/* Prominent Voice Instructions Button for low/non-literate users */}
-          <div className="kg-login-voice-box">
-            <button
-              type="button"
-              className="kg-btn kg-btn--secondary kg-btn--full"
-              onClick={handleHearInstructions}
-            >
-              <VolumeIcon size={20} />
-              <span>
-                {isSpeakingGuide ? copy.stopInstructionsBtn : copy.hearInstructionsBtn}
-              </span>
-            </button>
-            {guideCaption ? (
-              <p className="kg-field-hint" style={{ color: "var(--kg-ink)", marginTop: "var(--kg-space-2)" }}>
-                {guideCaption}
-              </p>
-            ) : null}
-          </div>
 
           {/* 1-Tap Saved Account Chips if registered previously */}
           {savedProfiles.length > 0 ? (
@@ -372,28 +381,46 @@ export function LoginScreen({
                     <span className="kg-avatar-dot" aria-hidden="true">
                       {profile.name.slice(0, 1).toUpperCase()}
                     </span>
-                    <span>{profile.name}</span>
+                    <span>
+                      {profile.name}
+                      {profile.default_work_type
+                        ? ` · ${formatWorkTypeLabel(profile.default_work_type, locale)}`
+                        : ""}
+                    </span>
                   </button>
                 ))}
               </div>
 
               {selectedProfileForPin ? (
-                <form className="kg-card" onSubmit={(e) => void handleQuickProfilePinSubmit(e)}>
+                <form
+                  className="kg-card"
+                  autoComplete="off"
+                  onSubmit={(e) => void handleQuickProfilePinSubmit(e)}
+                >
                   <p className="kg-field-label">
                     {selectedProfileForPin.name} — {copy.pinRequiredPrompt}
                   </p>
                   <div className="kg-action-group">
                     <input
-                      type="password"
+                      type="tel"
+                      name="kg_quick_pin_unlock"
                       inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="off"
                       maxLength={6}
-                      className="kg-input"
+                      className="kg-input kg-pin-masked"
                       value={profilePinInput}
-                      onChange={(e) => setProfilePinInput(e.target.value)}
+                      onChange={(e) =>
+                        setProfilePinInput(normalizeNumericDigits(e.target.value, 6))
+                      }
                       placeholder={copy.pinPlaceholder}
                       style={{ maxWidth: "10rem" }}
                     />
-                    <button type="submit" className="kg-btn kg-btn--primary" disabled={isSubmitting}>
+                    <button
+                      type="submit"
+                      className="kg-btn kg-btn--primary"
+                      disabled={isSubmitting}
+                    >
                       <span>{copy.submitSignInBtn}</span>
                     </button>
                     <button
@@ -409,13 +436,17 @@ export function LoginScreen({
             </section>
           ) : null}
 
-          {/* Clean Register / Sign In Mode Switcher */}
-          <div className="kg-filter-row" role="tablist">
+          {/* Segmented Account Mode Tabs */}
+          <div className="kg-segmented-tabs" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={mode === "register"}
-              className={mode === "register" ? "kg-filter-chip kg-filter-chip--active" : "kg-filter-chip"}
+              className={
+                mode === "register"
+                  ? "kg-segmented-tab kg-segmented-tab--active"
+                  : "kg-segmented-tab"
+              }
               onClick={() => {
                 setMode("register");
                 setErrorMessage(null);
@@ -427,7 +458,11 @@ export function LoginScreen({
               type="button"
               role="tab"
               aria-selected={mode === "signin"}
-              className={mode === "signin" ? "kg-filter-chip kg-filter-chip--active" : "kg-filter-chip"}
+              className={
+                mode === "signin"
+                  ? "kg-segmented-tab kg-segmented-tab--active"
+                  : "kg-segmented-tab"
+              }
               onClick={() => {
                 setMode("signin");
                 setErrorMessage(null);
@@ -437,25 +472,33 @@ export function LoginScreen({
             </button>
           </div>
 
-          <form className="kg-section" onSubmit={(e) => void handleFormSubmit(e)} noValidate>
+          <form
+            className="kg-section"
+            autoComplete="off"
+            onSubmit={(e) => void handleFormSubmit(e)}
+            noValidate
+          >
             <div className="kg-field">
               <label className="kg-field-label" htmlFor={nameInputId}>
                 {copy.nameLabel}
               </label>
-              <div style={{ display: "flex", gap: "var(--kg-space-2)", alignItems: "stretch" }}>
+              <div className="kg-input-with-action">
                 <input
                   id={nameInputId}
+                  name="kg_worker_name"
                   type="text"
                   className="kg-input"
                   style={{ flex: 1 }}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={copy.namePlaceholder}
-                  autoComplete="name"
+                  autoComplete="off"
                 />
                 <button
                   type="button"
-                  className={isListeningName ? "kg-btn kg-btn--primary" : "kg-btn kg-btn--secondary"}
+                  className={
+                    isListeningName ? "kg-btn kg-btn--primary" : "kg-btn kg-btn--secondary"
+                  }
                   onClick={handleSpeakName}
                 >
                   <MicIcon size={18} />
@@ -471,13 +514,14 @@ export function LoginScreen({
                 </label>
                 <input
                   id={phoneInputId}
+                  name="kg_worker_phone"
                   type="tel"
                   inputMode="tel"
                   className="kg-input"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={copy.phonePlaceholder}
-                  autoComplete="tel"
+                  autoComplete="off"
                 />
               </div>
 
@@ -485,126 +529,51 @@ export function LoginScreen({
                 <label className="kg-field-label" htmlFor={pinInputId}>
                   {copy.pinLabel}
                 </label>
-                <input
-                  id={pinInputId}
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="kg-input"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  placeholder={copy.pinPlaceholder}
-                />
+                <div className="kg-input-with-action">
+                  <input
+                    id={pinInputId}
+                    name="kg_worker_pin_code"
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={4}
+                    className={
+                      showPinDigits ? "kg-input" : "kg-input kg-pin-masked"
+                    }
+                    style={{ flex: 1 }}
+                    value={pin}
+                    onChange={(e) => setPin(normalizeNumericDigits(e.target.value, 4))}
+                    placeholder={copy.pinPlaceholder}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    aria-pressed={showPinDigits}
+                    onClick={() => setShowPinDigits((prev) => !prev)}
+                  >
+                    <span>{showPinDigits ? "Hide" : "Show"}</span>
+                  </button>
+                </div>
               </div>
             </div>
-
-            {mode === "register" ? (
-              <div className="kg-section" style={{ gap: "var(--kg-space-2)" }}>
-                <label className="kg-checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={showPrefs}
-                    onChange={(e) => setShowPrefs(e.target.checked)}
-                  />
-                  <span>{copy.preferencesToggleLabel}</span>
-                </label>
-
-                {showPrefs ? (
-                  <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
-                    <p className="kg-field-label">{copy.usualWorkLabel}</p>
-                    <div className="kg-filter-row" style={{ marginBottom: "var(--kg-space-2)" }}>
-                      {WORK_PRESETS.map((wt) => (
-                        <button
-                          key={wt}
-                          type="button"
-                          className={
-                            usualWork === wt ? "kg-filter-chip kg-filter-chip--active" : "kg-filter-chip"
-                          }
-                          onClick={() => setUsualWork(wt)}
-                        >
-                          <span>{formatWorkTypeLabel(wt, locale)}</span>
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="kg-form-grid">
-                      <div className="kg-field">
-                        <label className="kg-field-label" htmlFor={rateInputId}>
-                          {copy.usualRateLabel}
-                        </label>
-                        <div className="kg-filter-row" style={{ marginBottom: "0.35rem" }}>
-                          {RATE_PRESETS.map((r) => (
-                            <button
-                              key={r}
-                              type="button"
-                              className={
-                                usualRateRupees === String(r)
-                                  ? "kg-filter-chip kg-filter-chip--active"
-                                  : "kg-filter-chip"
-                              }
-                              onClick={() => setUsualRateRupees(String(r))}
-                            >
-                              <span>₹{r}</span>
-                            </button>
-                          ))}
-                        </div>
-                        <input
-                          id={rateInputId}
-                          type="number"
-                          inputMode="decimal"
-                          min="1"
-                          className="kg-input"
-                          value={usualRateRupees}
-                          onChange={(e) => setUsualRateRupees(e.target.value)}
-                          placeholder={copy.usualRatePlaceholder}
-                        />
-                      </div>
-
-                      <div className="kg-field">
-                        <label className="kg-field-label" htmlFor={contractorInputId}>
-                          {copy.usualContractorLabel}
-                        </label>
-                        <input
-                          id={contractorInputId}
-                          type="text"
-                          className="kg-input"
-                          value={usualContractor}
-                          onChange={(e) => setUsualContractor(e.target.value)}
-                          placeholder={copy.usualContractorPlaceholder}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
 
             {errorMessage ? (
-              <p className="kg-field-error" role="alert">
-                {errorMessage}
-              </p>
+              <div className="kg-banner kg-banner--danger" role="alert">
+                <p className="kg-field-error" style={{ margin: 0 }}>
+                  {errorMessage}
+                </p>
+              </div>
             ) : null}
 
-            <div className="kg-action-group">
-              <button
-                type="submit"
-                className="kg-btn kg-btn--primary kg-btn--full"
-                disabled={isSubmitting || isLoadingSample}
-              >
-                <CheckCircleIcon size={20} />
-                <span>{mode === "register" ? copy.submitRegisterBtn : copy.submitSignInBtn}</span>
-              </button>
-
-              <button
-                type="button"
-                className="kg-btn kg-btn--secondary kg-btn--full"
-                disabled={isSubmitting || isLoadingSample}
-                onClick={() => void handleExploreSample()}
-              >
-                <LanguageIcon size={18} />
-                <span>{isLoadingSample ? copy.sampleCreatingLabel : copy.exploreSampleBtn}</span>
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="kg-btn kg-btn--primary kg-btn--full"
+              disabled={isSubmitting || isLoadingSample}
+            >
+              <CheckCircleIcon size={20} />
+              <span>{mode === "register" ? copy.submitRegisterBtn : copy.submitSignInBtn}</span>
+            </button>
           </form>
         </main>
       </div>

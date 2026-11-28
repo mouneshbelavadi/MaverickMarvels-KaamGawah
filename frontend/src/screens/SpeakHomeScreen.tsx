@@ -16,8 +16,10 @@ import {
 import { buildWorkOrderPath, navigateTo } from "../app/router";
 import {
   AlertTriangleIcon,
+  CheckCircleIcon,
   PassbookIcon,
   RupeeWalletIcon,
+  SettingsIcon,
   ShieldIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
@@ -503,7 +505,7 @@ export function SpeakHomeScreen({
     ) {
       setSampleNotice(
         parsed.clarification_prompt?.text ??
-          passbookCopy.draftReview.genericValidationError,
+        passbookCopy.draftReview.genericValidationError,
       );
       return;
     }
@@ -521,7 +523,7 @@ export function SpeakHomeScreen({
   return (
     <div className="kg-section">
 
-      <section className="kg-card" aria-labelledby={greetingHeadingId}>
+      <section className="kg-card kg-speak-welcome" aria-labelledby={greetingHeadingId}>
         <h1 id={greetingHeadingId}>
           {workerName ? `${workerName} — ${copy.greetingHeading}` : copy.greetingHeading}
         </h1>
@@ -595,10 +597,17 @@ export function SpeakHomeScreen({
                   className="kg-quick-tile"
                   onClick={() => onOpenDraft({ preset: "create_order" })}
                 >
-                  <span>{passbookCopy.speakHome.quickActions.newOrder}</span>
-                  <span className="kg-field-hint">
-                    {copy.quickActionHints.newOrder}
+                  <span className="kg-tile-icon" aria-hidden="true">
+                    <PassbookIcon size={20} />
                   </span>
+                  <div className="kg-tile-copy">
+                    <span className="kg-tile-title">
+                      {passbookCopy.speakHome.quickActions.newOrder}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.quickActionHints.newOrder}
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -615,12 +624,17 @@ export function SpeakHomeScreen({
                     })
                   }
                 >
-                  <span>
-                    {passbookCopy.speakHome.quickActions.progressExpense}
+                  <span className="kg-tile-icon" aria-hidden="true">
+                    <CheckCircleIcon size={20} />
                   </span>
-                  <span className="kg-field-hint">
-                    {copy.quickActionHints.progressExpense}
-                  </span>
+                  <div className="kg-tile-copy">
+                    <span className="kg-tile-title">
+                      {passbookCopy.speakHome.quickActions.progressExpense}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.quickActionHints.progressExpense}
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -637,10 +651,17 @@ export function SpeakHomeScreen({
                     })
                   }
                 >
-                  <span>{passbookCopy.speakHome.quickActions.delivery}</span>
-                  <span className="kg-field-hint">
-                    {copy.quickActionHints.delivery}
+                  <span className="kg-tile-icon" aria-hidden="true">
+                    <AlertTriangleIcon size={20} />
                   </span>
+                  <div className="kg-tile-copy">
+                    <span className="kg-tile-title">
+                      {passbookCopy.speakHome.quickActions.delivery}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.quickActionHints.delivery}
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -657,10 +678,17 @@ export function SpeakHomeScreen({
                     })
                   }
                 >
-                  <span>{passbookCopy.speakHome.quickActions.payment}</span>
-                  <span className="kg-field-hint">
-                    {copy.quickActionHints.payment}
+                  <span className="kg-tile-icon" aria-hidden="true">
+                    <RupeeWalletIcon size={20} />
                   </span>
+                  <div className="kg-tile-copy">
+                    <span className="kg-tile-title">
+                      {passbookCopy.speakHome.quickActions.payment}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.quickActionHints.payment}
+                    </span>
+                  </div>
                 </button>
 
                 <button
@@ -677,12 +705,17 @@ export function SpeakHomeScreen({
                     })
                   }
                 >
-                  <span>
-                    {passbookCopy.speakHome.quickActions.expenseTimeNote}
+                  <span className="kg-tile-icon" aria-hidden="true">
+                    <SettingsIcon size={20} />
                   </span>
-                  <span className="kg-field-hint">
-                    {copy.quickActionHints.expenseTimeNote}
-                  </span>
+                  <div className="kg-tile-copy">
+                    <span className="kg-tile-title">
+                      {passbookCopy.speakHome.quickActions.expenseTimeNote}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.quickActionHints.expenseTimeNote}
+                    </span>
+                  </div>
                 </button>
               </div>
             </div>
@@ -952,6 +985,44 @@ export function SpeakHomeScreen({
                 {formatWorkTypeLabel(activeOrder.order.work_type, locale)}
               </h2>
 
+              <div className="kg-batch-hero-balance">
+                <span className="kg-metric-label">{copy.outstandingLabel}</span>
+                <span className="kg-amount--confirmed kg-money">
+                  {formatInrFromPaise(activeOrder.summary.outstanding_paise)}
+                </span>
+              </div>
+
+              <div className="kg-batch-progress-block">
+                <div className="kg-summary-row" style={{ borderBottom: 0, paddingBlock: 0 }}>
+                  <span className="kg-summary-row-label">
+                    {copy.acceptedOfAssignedLabel}
+                  </span>
+                  <span className="kg-num" style={{ fontWeight: 700 }}>
+                    {activeOrder.summary.accepted_qty} /{" "}
+                    {activeOrder.summary.assigned_qty}{" "}
+                    {formatUnitLabel(activeOrder.order.unit, locale)}
+                  </span>
+                </div>
+                <div className="kg-progress-track" aria-hidden="true">
+                  <div
+                    className="kg-progress-fill"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          Math.round(
+                            (activeOrder.summary.accepted_qty /
+                              Math.max(1, activeOrder.summary.assigned_qty)) *
+                              100,
+                          ),
+                        ),
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
               <div className="kg-summary-row">
                 <span className="kg-summary-row-label">
                   {copy.workTypeLabel}
@@ -974,29 +1045,9 @@ export function SpeakHomeScreen({
               </div>
 
               <div className="kg-summary-row">
-                <span className="kg-summary-row-label">
-                  {copy.acceptedOfAssignedLabel}
-                </span>
-                <span className="kg-num" style={{ fontWeight: 700 }}>
-                  {activeOrder.summary.accepted_qty} /{" "}
-                  {activeOrder.summary.assigned_qty}{" "}
-                  {formatUnitLabel(activeOrder.order.unit, locale)}
-                </span>
-              </div>
-
-              <div className="kg-summary-row">
                 <span className="kg-summary-row-label">{copy.rateLabel}</span>
                 <span className="kg-money" style={{ fontWeight: 600 }}>
                   {formatInrFromPaise(activeOrder.order.agreed_rate_paise)}
-                </span>
-              </div>
-
-              <div className="kg-summary-row">
-                <span className="kg-summary-row-label">
-                  {copy.outstandingLabel}
-                </span>
-                <span className="kg-money" style={{ fontWeight: 700 }}>
-                  {formatInrFromPaise(activeOrder.summary.outstanding_paise)}
                 </span>
               </div>
 

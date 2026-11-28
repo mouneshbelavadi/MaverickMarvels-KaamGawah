@@ -154,11 +154,16 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             assert page.evaluate("window.__kgSpeechMock.speakCount") == 1
             page.get_by_role("button", name="Stop Voice").click()
 
-            # Register with saved preference defaults (Stitching, ₹18, Ramesh)
+            # Register cleanly on simple Login screen, then configure Saved Work Defaults in Settings
             page.get_by_label("Your Name", exact=False).fill("Lakshmi")
-            page.get_by_label("Set my usual work", exact=False).check()
-            page.get_by_label("Usual contractor name", exact=False).fill("Ramesh")
             page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
+            page.get_by_role("link", name="Settings").first.click()
+            page.get_by_label("Usual rate", exact=False).fill("18")
+            page.get_by_label("Usual contractor", exact=False).fill("Ramesh")
+            page.get_by_role("button", name="Save Preferences").click()
+            page.locator("text=Preferences saved!").wait_for(state="visible", timeout=5000)
+            page.get_by_role("link", name="Speak").first.click()
             page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             # Switch to hi-IN via header select -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
