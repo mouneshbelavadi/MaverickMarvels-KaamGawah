@@ -16,8 +16,8 @@
 | **`M0`: Scope & Contracts** | Phase 0 | `PASS` | `docs/requirements.md`, `docs/architecture.md`, `docs/DECISIONS.md`, `docs/design-system.md`, `docs/voice-localization-plan.md`, `docs/roadmap-and-cut-plan.md`, `.gitignore`, 5 materialized skills in `.agents/skills/` with MIT/Apache-2.0 notices. |
 | **`M1`: Foundation & Docker** | Phase 1 | `LOCAL PASS (DOCKER RUNTIME NOT RUN)` | Built `Dockerfile`, root `docker-compose.yml` (`3000:8000`), `.dockerignore`, `.env.example`, `README.md`, FastAPI backend (`/api/health`, `/api/capabilities`, SQLite `001_initial_schema.sql`, JSON error envelope, SPA/API isolation), React+TS shell (`frontend/` + `package-lock.json`), `17/17` backend `pytest`, `tsc --noEmit` + `vite build`, `tests/smoke_e2e.py` Playwright Chromium (`320px/360px/390px/1280px`), `docker compose config -q` (`PASS`). Live Docker image build/start: **`NOT RUN`** (`dockerDesktopLinuxEngine` named pipe unavailable). |
 | **`M2`: Ledger & Reconciliation** | Phase 2 | `PASS` | Implemented integer-paise deterministic engine (`clock.py`, `money.py`, `reconciliation.py`), transactional SQLite ledger (`ledger.py`), demo seed (`seed.py`), strict Pydantic v2 DTOs (`schemas_ledger.py`), FastAPI routes (`orders`, `events`, `summary`, `demo`, `voice`), API fixtures (`tests/fixtures/`), and full integration suite (`52/52 pytest` passed + `SMOKE_E2E_PASSED`). See `docs/phases/phase-2-report.md`. |
-| **`M3`: Passbook UI** | Phase 3 | `IN PROGRESS` | Implementing accessible worker passbook screens, reusable draft review, active-order switching, and Playwright E2E/contrast verification. |
-| **`M4`: Multilingual Voice** | Phase 4 | `NOT STARTED` | Needs capability-checked browser STT/TTS, voice state machine, bilingual deterministic parser, `docs/voice-capabilities.md`. |
+| **`M3`: Passbook UI** | Phase 3 | `PASS` | Connected responsive accessible React passbook (`SpeakHomeScreen`, `WorkPassbookScreen`, `EarningsScreen`, `SettingsScreen`, `SharedDraftReview`, `BatchSwitcherModal`) to real M2 SQLite APIs across `en-IN`, `hi-IN` (unreviewed), `ta-IN` (provisional). Verified `tsc --noEmit`, `vite build`, `smoke_e2e.py`, `phase3_ui_e2e.py` (canonical Lakshmi journey, failed-save key retention, `320–1280px` + `200%` text zoom), and `52/52 pytest`. See `docs/phases/phase-3-report.md`. |
+| **`M4`: Multilingual Voice** | Phase 4 | `IN PROGRESS` | Implementing capability-checked Web Speech STT/TTS adapters, 11-state voice machine, multilingual Hindi/Hinglish/Tamil/English deterministic parser, and automated state/parser verification. |
 | **`M5`: Resilience & Controls** | Phase 5 | `NOT STARTED` | Needs 2-failure fallback, error recovery, privacy/delete/reset, receipt sharing, optional offline handling. |
 | **`M6`: QA & Cold-Start** | Phase 6 | `NOT STARTED` | Needs `F01–F18` report, consenting speaker trials, accessibility audit, independent clean-clone Docker run. |
 | **`M7`: Submission Assets** | Phase 7 | `NOT STARTED` | Needs finalized `README.md` LOC count, public GitHub push, ≤180s YouTube demo, selectable-text PDF deck. |
@@ -28,9 +28,11 @@
 ## 2. Frozen Stack & Local Toolchain Snapshot
 
 - **Stack Implemented (`M1`):** React `19.3.1` + TypeScript `7.0.2` (Vite `8.4.0`) compiled static frontend served from FastAPI `0.141.1` + Uvicorn `0.52.4` + Pydantic `2.13.5` + SQLite (`001_initial_schema.sql`).
-- **Verified Commands Run in `M2`:**
-  - `python -m pytest backend/tests -v` — `PASS` (`52 passed, 0 failed` in `1.38s`; canonical Lakshmi oracle, atomic bundle rollback, idempotency replay/conflict, stale version, superseding corrections, refund floors, IST overdue boundaries, leaf/order deletions, keyless transcribe `503`, and fixture parity).
+- **Verified Commands Run in `M3`:**
+  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; Vite built `494.03 kB` JS + `32.09 kB` CSS in `120ms`).
   - `python tests/smoke_e2e.py` — `PASS` (`SMOKE_E2E_PASSED (local-uvicorn)`).
+  - `python tests/phase3_ui_e2e.py` — `PASS` (`PHASE3_UI_E2E_PASSED (local-uvicorn)` — full UI canonical oracle, receipt privacy default, failed-save retry idempotency, Settings demo reset, `320px–1280px` `en-IN`/`hi-IN`/`ta-IN`, and `360px` `200%` text zoom).
+  - `python -m pytest backend/tests -q` — `PASS` (`52 passed, 0 failed` in `1.28s`).
 
 ---
 

@@ -1,5 +1,5 @@
 /**
- * Typed HTTP client for KaamGawah M1 foundation endpoints.
+ * Typed HTTP client for KaamGawah — Bolti Passbook API endpoints.
  *
  * Keeps all network, abort, offline, and non-2xx JSON error handling inside
  * resolved `ApiResult<T>` values so callers never face unhandled rejections.
@@ -57,7 +57,7 @@ export type ApiClientErrorKind =
   | "aborted"
   | "parse";
 
-/** Normalized error object returned by `fetchHealth` and `fetchCapabilities`. */
+/** Normalized error object returned by API client helpers. */
 export interface ApiClientError {
   code: string;
   message: string;
@@ -72,6 +72,474 @@ export interface ApiClientError {
 export type ApiResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number | null; error: ApiClientError };
+
+// ---------------------------------------------------------------------------
+// Ledger, Reconciliation, Receipt & Voice Parse DTOs (schemas_ledger.py)
+// ---------------------------------------------------------------------------
+
+/** Synchronized work order lifecycle status. */
+export type OrderStatus = "active" | "completed" | "closed";
+
+/** Server-computed hourly rate availability status. */
+export type HourlyStatus = "computed" | "working_hours_not_recorded";
+
+/** Operation payload for creating a new piece-rate work order. */
+export interface OrderCreatedOp {
+  kind: "order_created";
+  contractor_alias?: string | null;
+  work_type: string;
+  unit: string;
+  quantity: number;
+  unit_rate_paise: number;
+  delivery_due_date_ist?: string | null;
+  payment_due_date_ist?: string | null;
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for incremental or cumulative piecework progress. */
+export interface ProgressAddedOp {
+  kind: "progress_added";
+  mode?: "delta" | "cumulative_snapshot";
+  quantity: number;
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for single-delivery piece classification with conservation. */
+export interface DeliveryClassifiedOp {
+  kind: "delivery_classified";
+  delivered_qty: number;
+  accepted_qty: number;
+  rework_qty?: number;
+  rejected_qty?: number;
+  unaccounted_qty?: number | null;
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for cash/advance/partial/final payment received. */
+export interface PaymentReceivedOp {
+  kind: "payment_received";
+  amount_paise: number;
+  payment_kind?: "advance" | "partial" | "final";
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for explicit cash refunded back to a contractor. */
+export interface PaymentRefundedOp {
+  kind: "payment_refunded";
+  amount_paise: number;
+  payment_kind?: "refund";
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for worker-borne material or work expenses. */
+export interface ExpenseRecordedOp {
+  kind: "expense_recorded";
+  amount_paise: number;
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for optional worker-logged working duration in minutes. */
+export interface WorkTimeRecordedOp {
+  kind: "work_time_recorded";
+  duration_minutes: number;
+  occurred_at_utc?: string | null;
+  note?: string | null;
+}
+
+/** Operation payload for neutral worker-noted contractor pay discrepancies. */
+export interface DiscrepancyNotedOp {
+  kind: "discrepancy_noted";
+  amount_paise?: number | null;
+  note: string;
+  occurred_at_utc?: string | null;
+}
+
+/** Discriminated union of all supported confirmed ledger operations. */
+export type ConfirmedOperation =
+  | OrderCreatedOp
+  | ProgressAddedOp
+  | DeliveryClassifiedOp
+  | PaymentReceivedOp
+  | PaymentRefundedOp
+  | ExpenseRecordedOp
+  | WorkTimeRecordedOp
+  | DiscrepancyNotedOp;
+
+/** Neutral recorded-fact passbook alert (`F10`) without accusatory framing. */
+export interface DiscrepancyFlag {
+  code:
+    | "OVERDUE_BALANCE"
+    | "UNACCOUNTED_PIECES"
+    | "REWORK_PENDING"
+    | "DISCREPANCY_NOTED";
+  severity: "info" | "caution";
+  message: string;
+  amount_paise: number | null;
+  quantity: number | null;
+  agreed_due_date_ist: string | null;
+}
+
+/** Non-blocking review warning such as same-day equal payment alert (`F13`). */
+export interface WarningDTO {
+  code: string;
+  message: string;
+  matching_event_ids: string[];
+}
+
+/** Synchronized work order header and optimistic concurrency version. */
+export interface OrderHeader {
+  id: string;
+  workspace_id: string;
+  contractor_id: string | null;
+  contractor_alias: string | null;
+  work_type: string;
+  unit: string;
+  assigned_qty: number;
+  agreed_rate_paise: number;
+  delivery_due_date_ist: string | null;
+  payment_due_date_ist: string | null;
+  status: OrderStatus;
+  is_demo_seed: boolean;
+  version: number;
+  created_at_utc: string;
+  updated_at_utc: string;
+}
+
+/** Deterministic server-calculated quantity and integer-paise summary per order. */
+export interface OrderReconciliationSummary {
+  assigned_qty: number;
+  agreed_rate_paise: number;
+  expected_gross_paise: number;
+  completed_qty: number;
+  remaining_to_complete_qty: number;
+  delivered_qty: number;
+  accepted_qty: number;
+  rework_qty: number;
+  rejected_qty: number;
+  unaccounted_qty: number;
+  accepted_gross_paise: number;
+  gross_received_paise: number;
+  total_refunded_paise: number;
+  net_received_paise: number;
+  outstanding_paise: number;
+  advance_or_credit_paise: number;
+  rework_potential_paise: number;
+  unaccounted_potential_paise: number;
+  expenses_paise: number;
+  net_earned_paise: number;
+  net_cash_paise: number;
+  recorded_minutes: number;
+  effective_hourly_paise: number | null;
+  hourly_status: HourlyStatus;
+  is_overdue: boolean;
+  has_delivery_classified: boolean;
+  discrepancy_count: number;
+}
+
+/** Serialized authoritative `work_events` ledger record. */
+export interface WorkEventDTO {
+  id: string;
+  workspace_id: string;
+  order_id: string;
+  bundle_id: string | null;
+  event_kind:
+    | "order_created"
+    | "order_amended"
+    | "progress_added"
+    | "delivery_classified"
+    | "payment_received"
+    | "payment_refunded"
+    | "expense_recorded"
+    | "work_time_recorded"
+    | "discrepancy_noted";
+  status: "effective" | "superseded";
+  supersedes_event_id: string | null;
+  superseded_by_event_id: string | null;
+  quantity: number | null;
+  delivered_qty: number | null;
+  accepted_qty: number | null;
+  rework_qty: number | null;
+  rejected_qty: number | null;
+  unaccounted_qty: number | null;
+  amount_paise: number | null;
+  unit_rate_paise: number | null;
+  payment_kind: "advance" | "partial" | "final" | "refund" | null;
+  duration_minutes: number | null;
+  source: "worker_reported" | "contractor_acknowledged";
+  note: string | null;
+  raw_transcript: string | null;
+  occurred_at_utc: string;
+  occurred_date_ist: string;
+  created_at_utc: string;
+}
+
+/** Order header paired with its computed summary and neutral discrepancy flags. */
+export interface OrderWithSummary {
+  order: OrderHeader;
+  summary: OrderReconciliationSummary;
+  flags: DiscrepancyFlag[];
+}
+
+/** Response payload for `GET /api/orders`. */
+export interface OrdersListResponse {
+  workspace_id: string;
+  workspace_version: number;
+  today_ist: string;
+  orders: OrderWithSummary[];
+}
+
+/** Response payload for `GET /api/orders/{id}`. */
+export interface OrderDetailResponse {
+  order: OrderHeader;
+  summary: OrderReconciliationSummary;
+  flags: DiscrepancyFlag[];
+  events: WorkEventDTO[];
+}
+
+/** Transactional confirmation request for `POST /api/events/confirm`. */
+export interface ConfirmEventsRequest {
+  idempotency_key: string;
+  workspace_id?: string;
+  order_id?: string | null;
+  expected_order_version?: number | null;
+  operations: ConfirmedOperation[];
+  confirmed_by_user: true;
+  save_transcript?: boolean;
+  raw_transcript?: string | null;
+}
+
+/** Response payload for `POST /api/events/confirm`. */
+export interface ConfirmEventsResponse {
+  order: OrderHeader;
+  created_events: WorkEventDTO[];
+  summary: OrderReconciliationSummary;
+  warnings: WarningDTO[];
+  replayed: boolean;
+}
+
+/** Superseding event correction request for `POST /api/events/{id}/correct`. */
+export interface CorrectEventRequest {
+  idempotency_key: string;
+  workspace_id?: string;
+  expected_order_version: number;
+  replacement_operation: ConfirmedOperation;
+  reason_note?: string | null;
+  confirmed_by_user: true;
+}
+
+/** Response payload for `POST /api/events/{id}/correct`. */
+export interface CorrectEventResponse {
+  superseded_event_id: string;
+  new_event: WorkEventDTO;
+  order: OrderHeader;
+  summary: OrderReconciliationSummary;
+  warnings: WarningDTO[];
+  replayed: boolean;
+}
+
+/** Resolved IST calendar window for `GET /api/summary`. */
+export interface PeriodWindow {
+  period: "all" | "today" | "this_month" | "custom";
+  from_date_ist: string | null;
+  to_date_ist: string | null;
+}
+
+/** Event-date flow metrics within the selected IST period. */
+export interface PeriodSummary {
+  accepted_gross_paise: number;
+  received_paise: number;
+  refunded_paise: number;
+  net_received_paise: number;
+  expenses_paise: number;
+  net_earned_paise: number;
+  net_cash_paise: number;
+  recorded_minutes: number;
+  effective_hourly_paise: number | null;
+  hourly_status: HourlyStatus;
+}
+
+/** Cumulative per-order receivables and advance credits as of `today_ist`. */
+export interface AsOfStanding {
+  total_outstanding_paise: number;
+  total_advance_or_credit_paise: number;
+  active_orders_count: number;
+  overdue_orders_count: number;
+}
+
+/** Response payload for `GET /api/summary`. */
+export interface WorkspaceSummaryResponse {
+  workspace_id: string;
+  today_ist: string;
+  period_window: PeriodWindow;
+  period_summary: PeriodSummary;
+  as_of_standing: AsOfStanding;
+}
+
+/** Agreed order terms block inside `ReceiptResponse`. */
+export interface ReceiptTerms {
+  contractor_alias: string | null;
+  work_type: string;
+  unit: string;
+  assigned_qty: number;
+  agreed_rate_paise: number;
+  expected_gross_paise: number;
+  delivery_due_date_ist: string | null;
+  payment_due_date_ist: string | null;
+}
+
+/** Physical piece quantities block inside `ReceiptResponse`. */
+export interface ReceiptQuantities {
+  completed_qty: number;
+  delivered_qty: number;
+  accepted_qty: number;
+  rework_qty: number;
+  rejected_qty: number;
+  unaccounted_qty: number;
+}
+
+/** Contractor-shareable financial reconciliation block inside `ReceiptResponse`. */
+export interface ReceiptFinances {
+  accepted_gross_paise: number;
+  net_received_paise: number;
+  outstanding_paise: number;
+  advance_or_credit_paise: number;
+  rework_potential_paise: number;
+  unaccounted_potential_paise: number;
+}
+
+/** Privacy-preserving personal expenses disclosure inside `ReceiptResponse`. */
+export interface ReceiptOptionalExpenses {
+  excluded_by_default: boolean;
+  included: boolean;
+  expenses_paise: number | null;
+}
+
+/** Read-only shareable receipt preview for `GET /api/orders/{id}/receipt`. */
+export interface ReceiptResponse {
+  order_id: string;
+  workspace_id: string;
+  locale: string;
+  receipt_version: number;
+  generated_at_utc: string;
+  record_source: "worker_reported";
+  terms: ReceiptTerms;
+  quantities: ReceiptQuantities;
+  finances_for_contractor_share: ReceiptFinances;
+  optional_personal_expenses_excluded_by_default: ReceiptOptionalExpenses;
+  rendered_text: string;
+  share_disclaimer: string;
+}
+
+/** Explicit synthetic demo workspace reset request for `POST /api/demo/reset`. */
+export interface DemoResetRequest {
+  workspace_id?: string;
+  seed_mode: "empty" | "canonical_demo";
+}
+
+/** Response payload for `POST /api/demo/reset`. */
+export interface DemoResetResponse {
+  workspace_id: string;
+  workspace_version: number;
+  seed_mode: "empty" | "canonical_demo";
+  seeded_order_id: string | null;
+}
+
+/** Response payload for `DELETE /api/orders/{id}`. */
+export interface DeleteOrderResponse {
+  deleted_order_id: string;
+  deleted_events_count: number;
+  workspace_version: number;
+}
+
+/** Response payload for `DELETE /api/events/{id}`. */
+export interface DeleteEventResponse {
+  deleted_event_id: string;
+  restored_event_id: string | null;
+  order: OrderHeader;
+  summary: OrderReconciliationSummary;
+}
+
+/** Candidate active order returned when voice input needs disambiguation (`F14`). */
+export interface CandidateOrderDTO {
+  order_id: string;
+  work_type: string;
+  contractor_alias: string | null;
+  unit: string | null;
+  assigned_qty: number | null;
+  agreed_rate_paise: number | null;
+  version: number | null;
+}
+
+/** Localized display and optional TTS-friendly spoken text. */
+export interface LocalizedTextDTO {
+  locale: string;
+  text: string;
+  speech_text: string | null;
+}
+
+/** Non-mutating balance or period summary answer derived from server ledger. */
+export interface QueryAnswerDTO {
+  query_kind: "query_balance" | "query_summary";
+  order_id: string | null;
+  localized_text: LocalizedTextDTO;
+  order_summary: OrderReconciliationSummary | null;
+  workspace_summary: WorkspaceSummaryResponse | null;
+  flags: DiscrepancyFlag[];
+}
+
+/** Non-mutating parse request payload for `POST /api/voice/parse`. */
+export interface VoiceParseRequest {
+  transcript: string;
+  locale?: string;
+  workspace_id?: string;
+  active_order_id?: string | null;
+  current_draft?: Record<string, unknown> | null;
+  conversation_context?: Record<string, unknown> | null;
+}
+
+/** Non-mutating structured draft/query response for `POST /api/voice/parse`. */
+export interface VoiceParseResponse {
+  intent:
+    | "create_order"
+    | "update_progress"
+    | "record_delivery"
+    | "record_payment"
+    | "record_refund"
+    | "record_expense"
+    | "record_work_time"
+    | "note_discrepancy"
+    | "bundle"
+    | "query_balance"
+    | "query_summary"
+    | "clarify"
+    | "correct_draft"
+    | "confirm"
+    | "cancel"
+    | "unsupported";
+  locale: string;
+  resolved_order_id: string | null;
+  expected_order_version: number | null;
+  candidate_orders: CandidateOrderDTO[];
+  operations: Array<ConfirmedOperation | Record<string, unknown>>;
+  projected_summary: OrderReconciliationSummary | Record<string, unknown> | null;
+  query_answer: QueryAnswerDTO | null;
+  missing_fields: string[];
+  uncertain_fields: string[];
+  clarification_prompt: LocalizedTextDTO | null;
+  warnings: WarningDTO[];
+  requires_confirmation: boolean;
+  source: "worker_reported";
+}
+
+// ---------------------------------------------------------------------------
+// Internal Transport, Validation & Error Normalization Helpers
+// ---------------------------------------------------------------------------
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -228,23 +696,54 @@ function isCapabilitiesResponse(value: unknown): value is CapabilitiesResponse {
   );
 }
 
-async function fetchApiJson<T>(
+interface RequestApiJsonOptions<T> {
+  method?: "GET" | "POST" | "DELETE";
+  body?: unknown;
+  validate?: (value: unknown) => value is T;
+  signal?: AbortSignal;
+}
+
+async function requestApiJson<T>(
   path: string,
-  validate: (value: unknown) => value is T,
-  signal?: AbortSignal,
+  options: RequestApiJsonOptions<T> = {},
 ): Promise<ApiResult<T>> {
+  const { method = "GET", body, validate, signal } = options;
+
   if (signal?.aborted) {
     return makeErrorResult(buildAbortedError());
   }
 
+  if (isNavigatorOffline()) {
+    return makeErrorResult({
+      code: "OFFLINE",
+      message: "Device appears offline. Check your connection and try again.",
+      details: {},
+      retryable: true,
+      request_id: null,
+      status: null,
+      kind: "offline",
+    });
+  }
+
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  };
+
+  const init: RequestInit = {
+    method,
+    headers,
+    cache: "no-store",
+    signal: signal ?? null,
+  };
+
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+
   let response: Response;
   try {
-    response = await fetch(path, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: signal ?? null,
-    });
+    response = await fetch(path, init);
   } catch (error: unknown) {
     return makeErrorResult(buildTransportError(error, signal));
   }
@@ -266,7 +765,8 @@ async function fetchApiJson<T>(
 
   try {
     const parsed: unknown = JSON.parse(rawText);
-    if (!validate(parsed)) {
+    const isValid = validate ? validate(parsed) : isPlainRecord(parsed);
+    if (!isValid) {
       return makeErrorResult({
         code: "INVALID_RESPONSE",
         message: "Server returned an unexpected response shape.",
@@ -280,7 +780,7 @@ async function fetchApiJson<T>(
     return {
       ok: true,
       status: response.status,
-      data: parsed,
+      data: parsed as T,
     };
   } catch {
     return makeErrorResult({
@@ -295,24 +795,255 @@ async function fetchApiJson<T>(
   }
 }
 
+function buildQueryPath(
+  basePath: string,
+  params: Record<string, string | number | boolean | undefined>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) {
+      search.set(key, String(value));
+    }
+  }
+  const qs = search.toString();
+  return qs.length > 0 ? `${basePath}?${qs}` : basePath;
+}
+
+// ---------------------------------------------------------------------------
+// Public API Client Functions
+// ---------------------------------------------------------------------------
+
 /**
  * Fetches database and server readiness from `GET /api/health`.
- *
- * Normalizes API error envelopes and offline/network failures into `ApiResult`
- * without throwing unhandled promise rejections.
  */
 export function fetchHealth(signal?: AbortSignal): Promise<ApiResult<HealthResponse>> {
-  return fetchApiJson("/api/health", isHealthResponse, signal);
+  return requestApiJson("/api/health", {
+    validate: isHealthResponse,
+    signal,
+  });
 }
 
 /**
  * Fetches keyless runtime capability flags from `GET /api/capabilities`.
- *
- * Normalizes API error envelopes and offline/network failures into `ApiResult`
- * without throwing unhandled promise rejections.
  */
 export function fetchCapabilities(
   signal?: AbortSignal,
 ): Promise<ApiResult<CapabilitiesResponse>> {
-  return fetchApiJson("/api/capabilities", isCapabilitiesResponse, signal);
+  return requestApiJson("/api/capabilities", {
+    validate: isCapabilitiesResponse,
+    signal,
+  });
+}
+
+/**
+ * Lists workspace work orders with server-computed reconciliation summaries (`GET /api/orders`).
+ */
+export function fetchOrders(opts?: {
+  workspaceId?: string;
+  status?: "active" | "completed" | "closed" | "all";
+  signal?: AbortSignal;
+}): Promise<ApiResult<OrdersListResponse>> {
+  const path = buildQueryPath("/api/orders", {
+    workspace_id: opts?.workspaceId,
+    status: opts?.status,
+  });
+  return requestApiJson<OrdersListResponse>(path, { signal: opts?.signal });
+}
+
+/**
+ * Fetches full header, reconciliation summary, flags, and event log (`GET /api/orders/{id}`).
+ */
+export function fetchOrderDetail(
+  orderId: string,
+  opts?: { workspaceId?: string; signal?: AbortSignal },
+): Promise<ApiResult<OrderDetailResponse>> {
+  const path = buildQueryPath(`/api/orders/${encodeURIComponent(orderId)}`, {
+    workspace_id: opts?.workspaceId,
+  });
+  return requestApiJson<OrderDetailResponse>(path, { signal: opts?.signal });
+}
+
+/**
+ * Fetches a read-only shareable receipt preview (`GET /api/orders/{id}/receipt`).
+ */
+export function fetchOrderReceipt(
+  orderId: string,
+  opts?: {
+    workspaceId?: string;
+    locale?: string;
+    includeExpenses?: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<ApiResult<ReceiptResponse>> {
+  const path = buildQueryPath(`/api/orders/${encodeURIComponent(orderId)}/receipt`, {
+    workspace_id: opts?.workspaceId,
+    locale: opts?.locale,
+    include_expenses: opts?.includeExpenses,
+    format: "json",
+  });
+  return requestApiJson<ReceiptResponse>(path, { signal: opts?.signal });
+}
+
+/**
+ * Fetches IST period cash-flow metrics and cumulative standing (`GET /api/summary`).
+ */
+export function fetchWorkspaceSummary(opts?: {
+  workspaceId?: string;
+  period?: "all" | "today" | "this_month" | "custom";
+  fromDateIst?: string;
+  toDateIst?: string;
+  signal?: AbortSignal;
+}): Promise<ApiResult<WorkspaceSummaryResponse>> {
+  const path = buildQueryPath("/api/summary", {
+    workspace_id: opts?.workspaceId,
+    period: opts?.period,
+    from_date_ist: opts?.fromDateIst,
+    to_date_ist: opts?.toDateIst,
+  });
+  return requestApiJson<WorkspaceSummaryResponse>(path, { signal: opts?.signal });
+}
+
+/**
+ * Atomically confirms a user-reviewed single operation or bundle (`POST /api/events/confirm`).
+ */
+export function confirmEvents(
+  payload: ConfirmEventsRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<ConfirmEventsResponse>> {
+  return requestApiJson<ConfirmEventsResponse>("/api/events/confirm", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}
+
+/**
+ * Supersedes an effective ledger event with a replacement record (`POST /api/events/{id}/correct`).
+ */
+export function correctEvent(
+  eventId: string,
+  payload: CorrectEventRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<CorrectEventResponse>> {
+  return requestApiJson<CorrectEventResponse>(
+    `/api/events/${encodeURIComponent(eventId)}/correct`,
+    {
+      method: "POST",
+      body: payload,
+      signal,
+    },
+  );
+}
+
+/**
+ * Hard-deletes a leaf ledger event and restores any superseded predecessor (`DELETE /api/events/{id}`).
+ */
+export function deleteEvent(
+  eventId: string,
+  expectedOrderVersion: number,
+  workspaceId?: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<DeleteEventResponse>> {
+  const path = buildQueryPath(`/api/events/${encodeURIComponent(eventId)}`, {
+    expected_order_version: expectedOrderVersion,
+    workspace_id: workspaceId,
+  });
+  return requestApiJson<DeleteEventResponse>(path, {
+    method: "DELETE",
+    signal,
+  });
+}
+
+/**
+ * Hard-deletes an order and all its ledger events and idempotency records (`DELETE /api/orders/{id}`).
+ */
+export function deleteOrder(
+  orderId: string,
+  expectedOrderVersion?: number | null,
+  workspaceId?: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<DeleteOrderResponse>> {
+  const path = buildQueryPath(`/api/orders/${encodeURIComponent(orderId)}`, {
+    expected_order_version:
+      expectedOrderVersion !== undefined && expectedOrderVersion !== null
+        ? expectedOrderVersion
+        : undefined,
+    workspace_id: workspaceId,
+  });
+  return requestApiJson<DeleteOrderResponse>(path, {
+    method: "DELETE",
+    signal,
+  });
+}
+
+/**
+ * Explicitly clears or re-seeds a synthetic demo workspace (`POST /api/demo/reset`).
+ */
+export function resetDemoWorkspace(
+  seedMode: "empty" | "canonical_demo",
+  workspaceId?: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<DemoResetResponse>> {
+  const payload: DemoResetRequest = {
+    seed_mode: seedMode,
+    ...(workspaceId !== undefined ? { workspace_id: workspaceId } : {}),
+  };
+  return requestApiJson<DemoResetResponse>("/api/demo/reset", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}
+
+/**
+ * Parses a transcript into a non-mutating draft bundle or read-only query (`POST /api/voice/parse`).
+ */
+export function parseVoiceDraft(
+  payload: VoiceParseRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<VoiceParseResponse>> {
+  return requestApiJson<VoiceParseResponse>("/api/voice/parse", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}
+
+/**
+ * Generates a unique client idempotency key (`<= 128` chars) for safe mutation retries.
+ */
+export function createClientIdempotencyKey(prefix = "op"): string {
+  const safePrefix = prefix.trim().replace(/[^A-Za-z0-9_-]/g, "") || "op";
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${safePrefix}_${crypto.randomUUID()}`.slice(0, 128);
+  }
+  const randomSuffix = Math.random().toString(36).slice(2, 10);
+  return `${safePrefix}_${Date.now().toString(36)}_${randomSuffix}`.slice(0, 128);
+}
+
+/**
+ * Extracts normalized `{ field: { subcode, message } }` map from `VALIDATION_ERROR` responses.
+ */
+export function extractFieldErrors(
+  error: ApiClientError,
+): Record<string, { subcode: string; message: string }> {
+  const fieldErrorsRaw = error.details.field_errors;
+  if (!Array.isArray(fieldErrorsRaw)) {
+    return {};
+  }
+
+  const mapped: Record<string, { subcode: string; message: string }> = {};
+  for (const item of fieldErrorsRaw) {
+    if (!isPlainRecord(item)) {
+      continue;
+    }
+    if (typeof item.field !== "string" || typeof item.message !== "string") {
+      continue;
+    }
+    mapped[item.field] = {
+      subcode: typeof item.subcode === "string" ? item.subcode : "VALIDATION_ERROR",
+      message: item.message,
+    };
+  }
+  return mapped;
 }

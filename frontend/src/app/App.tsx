@@ -1,12 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  deleteEvent,
+  deleteOrder,
   fetchCapabilities,
   fetchHealth,
+  fetchOrderDetail,
+  fetchOrders,
+  fetchWorkspaceSummary,
+  resetDemoWorkspace,
+  type ApiClientError,
   type ApiResult,
   type CapabilitiesResponse,
+  type DeleteEventResponse,
+  type DeleteOrderResponse,
+  type DemoResetResponse,
   type HealthResponse,
+  type OrderDetailResponse,
+  type OrderHeader,
+  type OrderReconciliationSummary,
+  type OrderWithSummary,
+  type WarningDTO,
+  type WorkspaceSummaryResponse,
 } from "../api/client";
 import { AppShell } from "../components/AppShell";
+import { BatchSwitcherModal } from "../components/BatchSwitcherModal";
+import {
+  SharedDraftReview,
+  type DraftSessionInput,
+} from "../components/SharedDraftReview";
+import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
 import {
   DEFAULT_LOCALE,
   getDocumentLang,
@@ -17,9 +39,16 @@ import { EarningsScreen } from "../screens/EarningsScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { SpeakHomeScreen } from "../screens/SpeakHomeScreen";
 import { WorkPassbookScreen } from "../screens/WorkPassbookScreen";
-import { navigateTo, ROUTE_PATHS, useAppRoute, type PrimaryTab } from "./router";
+import {
+  buildWorkOrderPath,
+  navigateTo,
+  ROUTE_PATHS,
+  useAppRoute,
+  type PrimaryTab,
+} from "./router";
 
 const LOCALE_STORAGE_KEY = "kaamgawah.locale";
+const ACTIVE_ORDER_STORAGE_KEY = "kaamgawah.active_order_id";
 
 function readInitialLocale(): SupportedLocale {
   if (typeof window === "undefined") {
@@ -47,12 +76,52 @@ function persistLocale(locale: SupportedLocale): void {
   }
 }
 
+function readInitialActiveOrderId(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const stored = window.localStorage.getItem(ACTIVE_ORDER_STORAGE_KEY);
+    return stored && stored.trim().length > 0 ? stored.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistActiveOrderId(orderId: string | null): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (orderId) {
+      window.localStorage.setItem(ACTIVE_ORDER_STORAGE_KEY, orderId);
+    } else {
+      window.localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+function formatActiveBatchStripLabel(
+  orderWithSummary: OrderWithSummary | null,
+  locale: SupportedLocale,
+): string | null {
+  if (!orderWithSummary) {
+    return null;
+  }
+  const copy = getPassbookCopy(locale);
+  const workLabel = formatWorkTypeLabel(orderWithSummary.order.work_type, locale);
+  const contractor = orderWithSummary.order.contractor_alias?.trim() || copy.common.notSet;
+  return `${workLabel} · ${contractor} · ${orderWithSummary.summary.accepted_qty}/${orderWithSummary.order.assigned_qty} · v${orderWithSummary.order.version}`;
+}
+
 /**
- * Root application coordinator for the KaamGawah M1 Foundation shell.
+ * Root application coordinator for KaamGawah — Bolti Passbook.
  *
- * Manages persisted UI locale (`<html lang>` synced), non-blocking `/api/health`
- * and `/api/capabilities` checks with `AbortController` cleanup, and SPA routing
- * across `Speak`, `Work`, `Earnings`, and `Settings`.
+ * Manages persisted UI locale (`<html lang>` synced), non-blocking diagnostics,
+ * live SQLite-backed orders/order-detail/summary state, explicit active-batch
+ * switching, and the reusable `SharedDraftReview` workflow across all 4 tabs.
  */
 export function App() {
   const route = useAppRoute();
@@ -64,7 +133,32 @@ export function App() {
   const [isCheckingDiagnostics, setIsCheckingDiagnostics] = useState<boolean>(true);
   const [lastCheckedUtc, setLastCheckedUtc] = useState<string | null>(null);
 
-  const activeRequestControllerRef = useRef<AbortController | null>(null);
+  const [orders, setOrders] = useState<OrderWithSummary[]>([]);
+  const [isLoadingOrders, setIsLoadingOrders] = useState<boolean>(true);
+  const [ordersError, setOrdersError] = useState<ApiClientError | null>(null);
+
+  const [activeOrderId, setActiveOrderId] = useState<string | null>(() =>
+    readInitialActiveOrderId(),
+  );
+  const [orderDetail, setOrderDetail] = useState<OrderDetailResponse | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
+  const [detailError, setDetailError] = useState<ApiClientError | null>(null);
+
+  const [period, setPeriod] = useState<"all" | "today" | "this_month" | "custom">("all");
+  const [fromDateIst, setFromDateIst] = useState<string>("");
+  const [toDateIst, setToDateIst] = useState<string>("");
+  const [summaryResult, setSummaryResult] =
+    useState<ApiResult<WorkspaceSummaryResponse> | null>(null);
+  const [isLoadingSummary, setIsLoadingSummary] = useState<boolean>(true);
+
+  const [draftSession, setDraftSession] = useState<DraftSessionInput | null>(null);
+  const [isBatchSwitcherOpen, setIsBatchSwitcherOpen] = useState<boolean>(false);
+  const [lastSavedBanner, setLastSavedBanner] = useState<string | null>(null);
+
+  const diagnosticsAbortRef = useRef<AbortController | null>(null);
+  const ordersAbortRef = useRef<AbortController | null>(null);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const summaryAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -73,11 +167,14 @@ export function App() {
     persistLocale(locale);
   }, [locale]);
 
-  const refreshDiagnostics = useCallback((): void => {
-    activeRequestControllerRef.current?.abort();
+  useEffect(() => {
+    persistActiveOrderId(activeOrderId);
+  }, [activeOrderId]);
 
+  const refreshDiagnostics = useCallback((): void => {
+    diagnosticsAbortRef.current?.abort();
     const controller = new AbortController();
-    activeRequestControllerRef.current = controller;
+    diagnosticsAbortRef.current = controller;
     setIsCheckingDiagnostics(true);
 
     void Promise.all([
@@ -86,18 +183,16 @@ export function App() {
     ]).then(([nextHealth, nextCapabilities]) => {
       if (
         controller.signal.aborted ||
-        activeRequestControllerRef.current !== controller
+        diagnosticsAbortRef.current !== controller
       ) {
         return;
       }
-
       if (
         (!nextHealth.ok && nextHealth.error.kind === "aborted") ||
         (!nextCapabilities.ok && nextCapabilities.error.kind === "aborted")
       ) {
         return;
       }
-
       setHealthResult(nextHealth);
       setCapabilitiesResult(nextCapabilities);
       setIsCheckingDiagnostics(false);
@@ -105,16 +200,276 @@ export function App() {
     });
   }, []);
 
+  const refreshOrders = useCallback((): Promise<OrderWithSummary[]> => {
+    ordersAbortRef.current?.abort();
+    const controller = new AbortController();
+    ordersAbortRef.current = controller;
+    setIsLoadingOrders(true);
+    setOrdersError(null);
+
+    return fetchOrders({ status: "all", signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted || ordersAbortRef.current !== controller) {
+        return [];
+      }
+      if (!result.ok && result.error.kind === "aborted") {
+        return [];
+      }
+      setIsLoadingOrders(false);
+      if (!result.ok) {
+        setOrdersError(result.error);
+        return [];
+      }
+      const nextOrders = result.data.orders;
+      setOrders(nextOrders);
+      setActiveOrderId((prev) => {
+        if (prev && nextOrders.some((item) => item.order.id === prev)) {
+          return prev;
+        }
+        const firstActive = nextOrders.find((item) => item.order.status === "active");
+        return firstActive?.order.id ?? nextOrders[0]?.order.id ?? null;
+      });
+      return nextOrders;
+    });
+  }, []);
+
+  const refreshSummary = useCallback(
+    (
+      targetPeriod = period,
+      targetFrom = fromDateIst,
+      targetTo = toDateIst,
+    ): Promise<void> => {
+      summaryAbortRef.current?.abort();
+      const controller = new AbortController();
+      summaryAbortRef.current = controller;
+      setIsLoadingSummary(true);
+
+      return fetchWorkspaceSummary({
+        period: targetPeriod,
+        fromDateIst: targetPeriod === "custom" && targetFrom ? targetFrom : undefined,
+        toDateIst: targetPeriod === "custom" && targetTo ? targetTo : undefined,
+        signal: controller.signal,
+      }).then((result) => {
+        if (controller.signal.aborted || summaryAbortRef.current !== controller) {
+          return;
+        }
+        if (!result.ok && result.error.kind === "aborted") {
+          return;
+        }
+        setSummaryResult(result);
+        setIsLoadingSummary(false);
+      });
+    },
+    [period, fromDateIst, toDateIst],
+  );
+
+  const selectedDetailOrderId = useMemo(() => {
+    if (route.tab === "work" && route.orderId) {
+      return route.orderId;
+    }
+    return activeOrderId;
+  }, [route.tab, route.orderId, activeOrderId]);
+
+  const refreshOrderDetail = useCallback((targetId: string | null): Promise<void> => {
+    detailAbortRef.current?.abort();
+    if (!targetId) {
+      setOrderDetail(null);
+      setDetailError(null);
+      setIsLoadingDetail(false);
+      return Promise.resolve();
+    }
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    setIsLoadingDetail(true);
+    setDetailError(null);
+
+    return fetchOrderDetail(targetId, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted || detailAbortRef.current !== controller) {
+        return;
+      }
+      if (!result.ok && result.error.kind === "aborted") {
+        return;
+      }
+      setIsLoadingDetail(false);
+      if (!result.ok) {
+        setOrderDetail(null);
+        setDetailError(result.error);
+        return;
+      }
+      setOrderDetail(result.data);
+      setDetailError(null);
+    });
+  }, []);
+
+  const refreshWorkspace = useCallback(async (): Promise<void> => {
+    const nextOrders = await refreshOrders();
+    await refreshSummary(period, fromDateIst, toDateIst);
+    const targetId =
+      route.tab === "work" && route.orderId
+        ? route.orderId
+        : activeOrderId && nextOrders.some((item) => item.order.id === activeOrderId)
+          ? activeOrderId
+          : nextOrders[0]?.order.id ?? null;
+    await refreshOrderDetail(targetId);
+  }, [
+    refreshOrders,
+    refreshSummary,
+    refreshOrderDetail,
+    period,
+    fromDateIst,
+    toDateIst,
+    route.tab,
+    route.orderId,
+    activeOrderId,
+  ]);
+
   useEffect(() => {
     refreshDiagnostics();
+    void refreshOrders();
     return () => {
-      activeRequestControllerRef.current?.abort();
-      activeRequestControllerRef.current = null;
+      diagnosticsAbortRef.current?.abort();
+      ordersAbortRef.current?.abort();
+      detailAbortRef.current?.abort();
+      summaryAbortRef.current?.abort();
     };
-  }, [refreshDiagnostics]);
+  }, [refreshDiagnostics, refreshOrders]);
+
+  useEffect(() => {
+    void refreshSummary(period, fromDateIst, toDateIst);
+  }, [period, fromDateIst, toDateIst, refreshSummary]);
+
+  useEffect(() => {
+    if (isLoadingOrders) {
+      return;
+    }
+    const targetId = selectedDetailOrderId;
+    if (!targetId) {
+      void refreshOrderDetail(null);
+      return;
+    }
+    const existsInOrders = orders.some((item) => item.order.id === targetId);
+    if (!existsInOrders) {
+      void refreshOrderDetail(null);
+      return;
+    }
+    if (route.tab === "work" && route.orderId && route.orderId !== activeOrderId) {
+      setActiveOrderId(route.orderId);
+    }
+    void refreshOrderDetail(targetId);
+  }, [
+    isLoadingOrders,
+    route.tab,
+    route.orderId,
+    selectedDetailOrderId,
+    activeOrderId,
+    orders,
+    refreshOrderDetail,
+  ]);
+
+  const activeOrder = useMemo(
+    () => orders.find((item) => item.order.id === activeOrderId) ?? null,
+    [orders, activeOrderId],
+  );
+
+  const activeBatchLabel = useMemo(
+    () => formatActiveBatchStripLabel(activeOrder, locale),
+    [activeOrder, locale],
+  );
 
   function handleNavigate(tab: PrimaryTab): void {
     navigateTo(ROUTE_PATHS[tab]);
+  }
+
+  function handleSelectOrder(orderId: string): void {
+    setActiveOrderId(orderId);
+    if (route.tab === "work") {
+      navigateTo(buildWorkOrderPath(orderId));
+    }
+  }
+
+  function handlePeriodChange(
+    nextPeriod: "all" | "today" | "this_month" | "custom",
+    nextFrom?: string,
+    nextTo?: string,
+  ): void {
+    setPeriod(nextPeriod);
+    if (nextFrom !== undefined) {
+      setFromDateIst(nextFrom);
+    }
+    if (nextTo !== undefined) {
+      setToDateIst(nextTo);
+    }
+  }
+
+  async function handleResetDemo(
+    seedMode: "empty" | "canonical_demo",
+  ): Promise<ApiResult<DemoResetResponse>> {
+    const result = await resetDemoWorkspace(seedMode);
+    if (result.ok) {
+      const nextSeededId = result.data.seeded_order_id;
+      setActiveOrderId(nextSeededId);
+      setOrderDetail(null);
+      setLastSavedBanner(null);
+      await refreshOrders();
+      await refreshSummary(period, fromDateIst, toDateIst);
+      await refreshOrderDetail(nextSeededId);
+      if (route.tab === "work" && !nextSeededId) {
+        navigateTo(ROUTE_PATHS.work);
+      }
+    }
+    return result;
+  }
+
+  async function handleDeleteEvent(
+    eventId: string,
+    expectedOrderVersion: number,
+  ): Promise<ApiResult<DeleteEventResponse>> {
+    const result = await deleteEvent(eventId, expectedOrderVersion);
+    if (result.ok) {
+      setLastSavedBanner(
+        `${getPassbookCopy(locale).common.savedBadge} (v${result.data.order.version})`,
+      );
+      await refreshOrders();
+      await refreshSummary(period, fromDateIst, toDateIst);
+      await refreshOrderDetail(result.data.order.id);
+    }
+    return result;
+  }
+
+  async function handleDeleteOrder(
+    orderId: string,
+    expectedOrderVersion: number,
+  ): Promise<ApiResult<DeleteOrderResponse>> {
+    const result = await deleteOrder(orderId, expectedOrderVersion);
+    if (result.ok) {
+      setLastSavedBanner(getPassbookCopy(locale).common.savedBadge);
+      if (activeOrderId === orderId) {
+        setActiveOrderId(null);
+      }
+      setOrderDetail(null);
+      if (route.tab === "work") {
+        navigateTo(ROUTE_PATHS.work);
+      }
+      await refreshWorkspace();
+    }
+    return result;
+  }
+
+  function handleDraftSaved(result: {
+    order: OrderHeader;
+    summary: OrderReconciliationSummary;
+    warnings: WarningDTO[];
+    message: string;
+  }): void {
+    setDraftSession(null);
+    setActiveOrderId(result.order.id);
+    setOrderDetail((prev) =>
+      prev && prev.order.id === result.order.id
+        ? { ...prev, order: result.order, summary: result.summary }
+        : prev,
+    );
+    setLastSavedBanner(result.message);
+    void refreshOrders().then(() => refreshOrderDetail(result.order.id));
+    void refreshSummary(period, fromDateIst, toDateIst);
   }
 
   function renderActiveScreen() {
@@ -128,14 +483,57 @@ export function App() {
             capabilitiesResult={capabilitiesResult}
             isCheckingDiagnostics={isCheckingDiagnostics}
             onRefreshDiagnostics={refreshDiagnostics}
+            orders={orders}
+            activeOrder={activeOrder}
+            isLoadingOrders={isLoadingOrders}
+            ordersError={ordersError}
+            onOpenDraft={setDraftSession}
+            onResetDemo={handleResetDemo}
+            onSwitchBatch={() => setIsBatchSwitcherOpen(true)}
+            lastSavedBanner={lastSavedBanner}
+            onDismissSavedBanner={() => setLastSavedBanner(null)}
           />
         );
       case "work":
         return (
-          <WorkPassbookScreen locale={locale} orderId={route.orderId} />
+          <WorkPassbookScreen
+            locale={locale}
+            orderId={route.orderId}
+            orders={orders}
+            activeOrderId={activeOrderId}
+            orderDetail={orderDetail}
+            isLoadingOrders={isLoadingOrders}
+            isLoadingDetail={isLoadingDetail}
+            ordersError={ordersError}
+            detailError={detailError}
+            onSelectOrder={handleSelectOrder}
+            onRefresh={() => {
+              void refreshWorkspace();
+            }}
+            onOpenDraft={setDraftSession}
+            onResetDemo={handleResetDemo}
+            onDeleteEvent={handleDeleteEvent}
+            onDeleteOrder={handleDeleteOrder}
+            lastSavedBanner={lastSavedBanner}
+            onDismissSavedBanner={() => setLastSavedBanner(null)}
+          />
         );
       case "earnings":
-        return <EarningsScreen locale={locale} />;
+        return (
+          <EarningsScreen
+            locale={locale}
+            summaryResult={summaryResult}
+            isLoadingSummary={isLoadingSummary}
+            period={period}
+            fromDateIst={fromDateIst}
+            toDateIst={toDateIst}
+            onPeriodChange={handlePeriodChange}
+            onRefreshSummary={() => {
+              void refreshSummary(period, fromDateIst, toDateIst);
+            }}
+            orders={orders}
+          />
+        );
       case "settings":
         return (
           <SettingsScreen
@@ -146,6 +544,8 @@ export function App() {
             isCheckingDiagnostics={isCheckingDiagnostics}
             lastCheckedUtc={lastCheckedUtc}
             onRefreshDiagnostics={refreshDiagnostics}
+            onResetDemo={handleResetDemo}
+            onRefreshWorkspace={refreshWorkspace}
           />
         );
     }
@@ -157,9 +557,39 @@ export function App() {
       locale={locale}
       onLocaleChange={setLocale}
       onNavigate={handleNavigate}
-      activeBatchLabel={null}
+      activeBatchLabel={activeBatchLabel}
+      onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
+      isModalOpen={draftSession !== null || isBatchSwitcherOpen}
     >
       {renderActiveScreen()}
+
+      <BatchSwitcherModal
+        isOpen={isBatchSwitcherOpen}
+        locale={locale}
+        orders={orders}
+        activeOrderId={activeOrderId}
+        onSelectOrder={(orderId) => {
+          setIsBatchSwitcherOpen(false);
+          handleSelectOrder(orderId);
+        }}
+        onCreateNewBatch={() => {
+          setIsBatchSwitcherOpen(false);
+          setDraftSession({ preset: "create_order" });
+        }}
+        onClose={() => setIsBatchSwitcherOpen(false)}
+      />
+
+      {draftSession ? (
+        <SharedDraftReview
+          locale={locale}
+          orders={orders}
+          activeOrder={activeOrder}
+          session={draftSession}
+          onSaved={handleDraftSaved}
+          onRefreshWorkspace={refreshWorkspace}
+          onCancel={() => setDraftSession(null)}
+        />
+      ) : null}
     </AppShell>
   );
 }

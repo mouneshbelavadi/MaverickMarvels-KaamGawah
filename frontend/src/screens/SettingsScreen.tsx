@@ -1,8 +1,9 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type {
   ApiClientError,
   ApiResult,
   CapabilitiesResponse,
+  DemoResetResponse,
   HealthResponse,
 } from "../api/client";
 import { navigateTo, ROUTE_PATHS } from "../app/router";
@@ -15,6 +16,7 @@ import {
   ShieldIcon,
 } from "../components/Icons";
 import { StatusBanner } from "../components/StatusBanner";
+import { getPassbookCopy } from "../i18n/passbookCopy";
 import {
   getStrings,
   LOCALE_METADATA,
@@ -23,7 +25,7 @@ import {
   type SupportedLocale,
 } from "../i18n/strings";
 
-/** Props for the `/settings` Settings, Language, Diagnostics & Privacy screen. */
+/** Props for the live Phase 3 `/settings` Settings, Demo Controls & Diagnostics screen. */
 export interface SettingsScreenProps {
   /** Active display locale (`en-IN`, `hi-IN`, or `ta-IN`). */
   locale: SupportedLocale;
@@ -39,6 +41,12 @@ export interface SettingsScreenProps {
   lastCheckedUtc: string | null;
   /** Re-fetches `/api/health` and `/api/capabilities` on demand. */
   onRefreshDiagnostics: () => void;
+  /** Explicitly clears or re-seeds the synthetic demo workspace via `POST /api/demo/reset`. */
+  onResetDemo: (
+    seedMode: "empty" | "canonical_demo",
+  ) => Promise<ApiResult<DemoResetResponse>>;
+  /** Refreshes orders and summary after a successful workspace reset. */
+  onRefreshWorkspace: () => Promise<void>;
 }
 
 interface SettingsCopy {
@@ -49,12 +57,17 @@ interface SettingsCopy {
   lastCheckedLabel: string;
   privacyHeading: string;
   privacyPoints: readonly string[];
-  upcomingHeading: string;
+  demoConfirmAction: string;
+  demoResettingLabel: string;
+  demoSeedModeLabel: string;
+  demoWorkspaceVersionLabel: string;
+  demoErrorHeading: string;
+  backToSpeakLabel: string;
 }
 
 const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
   "en-IN": {
-    pageHeading: "Settings, Language & Diagnostics",
+    pageHeading: "Settings, Demo Controls & Diagnostics",
     languageCardHeading: "Passbook Language & Honest Scope",
     coverageHeading: "Separate capability tracking (no fake 6-language claim)",
     coveragePoints: [
@@ -69,10 +82,15 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
       "Shared-device privacy: KaamGawah never autoplays private financial balances when a page opens.",
       "This synthetic demo workspace is strictly non-legal personal record-keeping (\"according to your records\").",
     ],
-    upcomingHeading: "Controls Arriving in Phases 2–5",
+    demoConfirmAction: "Confirm reset",
+    demoResettingLabel: "Updating workspace...",
+    demoSeedModeLabel: "Seed mode",
+    demoWorkspaceVersionLabel: "Workspace version",
+    demoErrorHeading: "Demo workspace reset failed",
+    backToSpeakLabel: "Back to Speak home",
   },
   "hi-IN": {
-    pageHeading: "सेटिंग्स, भाषा और सिस्टम जांच",
+    pageHeading: "सेटिंग्स, डेमो नियंत्रण और सिस्टम जांच",
     languageCardHeading: "पासबुक भाषा और ईमानदार भाषा सीमा",
     coverageHeading: "अलग-अलग क्षमता जांच (कोई नकली 6-भाषा दावा नहीं)",
     coveragePoints: [
@@ -87,10 +105,15 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
       "साझा फ़ोन गोपनीयता: पेज खुलने पर निजी कमाई या बैलेंस कभी अपने-आप बोलकर नहीं सुनाया जाता।",
       "यह सिंथेटिक डेमो मोड केवल 'आपके रिकॉर्ड के अनुसार' निजी हिसाब रखने के लिए है, कानूनी प्रमाण के लिए नहीं।",
     ],
-    upcomingHeading: "Phase 2–5 में आने वाले नियंत्रण",
+    demoConfirmAction: "रीसेट की पुष्टि करें",
+    demoResettingLabel: "कार्यक्षेत्र अपडेट हो रहा है...",
+    demoSeedModeLabel: "सीड मोड",
+    demoWorkspaceVersionLabel: "कार्यक्षेत्र संस्करण",
+    demoErrorHeading: "डेमो कार्यक्षेत्र रीसेट विफल रहा",
+    backToSpeakLabel: "बोलें होम पर लौटें",
   },
   "ta-IN": {
-    pageHeading: "அமைப்புகள், மொழி & கணினி நிலை",
+    pageHeading: "அமைப்புகள், மாதிரி கட்டுப்பாடுகள் & கணினி நிலை",
     languageCardHeading: "பாஸ்புக் மொழி மற்றும் நேர்மையான மொழி வரம்பு",
     coverageHeading: "தனித்தனி திறன் நிலை (போலி 6-மொழி கூற்று இல்லை)",
     coveragePoints: [
@@ -105,7 +128,12 @@ const SETTINGS_COPY: Record<SupportedLocale, SettingsCopy> = {
       "பகிரப்பட்ட கைபேசி தனியுரிமை: பக்கம் திறக்கும்போது தனிப்பட்ட வருமானத் தொகைகள் தானாக வாசிக்கப்படாது.",
       "இந்த மாதிரி முறை 'உங்கள் பதிவுகளின்படி' தனிப்பட்ட குறிப்புக்காக மட்டுமே; சட்டச் சான்று அல்ல.",
     ],
-    upcomingHeading: "Phase 2–5-இல் வரும் கட்டுப்பாடுகள்",
+    demoConfirmAction: "மீட்டமைப்பை உறுதிசெய்",
+    demoResettingLabel: "பணியிடம் புதுப்பிக்கப்படுகிறது...",
+    demoSeedModeLabel: "மாதிரி முறை (Seed mode)",
+    demoWorkspaceVersionLabel: "பணியிடப் பதிப்பு",
+    demoErrorHeading: "மாதிரி பணியிட மீட்டமைப்பு தோல்வியடைந்தது",
+    backToSpeakLabel: "பேசு முகப்புக்குத் திரும்புக",
   },
 };
 
@@ -152,11 +180,11 @@ function DiagnosticRow({ label, value }: DiagnosticRowProps) {
 }
 
 /**
- * Settings, Language, Live Diagnostics & Privacy screen (`/settings`).
+ * Live Phase 3 Settings, Synthetic Demo Controls, Language, Diagnostics & Privacy screen (`/settings`).
  *
- * Provides accessible locale switching, live `/api/health` and `/api/capabilities`
- * diagnostic cards with an explicit Refresh action (displaying zero secrets),
- * honest language-coverage notes, and local-privacy explanations.
+ * Provides explicit inline-confirmed synthetic demo workspace reset controls
+ * (`canonical_demo` / `empty`), honest 3-locale language switching, local privacy /
+ * no-autoplay disclosures, and live `/api/health` and `/api/capabilities` diagnostics.
  */
 export function SettingsScreen({
   locale,
@@ -166,8 +194,11 @@ export function SettingsScreen({
   isCheckingDiagnostics,
   lastCheckedUtc,
   onRefreshDiagnostics,
+  onResetDemo,
+  onRefreshWorkspace,
 }: SettingsScreenProps) {
   const pageHeadingId = useId();
+  const demoHeadingId = useId();
   const langHeadingId = useId();
   const diagHeadingId = useId();
   const healthHeadingId = useId();
@@ -175,7 +206,41 @@ export function SettingsScreen({
   const privacyHeadingId = useId();
 
   const strings = getStrings(locale);
+  const passbookCopy = getPassbookCopy(locale);
   const copy = SETTINGS_COPY[locale];
+
+  const [pendingSeedMode, setPendingSeedMode] = useState<
+    "empty" | "canonical_demo" | null
+  >(null);
+  const [isResettingDemo, setIsResettingDemo] = useState<boolean>(false);
+  const [resetSuccess, setResetSuccess] = useState<DemoResetResponse | null>(
+    null,
+  );
+  const [resetError, setResetError] = useState<ApiClientError | null>(null);
+
+  async function handleConfirmDemoReset(): Promise<void> {
+    if (!pendingSeedMode || isResettingDemo) {
+      return;
+    }
+
+    const modeToRun = pendingSeedMode;
+    setIsResettingDemo(true);
+    setResetError(null);
+
+    try {
+      const result = await onResetDemo(modeToRun);
+      if (result.ok) {
+        setResetSuccess(result.data);
+        setPendingSeedMode(null);
+        await onRefreshWorkspace();
+      } else {
+        setResetSuccess(null);
+        setResetError(result.error);
+      }
+    } finally {
+      setIsResettingDemo(false);
+    }
+  }
 
   function renderErrorCard(error: ApiClientError, heading: string) {
     return (
@@ -226,12 +291,142 @@ export function SettingsScreen({
     <div className="kg-section">
       <div className="kg-section-header">
         <h1 id={pageHeadingId}>{copy.pageHeading}</h1>
-        <span className="kg-pill kg-pill--caution">
-          <AlertTriangleIcon size={20} />
-          <span>{strings.unavailable.phaseBadgePrefix}</span>
+        <span className="kg-pill kg-pill--worker">
+          <ShieldIcon size={20} />
+          <span>{strings.brand.workerOwnedBadge}</span>
         </span>
       </div>
 
+      {/* Prominent Synthetic Demo Workspace Controls */}
+      <section className="kg-card kg-card--confirmed" aria-labelledby={demoHeadingId}>
+        <div className="kg-section-header">
+          <h2 id={demoHeadingId}>
+            {passbookCopy.settings.syntheticDemoCard.heading}
+          </h2>
+          <span className="kg-pill kg-pill--caution">
+            <AlertTriangleIcon size={20} />
+            <span>{passbookCopy.common.demoBadge}</span>
+          </span>
+        </div>
+
+        <p>{passbookCopy.settings.syntheticDemoCard.description}</p>
+
+        <div className="kg-action-group">
+          <button
+            type="button"
+            className="kg-btn kg-btn--primary"
+            disabled={isResettingDemo}
+            aria-busy={isResettingDemo && pendingSeedMode === "canonical_demo"}
+            onClick={() => {
+              setResetError(null);
+              setPendingSeedMode("canonical_demo");
+            }}
+          >
+            <span>
+              {passbookCopy.settings.syntheticDemoCard.loadCanonicalDemoBtn}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="kg-btn kg-btn--danger"
+            disabled={isResettingDemo}
+            aria-busy={isResettingDemo && pendingSeedMode === "empty"}
+            onClick={() => {
+              setResetError(null);
+              setPendingSeedMode("empty");
+            }}
+          >
+            <span>
+              {passbookCopy.settings.syntheticDemoCard.resetEmptyBtn}
+            </span>
+          </button>
+        </div>
+
+        {pendingSeedMode ? (
+          <div
+            className="kg-card kg-card--caution"
+            role="region"
+            aria-label={passbookCopy.settings.syntheticDemoCard.confirmResetMessage}
+          >
+            <p style={{ fontWeight: 700 }}>
+              {pendingSeedMode === "canonical_demo"
+                ? passbookCopy.settings.syntheticDemoCard.loadCanonicalDemoBtn
+                : passbookCopy.settings.syntheticDemoCard.resetEmptyBtn}
+            </p>
+            <p>{passbookCopy.settings.syntheticDemoCard.confirmResetMessage}</p>
+            <div className="kg-action-group">
+              <button
+                type="button"
+                className={
+                  pendingSeedMode === "empty"
+                    ? "kg-btn kg-btn--danger"
+                    : "kg-btn kg-btn--primary"
+                }
+                disabled={isResettingDemo}
+                aria-busy={isResettingDemo}
+                onClick={() => void handleConfirmDemoReset()}
+              >
+                <span>
+                  {isResettingDemo
+                    ? copy.demoResettingLabel
+                    : copy.demoConfirmAction}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isResettingDemo}
+                onClick={() => setPendingSeedMode(null)}
+              >
+                <span>{passbookCopy.common.cancel}</span>
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {resetSuccess ? (
+          <StatusBanner
+            tone="ready"
+            title={passbookCopy.settings.syntheticDemoCard.lastResetSuccess}
+            locale={locale}
+            role="status"
+          >
+            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+              {copy.demoSeedModeLabel}:{" "}
+              <strong className="kg-num">{resetSuccess.seed_mode}</strong>
+              {" · "}
+              {copy.demoWorkspaceVersionLabel}:{" "}
+              <strong className="kg-num">{resetSuccess.workspace_version}</strong>
+            </p>
+          </StatusBanner>
+        ) : null}
+
+        {resetError ? (
+          <StatusBanner
+            tone="warning"
+            statusLabel={strings.diagnostics.errors.title}
+            title={copy.demoErrorHeading}
+            body={resolveErrorMessage(resetError, strings)}
+            locale={locale}
+            role="alert"
+          >
+            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+              {strings.diagnostics.errors.codeLabel}:{" "}
+              <strong>{resetError.code}</strong>
+              {resetError.request_id ? (
+                <>
+                  {" · "}
+                  {strings.diagnostics.errors.requestIdLabel}:{" "}
+                  <span className="kg-num">{resetError.request_id}</span>
+                </>
+              ) : null}
+            </p>
+          </StatusBanner>
+        ) : null}
+      </section>
+
+      {/* Honest 3-Locale Language Switcher */}
       <section className="kg-card" aria-labelledby={langHeadingId}>
         <div className="kg-section-header">
           <h2 id={langHeadingId}>{copy.languageCardHeading}</h2>
@@ -272,8 +467,14 @@ export function SettingsScreen({
         </p>
 
         <div className="kg-card kg-card--conditional">
-          <p style={{ fontWeight: 700 }}>{copy.coverageHeading}</p>
+          <p style={{ fontWeight: 700 }}>
+            {passbookCopy.settings.languageCoverage.heading}
+          </p>
           <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+            {passbookCopy.settings.languageCoverage.notice}
+          </p>
+          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+            <strong>{copy.coverageHeading}:</strong>{" "}
             {strings.languageSwitcher.scopeNote}
           </p>
           <ul
@@ -285,7 +486,11 @@ export function SettingsScreen({
             }}
           >
             {copy.coveragePoints.map((point) => (
-              <li key={point} className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+              <li
+                key={point}
+                className="kg-field-hint"
+                style={{ color: "var(--kg-ink)" }}
+              >
                 {point}
               </li>
             ))}
@@ -293,12 +498,15 @@ export function SettingsScreen({
         </div>
       </section>
 
+      {/* Server Diagnostics (/api/health & /api/capabilities) */}
       <section className="kg-card" aria-labelledby={diagHeadingId}>
         <div className="kg-section-header">
           <div style={{ minWidth: 0, flex: "1 1 12rem" }}>
-            <h2 id={diagHeadingId}>{strings.diagnostics.sectionTitle}</h2>
+            <h2 id={diagHeadingId}>
+              {passbookCopy.settings.diagnostics.heading}
+            </h2>
             <p className="kg-field-hint">
-              {strings.diagnostics.sectionSubtitle}
+              {passbookCopy.settings.diagnostics.subtitle}
             </p>
           </div>
           <button
@@ -499,6 +707,7 @@ export function SettingsScreen({
         )}
       </section>
 
+      {/* Privacy & No-Autoplay Audio Notice */}
       <section className="kg-card" aria-labelledby={privacyHeadingId}>
         <div className="kg-section-header">
           <h2 id={privacyHeadingId}>{copy.privacyHeading}</h2>
@@ -507,6 +716,13 @@ export function SettingsScreen({
             <span>{strings.brand.workerOwnedBadge}</span>
           </span>
         </div>
+
+        <StatusBanner
+          tone="info"
+          title={passbookCopy.settings.privacyNoAutoplay.heading}
+          body={passbookCopy.settings.privacyNoAutoplay.notice}
+          locale={locale}
+        />
 
         <ul
           style={{
@@ -520,13 +736,6 @@ export function SettingsScreen({
             <li key={point}>{point}</li>
           ))}
         </ul>
-
-        <StatusBanner
-          tone="info"
-          title={copy.upcomingHeading}
-          body={strings.unavailable.settingsControlsNote}
-          locale={locale}
-        />
       </section>
 
       <div className="kg-action-group">
@@ -535,7 +744,7 @@ export function SettingsScreen({
           className="kg-btn kg-btn--secondary"
           onClick={() => navigateTo(ROUTE_PATHS.speak)}
         >
-          <span>{strings.unavailable.backToSpeakLabel}</span>
+          <span>{copy.backToSpeakLabel}</span>
         </button>
       </div>
     </div>

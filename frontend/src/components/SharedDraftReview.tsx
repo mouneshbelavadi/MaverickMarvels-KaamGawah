@@ -1,0 +1,2754 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  confirmEvents,
+  correctEvent,
+  createClientIdempotencyKey,
+  extractFieldErrors,
+  type ApiClientError,
+  type ConfirmedOperation,
+  type DeliveryClassifiedOp,
+  type DiscrepancyNotedOp,
+  type ExpenseRecordedOp,
+  type OrderCreatedOp,
+  type OrderHeader,
+  type OrderReconciliationSummary,
+  type OrderWithSummary,
+  type PaymentReceivedOp,
+  type PaymentRefundedOp,
+  type ProgressAddedOp,
+  type WarningDTO,
+  type WorkEventDTO,
+  type WorkTimeRecordedOp,
+} from "../api/client";
+import {
+  formatUnitLabel,
+  formatWorkTypeLabel,
+  getPassbookCopy,
+  type PassbookCopy,
+  type UnitKey,
+  type ValidationSubcodeKey,
+  type WorkTypeKey,
+} from "../i18n/passbookCopy";
+import type { SupportedLocale } from "../i18n/strings";
+import {
+  formatInrFromPaise,
+  formatIstDateLabel,
+  parsePositiveIntInput,
+  parseRupeesInputToPaise,
+} from "../utils/format";
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  PassbookIcon,
+  ShieldIcon,
+} from "./Icons";
+import { StatusBanner } from "./StatusBanner";
+
+/** Supported workflow presets handled by `SharedDraftReview`. */
+export type DraftFlowPreset =
+  | "create_order"
+  | "progress_expense_bundle"
+  | "progress_added"
+  | "delivery_classified"
+  | "payment_received"
+  | "payment_refunded"
+  | "expense_recorded"
+  | "work_time_recorded"
+  | "discrepancy_noted";
+
+/** Input session descriptor configuring `SharedDraftReview`. */
+export interface DraftSessionInput {
+  preset: DraftFlowPreset;
+  targetOrder?: OrderWithSummary | null;
+  correctTargetEvent?: WorkEventDTO | null;
+  prefillOperations?: ConfirmedOperation[];
+  rawTranscript?: string | null;
+  saveTranscript?: boolean;
+  startInReview?: boolean;
+}
+
+/** Props for the reusable two-step `SharedDraftReview` confirmation modal. */
+export interface SharedDraftReviewProps {
+  locale: SupportedLocale;
+  orders: readonly OrderWithSummary[];
+  activeOrder: OrderWithSummary | null;
+  session: DraftSessionInput;
+  onSaved: (result: {
+    order: OrderHeader;
+    summary: OrderReconciliationSummary;
+    warnings: WarningDTO[];
+    message: string;
+  }) => void;
+  onRefreshWorkspace: () => Promise<void>;
+  onCancel: () => void;
+}
+
+type ReviewStep = "edit" | "review";
+type WorkTypeChoice = WorkTypeKey | "other";
+
+interface DraftFormValues {
+  selectedOrderId: string;
+  workTypeChoice: WorkTypeChoice;
+  customWorkType: string;
+  unit: UnitKey;
+  contractorAlias: string;
+  quantity: string;
+  unitRateRupees: string;
+  deliveryDueDateIst: string;
+  paymentDueDateIst: string;
+  progressMode: "delta" | "cumulative_snapshot";
+  includeExpense: boolean;
+  expenseAmountRupees: string;
+  expenseNote: string;
+  deliveredQty: string;
+  acceptedQty: string;
+  reworkQty: string;
+  rejectedQty: string;
+  unaccountedQty: string;
+  paymentKind: "advance" | "partial" | "final";
+  amountRupees: string;
+  durationMinutes: string;
+  note: string;
+}
+
+type FieldErrorKey =
+  | "selectedOrderId"
+  | "workType"
+  | "unit"
+  | "quantity"
+  | "unitRate"
+  | "deliveryDueDate"
+  | "paymentDueDate"
+  | "expenseAmount"
+  | "deliveredQty"
+  | "acceptedQty"
+  | "reworkQty"
+  | "rejectedQty"
+  | "unaccountedQty"
+  | "conservation"
+  | "amount"
+  | "durationMinutes"
+  | "note";
+
+type FieldErrorsMap = Partial<Record<FieldErrorKey, string>>;
+
+interface StaleVersionState {
+  message: string;
+  serverVersion: number | null;
+}
+
+const CANONICAL_WORK_TYPES: readonly WorkTypeKey[] = [
+  "stitching",
+  "hemming",
+  "packing",
+  "beading",
+  "piecework",
+] as const;
+
+const CANONICAL_UNITS: readonly UnitKey[] = [
+  "pair",
+  "piece",
+  "dozen",
+  "bundle",
+] as const;
+
+const PAYMENT_RECEIVED_KINDS: readonly ("partial" | "advance" | "final")[] = [
+  "partial",
+  "advance",
+  "final",
+] as const;
+
+const VALIDATION_SUBCODE_KEYS: ReadonlySet<string> = new Set<ValidationSubcodeKey>([
+  "QUANTITY_CONSERVATION_ERROR",
+  "REFUND_EXCEEDS_RECEIVED",
+  "PROGRESS_EXCEEDS_ASSIGNED",
+  "DECREASED_CUMULATIVE_PROGRESS",
+  "INVALID_DECIMAL_SCALE",
+  "OUT_OF_RANGE",
+]);
+
+const MAX_QTY = 1_000_000;
+const MAX_UNIT_RATE_PAISE = 10_000_000;
+const MAX_DURATION_MINUTES = 100_000;
+const IST_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isCanonicalWorkType(value: string): value is WorkTypeKey {
+  return (CANONICAL_WORK_TYPES as readonly string[]).includes(value);
+}
+
+function isCanonicalUnit(value: string): value is UnitKey {
+  return (CANONICAL_UNITS as readonly string[]).includes(value);
+}
+
+function formatPaiseForInput(paise: number): string {
+  const safe = Math.trunc(Math.abs(paise));
+  const whole = Math.floor(safe / 100);
+  const rem = safe % 100;
+  return rem === 0 ? String(whole) : `${whole}.${String(rem).padStart(2, "0")}`;
+}
+
+function isValidIstDateString(raw: string): boolean {
+  const match = IST_DATE_RE.exec(raw);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    !Number.isNaN(dt.getTime()) &&
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+function resolveEffectivePreset(session: DraftSessionInput): DraftFlowPreset {
+  const target = session.correctTargetEvent;
+  if (!target) {
+    return session.preset;
+  }
+  switch (target.event_kind) {
+    case "order_created":
+    case "order_amended":
+      return "create_order";
+    case "progress_added":
+      return "progress_added";
+    case "delivery_classified":
+      return "delivery_classified";
+    case "payment_received":
+      return "payment_received";
+    case "payment_refunded":
+      return "payment_refunded";
+    case "expense_recorded":
+      return "expense_recorded";
+    case "work_time_recorded":
+      return "work_time_recorded";
+    case "discrepancy_noted":
+      return "discrepancy_noted";
+  }
+}
+
+function resolveInitialOrder(
+  session: DraftSessionInput,
+  orders: readonly OrderWithSummary[],
+  activeOrder: OrderWithSummary | null,
+): OrderWithSummary | null {
+  if (session.correctTargetEvent) {
+    const matched = orders.find(
+      (item) => item.order.id === session.correctTargetEvent?.order_id,
+    );
+    if (matched) {
+      return matched;
+    }
+  }
+  if (session.targetOrder) {
+    const matched = orders.find(
+      (item) => item.order.id === session.targetOrder?.order.id,
+    );
+    return matched ?? session.targetOrder;
+  }
+  if (activeOrder) {
+    return activeOrder;
+  }
+  return orders[0] ?? null;
+}
+
+function buildInitialFormValues(
+  session: DraftSessionInput,
+  effectivePreset: DraftFlowPreset,
+  initialOrder: OrderWithSummary | null,
+): DraftFormValues {
+  const prefill = session.prefillOperations ?? [];
+  const targetEvent = session.correctTargetEvent ?? null;
+
+  const orderCreatedOp = prefill.find(
+    (op): op is OrderCreatedOp => op.kind === "order_created",
+  );
+  const progressOp = prefill.find(
+    (op): op is ProgressAddedOp => op.kind === "progress_added",
+  );
+  const expenseOp = prefill.find(
+    (op): op is ExpenseRecordedOp => op.kind === "expense_recorded",
+  );
+  const deliveryOp = prefill.find(
+    (op): op is DeliveryClassifiedOp => op.kind === "delivery_classified",
+  );
+  const paymentOp = prefill.find(
+    (op): op is PaymentReceivedOp => op.kind === "payment_received",
+  );
+  const refundOp = prefill.find(
+    (op): op is PaymentRefundedOp => op.kind === "payment_refunded",
+  );
+  const workTimeOp = prefill.find(
+    (op): op is WorkTimeRecordedOp => op.kind === "work_time_recorded",
+  );
+  const discrepancyOp = prefill.find(
+    (op): op is DiscrepancyNotedOp => op.kind === "discrepancy_noted",
+  );
+
+  // Order creation / correction defaults
+  const rawWorkType =
+    orderCreatedOp?.work_type ??
+    (targetEvent?.event_kind === "order_created"
+      ? initialOrder?.order.work_type
+      : undefined) ??
+    "stitching";
+  const normalizedWorkType = rawWorkType.trim().toLowerCase();
+  const workTypeChoice: WorkTypeChoice = isCanonicalWorkType(normalizedWorkType)
+    ? normalizedWorkType
+    : "other";
+  const customWorkType =
+    workTypeChoice === "other" ? rawWorkType.trim() : "";
+
+  const rawUnit =
+    orderCreatedOp?.unit ??
+    (targetEvent?.event_kind === "order_created"
+      ? initialOrder?.order.unit
+      : undefined) ??
+    "pair";
+  const normalizedUnit = rawUnit.trim().toLowerCase();
+  const unit: UnitKey = isCanonicalUnit(normalizedUnit) ? normalizedUnit : "pair";
+
+  const contractorAlias =
+    orderCreatedOp?.contractor_alias ??
+    (targetEvent?.event_kind === "order_created"
+      ? initialOrder?.order.contractor_alias
+      : undefined) ??
+    "";
+
+  const deliveryDueDateIst =
+    orderCreatedOp?.delivery_due_date_ist ??
+    (targetEvent?.event_kind === "order_created"
+      ? initialOrder?.order.delivery_due_date_ist
+      : undefined) ??
+    "";
+
+  const paymentDueDateIst =
+    orderCreatedOp?.payment_due_date_ist ??
+    (targetEvent?.event_kind === "order_created"
+      ? initialOrder?.order.payment_due_date_ist
+      : undefined) ??
+    "";
+
+  // Quantity defaults across create_order and progress presets
+  let quantity = "";
+  if (effectivePreset === "create_order") {
+    const qtyVal =
+      orderCreatedOp?.quantity ??
+      (targetEvent?.event_kind === "order_created"
+        ? targetEvent.quantity ?? initialOrder?.order.assigned_qty
+        : null);
+    if (typeof qtyVal === "number" && qtyVal > 0) {
+      quantity = String(qtyVal);
+    }
+  } else if (
+    effectivePreset === "progress_expense_bundle" ||
+    effectivePreset === "progress_added"
+  ) {
+    const qtyVal =
+      progressOp?.quantity ??
+      (targetEvent?.event_kind === "progress_added" ? targetEvent.quantity : null);
+    if (typeof qtyVal === "number" && qtyVal > 0) {
+      quantity = String(qtyVal);
+    }
+  }
+
+  const ratePaise =
+    orderCreatedOp?.unit_rate_paise ??
+    (targetEvent?.event_kind === "order_created"
+      ? targetEvent.unit_rate_paise ?? initialOrder?.order.agreed_rate_paise
+      : null);
+  const unitRateRupees =
+    typeof ratePaise === "number" && ratePaise > 0
+      ? formatPaiseForInput(ratePaise)
+      : "";
+
+  // Delivery defaults
+  const deliveredVal =
+    deliveryOp?.delivered_qty ??
+    (targetEvent?.event_kind === "delivery_classified"
+      ? targetEvent.delivered_qty
+      : null);
+  const acceptedVal =
+    deliveryOp?.accepted_qty ??
+    (targetEvent?.event_kind === "delivery_classified"
+      ? targetEvent.accepted_qty
+      : null);
+  const reworkVal =
+    deliveryOp?.rework_qty ??
+    (targetEvent?.event_kind === "delivery_classified"
+      ? targetEvent.rework_qty
+      : null);
+  const rejectedVal =
+    deliveryOp?.rejected_qty ??
+    (targetEvent?.event_kind === "delivery_classified"
+      ? targetEvent.rejected_qty
+      : null);
+  let unaccountedVal: number | null =
+    deliveryOp?.unaccounted_qty ??
+    (targetEvent?.event_kind === "delivery_classified"
+      ? targetEvent.unaccounted_qty
+      : null);
+  if (
+    unaccountedVal === null &&
+    typeof deliveredVal === "number" &&
+    typeof acceptedVal === "number"
+  ) {
+    const rem =
+      deliveredVal - acceptedVal - (reworkVal ?? 0) - (rejectedVal ?? 0);
+    if (rem >= 0) {
+      unaccountedVal = rem;
+    }
+  }
+
+  // Payment / Expense / Discrepancy rupee amount defaults
+  let amountPaise: number | null = null;
+  if (effectivePreset === "payment_received") {
+    amountPaise =
+      paymentOp?.amount_paise ??
+      (targetEvent?.event_kind === "payment_received"
+        ? targetEvent.amount_paise
+        : null);
+  } else if (effectivePreset === "payment_refunded") {
+    amountPaise =
+      refundOp?.amount_paise ??
+      (targetEvent?.event_kind === "payment_refunded"
+        ? targetEvent.amount_paise
+        : null);
+  } else if (effectivePreset === "expense_recorded") {
+    amountPaise =
+      expenseOp?.amount_paise ??
+      (targetEvent?.event_kind === "expense_recorded"
+        ? targetEvent.amount_paise
+        : null);
+  } else if (effectivePreset === "discrepancy_noted") {
+    amountPaise =
+      discrepancyOp?.amount_paise ??
+      (targetEvent?.event_kind === "discrepancy_noted"
+        ? targetEvent.amount_paise
+        : null);
+  }
+
+  const rawPaymentKind =
+    paymentOp?.payment_kind ??
+    (targetEvent?.event_kind === "payment_received" &&
+    targetEvent.payment_kind &&
+    targetEvent.payment_kind !== "refund"
+      ? targetEvent.payment_kind
+      : undefined) ??
+    "partial";
+
+  const durationVal =
+    workTimeOp?.duration_minutes ??
+    (targetEvent?.event_kind === "work_time_recorded"
+      ? targetEvent.duration_minutes
+      : null);
+
+  const primaryNote =
+    (effectivePreset === "create_order"
+      ? orderCreatedOp?.note
+      : effectivePreset === "progress_expense_bundle" ||
+          effectivePreset === "progress_added"
+        ? progressOp?.note
+        : effectivePreset === "delivery_classified"
+          ? deliveryOp?.note
+          : effectivePreset === "payment_received"
+            ? paymentOp?.note
+            : effectivePreset === "payment_refunded"
+              ? refundOp?.note
+              : effectivePreset === "expense_recorded"
+                ? expenseOp?.note
+                : effectivePreset === "work_time_recorded"
+                  ? workTimeOp?.note
+                  : discrepancyOp?.note) ??
+    targetEvent?.note ??
+    "";
+
+  const includeExpense =
+    effectivePreset === "progress_expense_bundle" &&
+    !targetEvent &&
+    expenseOp !== undefined;
+
+  return {
+    selectedOrderId: initialOrder?.order.id ?? "",
+    workTypeChoice,
+    customWorkType,
+    unit,
+    contractorAlias,
+    quantity,
+    unitRateRupees,
+    deliveryDueDateIst,
+    paymentDueDateIst,
+    progressMode: progressOp?.mode ?? "delta",
+    includeExpense,
+    expenseAmountRupees:
+      expenseOp && expenseOp.amount_paise > 0
+        ? formatPaiseForInput(expenseOp.amount_paise)
+        : "",
+    expenseNote: expenseOp?.note ?? "",
+    deliveredQty:
+      typeof deliveredVal === "number" && deliveredVal > 0
+        ? String(deliveredVal)
+        : "",
+    acceptedQty:
+      typeof acceptedVal === "number" && acceptedVal >= 0
+        ? String(acceptedVal)
+        : "",
+    reworkQty:
+      typeof reworkVal === "number" && reworkVal >= 0
+        ? String(reworkVal)
+        : "0",
+    rejectedQty:
+      typeof rejectedVal === "number" && rejectedVal >= 0
+        ? String(rejectedVal)
+        : "0",
+    unaccountedQty:
+      typeof unaccountedVal === "number" && unaccountedVal >= 0
+        ? String(unaccountedVal)
+        : "0",
+    paymentKind: rawPaymentKind,
+    amountRupees:
+      typeof amountPaise === "number" && amountPaise > 0
+        ? formatPaiseForInput(amountPaise)
+        : "",
+    durationMinutes:
+      typeof durationVal === "number" && durationVal > 0
+        ? String(durationVal)
+        : "",
+    note: primaryNote,
+  };
+}
+
+function getRupeeParseErrorMessage(
+  reason: "empty" | "invalid_format" | "invalid_scale" | "out_of_range",
+  copy: PassbookCopy,
+): string {
+  switch (reason) {
+    case "empty":
+      return copy.common.requiredField;
+    case "invalid_scale":
+      return copy.draftReview.validationSubcodes.INVALID_DECIMAL_SCALE;
+    case "out_of_range":
+      return copy.draftReview.validationSubcodes.OUT_OF_RANGE;
+    case "invalid_format":
+      return copy.draftReview.genericValidationError;
+  }
+}
+
+function getIntParseErrorMessage(
+  reason: "empty" | "invalid" | "out_of_range",
+  copy: PassbookCopy,
+): string {
+  switch (reason) {
+    case "empty":
+      return copy.common.requiredField;
+    case "out_of_range":
+      return copy.draftReview.validationSubcodes.OUT_OF_RANGE;
+    case "invalid":
+      return copy.draftReview.genericValidationError;
+  }
+}
+
+function buildAndValidateOperations(
+  values: DraftFormValues,
+  effectivePreset: DraftFlowPreset,
+  isCorrection: boolean,
+  copy: PassbookCopy,
+):
+  | { ok: true; operations: ConfirmedOperation[] }
+  | { ok: false; fieldErrors: FieldErrorsMap } {
+  const fieldErrors: FieldErrorsMap = {};
+  const trimmedNote = values.note.trim();
+
+  if (effectivePreset !== "create_order" && !values.selectedOrderId) {
+    fieldErrors.selectedOrderId = copy.common.requiredField;
+  }
+
+  switch (effectivePreset) {
+    case "create_order": {
+      const workType =
+        values.workTypeChoice === "other"
+          ? values.customWorkType.trim()
+          : values.workTypeChoice;
+      if (!workType) {
+        fieldErrors.workType = copy.common.requiredField;
+      }
+
+      const qtyRes = parsePositiveIntInput(values.quantity, {
+        min: 1,
+        max: MAX_QTY,
+      });
+      if (!qtyRes.ok) {
+        fieldErrors.quantity = getIntParseErrorMessage(qtyRes.reason, copy);
+      }
+
+      const rateRes = parseRupeesInputToPaise(values.unitRateRupees);
+      if (!rateRes.ok) {
+        fieldErrors.unitRate = getRupeeParseErrorMessage(rateRes.reason, copy);
+      } else if (rateRes.paise > MAX_UNIT_RATE_PAISE) {
+        fieldErrors.unitRate = copy.draftReview.validationSubcodes.OUT_OF_RANGE;
+      }
+
+      const deliveryDue = values.deliveryDueDateIst.trim();
+      if (deliveryDue && !isValidIstDateString(deliveryDue)) {
+        fieldErrors.deliveryDueDate = copy.draftReview.genericValidationError;
+      }
+
+      const paymentDue = values.paymentDueDateIst.trim();
+      if (paymentDue && !isValidIstDateString(paymentDue)) {
+        fieldErrors.paymentDueDate = copy.draftReview.genericValidationError;
+      }
+
+      if (Object.keys(fieldErrors).length > 0 || !qtyRes.ok || !rateRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+
+      const op: OrderCreatedOp = {
+        kind: "order_created",
+        work_type: workType,
+        unit: values.unit,
+        quantity: qtyRes.value,
+        unit_rate_paise: rateRes.paise,
+        contractor_alias: values.contractorAlias.trim() || null,
+        delivery_due_date_ist: deliveryDue || null,
+        payment_due_date_ist: paymentDue || null,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "progress_added":
+    case "progress_expense_bundle": {
+      const qtyRes = parsePositiveIntInput(values.quantity, {
+        min: 1,
+        max: MAX_QTY,
+      });
+      if (!qtyRes.ok) {
+        fieldErrors.quantity = getIntParseErrorMessage(qtyRes.reason, copy);
+      }
+
+      const includeExpense =
+        effectivePreset === "progress_expense_bundle" &&
+        !isCorrection &&
+        values.includeExpense;
+
+      let expensePaise: number | null = null;
+      if (includeExpense) {
+        const expRes = parseRupeesInputToPaise(values.expenseAmountRupees);
+        if (!expRes.ok) {
+          fieldErrors.expenseAmount = getRupeeParseErrorMessage(
+            expRes.reason,
+            copy,
+          );
+        } else {
+          expensePaise = expRes.paise;
+        }
+      }
+
+      if (Object.keys(fieldErrors).length > 0 || !qtyRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+
+      const progressOp: ProgressAddedOp = {
+        kind: "progress_added",
+        mode: isCorrection ? "delta" : values.progressMode,
+        quantity: qtyRes.value,
+        note: trimmedNote || null,
+      };
+
+      const operations: ConfirmedOperation[] = [progressOp];
+      if (includeExpense && expensePaise !== null) {
+        const expOp: ExpenseRecordedOp = {
+          kind: "expense_recorded",
+          amount_paise: expensePaise,
+          note: values.expenseNote.trim() || null,
+        };
+        operations.push(expOp);
+      }
+
+      return { ok: true, operations };
+    }
+
+    case "delivery_classified": {
+      const deliveredRes = parsePositiveIntInput(values.deliveredQty, {
+        min: 1,
+        max: MAX_QTY,
+      });
+      if (!deliveredRes.ok) {
+        fieldErrors.deliveredQty = getIntParseErrorMessage(
+          deliveredRes.reason,
+          copy,
+        );
+      }
+
+      const acceptedRes = parsePositiveIntInput(values.acceptedQty, {
+        min: 0,
+        max: MAX_QTY,
+      });
+      if (!acceptedRes.ok) {
+        fieldErrors.acceptedQty = getIntParseErrorMessage(
+          acceptedRes.reason,
+          copy,
+        );
+      }
+
+      const reworkRes = parsePositiveIntInput(values.reworkQty, {
+        min: 0,
+        max: MAX_QTY,
+      });
+      if (!reworkRes.ok) {
+        fieldErrors.reworkQty = getIntParseErrorMessage(reworkRes.reason, copy);
+      }
+
+      const rejectedRes = parsePositiveIntInput(values.rejectedQty, {
+        min: 0,
+        max: MAX_QTY,
+      });
+      if (!rejectedRes.ok) {
+        fieldErrors.rejectedQty = getIntParseErrorMessage(
+          rejectedRes.reason,
+          copy,
+        );
+      }
+
+      const unaccountedRes = parsePositiveIntInput(values.unaccountedQty, {
+        min: 0,
+        max: MAX_QTY,
+      });
+      if (!unaccountedRes.ok) {
+        fieldErrors.unaccountedQty = getIntParseErrorMessage(
+          unaccountedRes.reason,
+          copy,
+        );
+      }
+
+      if (
+        !deliveredRes.ok ||
+        !acceptedRes.ok ||
+        !reworkRes.ok ||
+        !rejectedRes.ok ||
+        !unaccountedRes.ok
+      ) {
+        return { ok: false, fieldErrors };
+      }
+
+      // Pure piece-count physical conservation equality check (not financial math).
+      const classifiedSum =
+        acceptedRes.value +
+        reworkRes.value +
+        rejectedRes.value +
+        unaccountedRes.value;
+      if (classifiedSum !== deliveredRes.value) {
+        fieldErrors.conservation =
+          copy.draftReview.validationSubcodes.QUANTITY_CONSERVATION_ERROR;
+        fieldErrors.unaccountedQty =
+          copy.draftReview.validationSubcodes.QUANTITY_CONSERVATION_ERROR;
+      }
+
+      if (Object.keys(fieldErrors).length > 0) {
+        return { ok: false, fieldErrors };
+      }
+
+      const op: DeliveryClassifiedOp = {
+        kind: "delivery_classified",
+        delivered_qty: deliveredRes.value,
+        accepted_qty: acceptedRes.value,
+        rework_qty: reworkRes.value,
+        rejected_qty: rejectedRes.value,
+        unaccounted_qty: unaccountedRes.value,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "payment_received": {
+      const amountRes = parseRupeesInputToPaise(values.amountRupees);
+      if (!amountRes.ok) {
+        fieldErrors.amount = getRupeeParseErrorMessage(amountRes.reason, copy);
+      }
+      if (Object.keys(fieldErrors).length > 0 || !amountRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+      const op: PaymentReceivedOp = {
+        kind: "payment_received",
+        payment_kind: values.paymentKind,
+        amount_paise: amountRes.paise,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "payment_refunded": {
+      const amountRes = parseRupeesInputToPaise(values.amountRupees);
+      if (!amountRes.ok) {
+        fieldErrors.amount = getRupeeParseErrorMessage(amountRes.reason, copy);
+      }
+      if (Object.keys(fieldErrors).length > 0 || !amountRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+      const op: PaymentRefundedOp = {
+        kind: "payment_refunded",
+        payment_kind: "refund",
+        amount_paise: amountRes.paise,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "expense_recorded": {
+      const amountRes = parseRupeesInputToPaise(values.amountRupees);
+      if (!amountRes.ok) {
+        fieldErrors.amount = getRupeeParseErrorMessage(amountRes.reason, copy);
+      }
+      if (Object.keys(fieldErrors).length > 0 || !amountRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+      const op: ExpenseRecordedOp = {
+        kind: "expense_recorded",
+        amount_paise: amountRes.paise,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "work_time_recorded": {
+      const durRes = parsePositiveIntInput(values.durationMinutes, {
+        min: 1,
+        max: MAX_DURATION_MINUTES,
+      });
+      if (!durRes.ok) {
+        fieldErrors.durationMinutes = getIntParseErrorMessage(
+          durRes.reason,
+          copy,
+        );
+      }
+      if (Object.keys(fieldErrors).length > 0 || !durRes.ok) {
+        return { ok: false, fieldErrors };
+      }
+      const op: WorkTimeRecordedOp = {
+        kind: "work_time_recorded",
+        duration_minutes: durRes.value,
+        note: trimmedNote || null,
+      };
+      return { ok: true, operations: [op] };
+    }
+
+    case "discrepancy_noted": {
+      let amountPaise: number | null = null;
+      if (values.amountRupees.trim().length > 0) {
+        const amountRes = parseRupeesInputToPaise(values.amountRupees);
+        if (!amountRes.ok) {
+          fieldErrors.amount = getRupeeParseErrorMessage(
+            amountRes.reason,
+            copy,
+          );
+        } else {
+          amountPaise = amountRes.paise;
+        }
+      }
+      if (!trimmedNote) {
+        fieldErrors.note = copy.common.requiredField;
+      }
+      if (Object.keys(fieldErrors).length > 0) {
+        return { ok: false, fieldErrors };
+      }
+      const op: DiscrepancyNotedOp = {
+        kind: "discrepancy_noted",
+        amount_paise: amountPaise,
+        note: trimmedNote,
+      };
+      return { ok: true, operations: [op] };
+    }
+  }
+}
+
+function mapServerValidationErrors(
+  error: ApiClientError,
+  effectivePreset: DraftFlowPreset,
+  copy: PassbookCopy,
+): { fieldErrors: FieldErrorsMap; bannerMessage: string | null } {
+  const extracted = extractFieldErrors(error);
+  const fieldErrors: FieldErrorsMap = {};
+  const unmappedMessages: string[] = [];
+
+  for (const [rawField, info] of Object.entries(extracted)) {
+    const localized = VALIDATION_SUBCODE_KEYS.has(info.subcode)
+      ? copy.draftReview.validationSubcodes[info.subcode as ValidationSubcodeKey]
+      : info.message || copy.draftReview.genericValidationError;
+
+    const leaf = rawField.split(".").pop() ?? rawField;
+    if (leaf === "work_type") {
+      fieldErrors.workType = localized;
+    } else if (leaf === "unit") {
+      fieldErrors.unit = localized;
+    } else if (leaf === "quantity") {
+      fieldErrors.quantity = localized;
+    } else if (leaf === "unit_rate_paise") {
+      fieldErrors.unitRate = localized;
+    } else if (leaf === "delivery_due_date_ist") {
+      fieldErrors.deliveryDueDate = localized;
+    } else if (leaf === "payment_due_date_ist") {
+      fieldErrors.paymentDueDate = localized;
+    } else if (leaf === "delivered_qty") {
+      fieldErrors.deliveredQty = localized;
+    } else if (leaf === "accepted_qty") {
+      fieldErrors.acceptedQty = localized;
+    } else if (leaf === "rework_qty") {
+      fieldErrors.reworkQty = localized;
+    } else if (leaf === "rejected_qty") {
+      fieldErrors.rejectedQty = localized;
+    } else if (leaf === "unaccounted_qty") {
+      fieldErrors.unaccountedQty = localized;
+    } else if (leaf === "duration_minutes") {
+      fieldErrors.durationMinutes = localized;
+    } else if (leaf === "note") {
+      fieldErrors.note = localized;
+    } else if (leaf === "amount_paise") {
+      if (
+        effectivePreset === "progress_expense_bundle" &&
+        rawField.includes("operations.1")
+      ) {
+        fieldErrors.expenseAmount = localized;
+      } else {
+        fieldErrors.amount = localized;
+      }
+    } else if (info.subcode === "QUANTITY_CONSERVATION_ERROR") {
+      fieldErrors.conservation = localized;
+      fieldErrors.unaccountedQty = localized;
+    } else {
+      unmappedMessages.push(localized);
+    }
+  }
+
+  return {
+    fieldErrors,
+    bannerMessage:
+      unmappedMessages[0] ??
+      (Object.keys(fieldErrors).length === 0 ? error.message : null),
+  };
+}
+
+/**
+ * Reusable two-step (`edit` -> `review`) draft review & confirmation modal
+ * shared across all 9 KaamGawah ledger presets and superseding event corrections.
+ *
+ * Enforces ADR-003 (zero UI balance arithmetic) and ADR-006 (idempotency-key
+ * preservation across transient retries, rotation only on active edit/correct,
+ * and deliberate user refresh on `409 STALE_VERSION`).
+ */
+export function SharedDraftReview({
+  locale,
+  orders,
+  activeOrder,
+  session,
+  onSaved,
+  onRefreshWorkspace,
+  onCancel,
+}: SharedDraftReviewProps) {
+  const idPrefix = useId();
+  const titleId = `${idPrefix}-title`;
+  const copy = getPassbookCopy(locale);
+
+  const isCorrection = Boolean(session.correctTargetEvent);
+  const effectivePreset = resolveEffectivePreset(session);
+  const initialOrder = resolveInitialOrder(session, orders, activeOrder);
+
+  const [formValues, setFormValues] = useState<DraftFormValues>(() =>
+    buildInitialFormValues(session, effectivePreset, initialOrder),
+  );
+
+  const [initialSetup] = useState<{
+    step: ReviewStep;
+    operations: ConfirmedOperation[] | null;
+    expectedOrderVersion: number | null;
+  }>(() => {
+    const initialVals = buildInitialFormValues(
+      session,
+      effectivePreset,
+      initialOrder,
+    );
+    const shouldStartReview = Boolean(
+      session.startInReview &&
+        session.prefillOperations &&
+        session.prefillOperations.length > 0,
+    );
+    const validation = shouldStartReview
+      ? buildAndValidateOperations(
+          initialVals,
+          effectivePreset,
+          isCorrection,
+          copy,
+        )
+      : null;
+
+    if (shouldStartReview && validation?.ok) {
+      return {
+        step: "review",
+        operations: validation.operations,
+        expectedOrderVersion:
+          effectivePreset === "create_order" && !isCorrection
+            ? null
+            : (initialOrder?.order.version ?? null),
+      };
+    }
+
+    return {
+      step: "edit",
+      operations: null,
+      expectedOrderVersion:
+        effectivePreset === "create_order" && !isCorrection
+          ? null
+          : (initialOrder?.order.version ?? null),
+    };
+  });
+
+  const [step, setStep] = useState<ReviewStep>(initialSetup.step);
+  const [reviewedOperations, setReviewedOperations] = useState<
+    ConfirmedOperation[] | null
+  >(initialSetup.operations);
+  const [expectedOrderVersion, setExpectedOrderVersion] = useState<
+    number | null
+  >(initialSetup.expectedOrderVersion);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
+    createClientIdempotencyKey("kg"),
+  );
+
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorsMap>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [staleVersionError, setStaleVersionError] =
+    useState<StaleVersionState | null>(null);
+  const [supersededError, setSupersededError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isRefreshingBatch, setIsRefreshingBatch] = useState<boolean>(false);
+  const [awaitingRefreshSync, setAwaitingRefreshSync] =
+    useState<boolean>(false);
+
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const inFlightAbortRef = useRef<AbortController | null>(null);
+
+  const selectedOrder =
+    orders.find((item) => item.order.id === formValues.selectedOrderId) ??
+    (session.targetOrder?.order.id === formValues.selectedOrderId
+      ? session.targetOrder
+      : null) ??
+    (activeOrder?.order.id === formValues.selectedOrderId ? activeOrder : null);
+
+  useEffect(() => {
+    dialogRef.current?.focus();
+    return () => {
+      inFlightAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape" && !isSaving && !isRefreshingBatch) {
+        event.preventDefault();
+        onCancel();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isSaving, isRefreshingBatch, onCancel]);
+
+  // Update expectedOrderVersion ONLY after the user deliberately clicked Refresh.
+  useEffect(() => {
+    if (!awaitingRefreshSync) {
+      return;
+    }
+    const latestOrder =
+      orders.find((item) => item.order.id === formValues.selectedOrderId) ??
+      (activeOrder?.order.id === formValues.selectedOrderId
+        ? activeOrder
+        : null);
+    const nextVersion =
+      latestOrder?.order.version ??
+      staleVersionError?.serverVersion ??
+      expectedOrderVersion;
+    setExpectedOrderVersion(nextVersion);
+    setStaleVersionError(null);
+    setSupersededError(null);
+    setSubmitError(null);
+    setAwaitingRefreshSync(false);
+  }, [
+    awaitingRefreshSync,
+    orders,
+    activeOrder,
+    formValues.selectedOrderId,
+    staleVersionError,
+    expectedOrderVersion,
+  ]);
+
+  function markDraftEdited(): void {
+    setIdempotencyKey(createClientIdempotencyKey("kg"));
+    setSubmitError(null);
+    setStaleVersionError(null);
+    setSupersededError(null);
+  }
+
+  function updateField<K extends keyof DraftFormValues>(
+    key: K,
+    value: DraftFormValues[K],
+  ): void {
+    setFormValues((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((prev) => {
+      if (Object.keys(prev).length === 0) {
+        return prev;
+      }
+      return {};
+    });
+    markDraftEdited();
+  }
+
+  function handleSelectOrderChange(nextOrderId: string): void {
+    const nextOrder = orders.find((item) => item.order.id === nextOrderId);
+    setFormValues((prev) => ({ ...prev, selectedOrderId: nextOrderId }));
+    setExpectedOrderVersion(nextOrder?.order.version ?? null);
+    setFieldErrors({});
+    markDraftEdited();
+  }
+
+  function handleContinueToReview(event: FormEvent): void {
+    event.preventDefault();
+    const validation = buildAndValidateOperations(
+      formValues,
+      effectivePreset,
+      isCorrection,
+      copy,
+    );
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      setSubmitError(copy.draftReview.genericValidationError);
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitError(null);
+    setReviewedOperations(validation.operations);
+    setStep("review");
+  }
+
+  function handleBackToEdit(): void {
+    if (isSaving || isRefreshingBatch) {
+      return;
+    }
+    setIdempotencyKey(createClientIdempotencyKey("kg"));
+    setSubmitError(null);
+    setStaleVersionError(null);
+    setSupersededError(null);
+    setStep("edit");
+  }
+
+  async function handleRefreshBatch(): Promise<void> {
+    if (isRefreshingBatch || isSaving) {
+      return;
+    }
+    setIsRefreshingBatch(true);
+    try {
+      await onRefreshWorkspace();
+      setAwaitingRefreshSync(true);
+    } catch {
+      setSubmitError(copy.draftReview.failedSaveRetainedNote);
+    } finally {
+      setIsRefreshingBatch(false);
+    }
+  }
+
+  async function handleConfirmAndSave(): Promise<void> {
+    if (isSaving || isRefreshingBatch || staleVersionError) {
+      return;
+    }
+
+    const validation = buildAndValidateOperations(
+      formValues,
+      effectivePreset,
+      isCorrection,
+      copy,
+    );
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      setSubmitError(copy.draftReview.genericValidationError);
+      setStep("edit");
+      return;
+    }
+
+    const opsToSubmit = validation.operations;
+    setReviewedOperations(opsToSubmit);
+    setIsSaving(true);
+    setSubmitError(null);
+
+    inFlightAbortRef.current?.abort();
+    const controller = new AbortController();
+    inFlightAbortRef.current = controller;
+
+    if (session.correctTargetEvent) {
+      const replacementOp = opsToSubmit[0];
+      const versionToUse =
+        expectedOrderVersion ?? selectedOrder?.order.version ?? 1;
+
+      const result = await correctEvent(
+        session.correctTargetEvent.id,
+        {
+          idempotency_key: idempotencyKey,
+          expected_order_version: versionToUse,
+          replacement_operation: replacementOp,
+          confirmed_by_user: true,
+        },
+        controller.signal,
+      );
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setIsSaving(false);
+      if (result.ok) {
+        const label = copy.eventKinds[result.data.new_event.event_kind];
+        onSaved({
+          order: result.data.order,
+          summary: result.data.summary,
+          warnings: result.data.warnings,
+          message: `${copy.draftReview.savedOnServerPrefix}: ${label}`,
+        });
+        return;
+      }
+
+      handleApiFailure(result.error);
+      return;
+    }
+
+    const isCreate = effectivePreset === "create_order";
+    const result = await confirmEvents(
+      {
+        idempotency_key: idempotencyKey,
+        ...(isCreate
+          ? {}
+          : {
+              order_id: formValues.selectedOrderId,
+              expected_order_version:
+                expectedOrderVersion ?? selectedOrder?.order.version ?? null,
+            }),
+        operations: opsToSubmit,
+        confirmed_by_user: true,
+        save_transcript: Boolean(
+          session.saveTranscript && session.rawTranscript,
+        ),
+        raw_transcript: session.rawTranscript ?? null,
+      },
+      controller.signal,
+    );
+
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    setIsSaving(false);
+    if (result.ok) {
+      const workLabel = formatWorkTypeLabel(
+        result.data.order.work_type,
+        locale,
+      );
+      onSaved({
+        order: result.data.order,
+        summary: result.data.summary,
+        warnings: result.data.warnings,
+        message: `${copy.draftReview.savedOnServerPrefix}: ${workLabel}`,
+      });
+      return;
+    }
+
+    handleApiFailure(result.error);
+  }
+
+  function handleApiFailure(error: ApiClientError): void {
+    if (error.kind === "aborted") {
+      return;
+    }
+
+    if (error.code === "STALE_VERSION") {
+      const serverVer =
+        typeof error.details.current_version === "number"
+          ? error.details.current_version
+          : null;
+      setStaleVersionError({
+        message: error.message,
+        serverVersion: serverVer,
+      });
+      return;
+    }
+
+    if (error.code === "ALREADY_SUPERSEDED") {
+      setSupersededError(error.message);
+      return;
+    }
+
+    if (error.code === "VALIDATION_ERROR") {
+      const mapped = mapServerValidationErrors(error, effectivePreset, copy);
+      if (Object.keys(mapped.fieldErrors).length > 0) {
+        setFieldErrors(mapped.fieldErrors);
+        setSubmitError(
+          mapped.bannerMessage ?? copy.draftReview.genericValidationError,
+        );
+        setStep("edit");
+        return;
+      }
+      setSubmitError(mapped.bannerMessage ?? error.message);
+      return;
+    }
+
+    // Transient network/offline/500/409 conflict: preserve idempotencyKey & all draft values!
+    setSubmitError(
+      error.message
+        ? `${error.message} ${copy.draftReview.failedSaveRetainedNote}`
+        : copy.draftReview.failedSaveRetainedNote,
+    );
+  }
+
+  const modeTitle = isCorrection
+    ? copy.draftReview.modeTitles.correct
+    : effectivePreset === "create_order"
+      ? copy.draftReview.modeTitles.create
+      : copy.draftReview.modeTitles.update;
+
+  // Non-negative physical piece remainder for delivery classification helper
+  const deliveryRemainderHint = (() => {
+    if (effectivePreset !== "delivery_classified") {
+      return null;
+    }
+    const del = parsePositiveIntInput(formValues.deliveredQty, {
+      min: 1,
+      max: MAX_QTY,
+    });
+    const acc = parsePositiveIntInput(formValues.acceptedQty, {
+      min: 0,
+      max: MAX_QTY,
+    });
+    const rew = parsePositiveIntInput(formValues.reworkQty, {
+      min: 0,
+      max: MAX_QTY,
+    });
+    const rej = parsePositiveIntInput(formValues.rejectedQty, {
+      min: 0,
+      max: MAX_QTY,
+    });
+    if (!del.ok || !acc.ok || !rew.ok || !rej.ok) {
+      return null;
+    }
+    const rem = del.value - (acc.value + rew.value + rej.value);
+    return rem >= 0 ? rem : null;
+  })();
+
+  function renderFieldHelpAndError(
+    fieldKey: FieldErrorKey,
+  ): { helpId: string; errorId: string; describedBy: string; errorText?: string } {
+    const helpId = `${idPrefix}-${fieldKey}-help`;
+    const errorId = `${idPrefix}-${fieldKey}-err`;
+    const errorText = fieldErrors[fieldKey];
+    return {
+      helpId,
+      errorId,
+      describedBy: errorText ? `${helpId} ${errorId}` : helpId,
+      errorText,
+    };
+  }
+
+  function renderBatchSelector() {
+    if (effectivePreset === "create_order") {
+      return null;
+    }
+
+    if (orders.length === 0) {
+      return (
+        <StatusBanner
+          tone="warning"
+          locale={locale}
+          role="alert"
+          title={copy.workPassbook.emptyHeading}
+          body={copy.workPassbook.emptyDescription}
+        />
+      );
+    }
+
+    if (isCorrection || orders.length === 1) {
+      const target = selectedOrder ?? orders[0];
+      const workLabel = formatWorkTypeLabel(target.order.work_type, locale);
+      const unitLabel = formatUnitLabel(target.order.unit, locale);
+      const alias = target.order.contractor_alias || copy.common.notSet;
+      return (
+        <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
+          <span className="kg-field-label">
+            {copy.draftReview.fields.batchOrder.label}
+          </span>
+          <p style={{ fontWeight: 700 }}>
+            {workLabel} — {alias} ({target.order.assigned_qty} {unitLabel})
+          </p>
+        </div>
+      );
+    }
+
+    const selectId = `${idPrefix}-target-order`;
+    const { helpId, errorId, describedBy, errorText } =
+      renderFieldHelpAndError("selectedOrderId");
+
+    return (
+      <div className="kg-field">
+        <label htmlFor={selectId} className="kg-field-label">
+          {copy.draftReview.fields.batchOrder.label}
+        </label>
+        <select
+          id={selectId}
+          className="kg-select"
+          value={formValues.selectedOrderId}
+          aria-invalid={errorText ? "true" : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => handleSelectOrderChange(e.target.value)}
+        >
+          {orders.map(({ order }) => {
+            const wLabel = formatWorkTypeLabel(order.work_type, locale);
+            const uLabel = formatUnitLabel(order.unit, locale);
+            const alias = order.contractor_alias || copy.common.notSet;
+            return (
+              <option key={order.id} value={order.id}>
+                {wLabel} — {alias} ({order.assigned_qty} {uLabel})
+              </option>
+            );
+          })}
+        </select>
+        <p id={helpId} className="kg-field-help">
+          {copy.draftReview.fields.batchOrder.help}
+        </p>
+        {errorText ? (
+          <p id={errorId} className="kg-field-error" role="alert">
+            {errorText}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderNoteField(required = false) {
+    const fieldCopy = required
+      ? copy.draftReview.fields.discrepancyNote
+      : copy.draftReview.fields.note;
+    const inputId = `${idPrefix}-note`;
+    const { helpId, errorId, describedBy, errorText } =
+      renderFieldHelpAndError("note");
+
+    return (
+      <div className="kg-field">
+        <label htmlFor={inputId} className="kg-field-label">
+          {fieldCopy.label}
+        </label>
+        <input
+          id={inputId}
+          type="text"
+          className="kg-input"
+          value={formValues.note}
+          placeholder={fieldCopy.placeholder}
+          maxLength={500}
+          aria-required={required ? "true" : undefined}
+          aria-invalid={errorText ? "true" : undefined}
+          aria-describedby={describedBy}
+          onChange={(e) => updateField("note", e.target.value)}
+        />
+        <p id={helpId} className="kg-field-help">
+          {fieldCopy.help}
+        </p>
+        {errorText ? (
+          <p id={errorId} className="kg-field-error" role="alert">
+            {errorText}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderEditFormBody() {
+    switch (effectivePreset) {
+      case "create_order": {
+        const workTypeId = `${idPrefix}-work-type`;
+        const customWorkId = `${idPrefix}-custom-work-type`;
+        const unitId = `${idPrefix}-unit`;
+        const aliasId = `${idPrefix}-contractor-alias`;
+        const qtyId = `${idPrefix}-assigned-qty`;
+        const rateId = `${idPrefix}-unit-rate`;
+        const delDueId = `${idPrefix}-delivery-due`;
+        const payDueId = `${idPrefix}-payment-due`;
+
+        const wtMeta = renderFieldHelpAndError("workType");
+        const unitMeta = renderFieldHelpAndError("unit");
+        const qtyMeta = renderFieldHelpAndError("quantity");
+        const rateMeta = renderFieldHelpAndError("unitRate");
+        const delDueMeta = renderFieldHelpAndError("deliveryDueDate");
+        const payDueMeta = renderFieldHelpAndError("paymentDueDate");
+
+        return (
+          <div className="kg-modal-body">
+            <div className="kg-form-grid">
+              <div className="kg-field">
+                <label htmlFor={workTypeId} className="kg-field-label">
+                  {copy.draftReview.fields.workType.label}
+                </label>
+                <select
+                  id={workTypeId}
+                  className="kg-select"
+                  value={formValues.workTypeChoice}
+                  aria-invalid={
+                    formValues.workTypeChoice !== "other" && wtMeta.errorText
+                      ? "true"
+                      : undefined
+                  }
+                  aria-describedby={wtMeta.describedBy}
+                  onChange={(e) =>
+                    updateField(
+                      "workTypeChoice",
+                      e.target.value as WorkTypeChoice,
+                    )
+                  }
+                >
+                  {CANONICAL_WORK_TYPES.map((wt) => (
+                    <option key={wt} value={wt}>
+                      {copy.workTypes[wt]}
+                    </option>
+                  ))}
+                  <option value="other">
+                    {copy.draftReview.fields.workType.placeholder ?? "Other"}
+                  </option>
+                </select>
+                <p id={wtMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.workType.help}
+                </p>
+                {wtMeta.errorText && formValues.workTypeChoice !== "other" ? (
+                  <p id={wtMeta.errorId} className="kg-field-error" role="alert">
+                    {wtMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              {formValues.workTypeChoice === "other" ? (
+                <div className="kg-field">
+                  <label htmlFor={customWorkId} className="kg-field-label">
+                    {copy.draftReview.fields.workType.label}
+                  </label>
+                  <input
+                    id={customWorkId}
+                    type="text"
+                    className="kg-input"
+                    value={formValues.customWorkType}
+                    placeholder={copy.draftReview.fields.workType.placeholder}
+                    maxLength={120}
+                    aria-invalid={wtMeta.errorText ? "true" : undefined}
+                    aria-describedby={wtMeta.describedBy}
+                    onChange={(e) =>
+                      updateField("customWorkType", e.target.value)
+                    }
+                  />
+                  {wtMeta.errorText ? (
+                    <p
+                      id={wtMeta.errorId}
+                      className="kg-field-error"
+                      role="alert"
+                    >
+                      {wtMeta.errorText}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="kg-field">
+                <label htmlFor={unitId} className="kg-field-label">
+                  {copy.draftReview.fields.unit.label}
+                </label>
+                <select
+                  id={unitId}
+                  className="kg-select"
+                  value={formValues.unit}
+                  aria-invalid={unitMeta.errorText ? "true" : undefined}
+                  aria-describedby={unitMeta.describedBy}
+                  onChange={(e) =>
+                    updateField("unit", e.target.value as UnitKey)
+                  }
+                >
+                  {CANONICAL_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {copy.units[u]}
+                    </option>
+                  ))}
+                </select>
+                <p id={unitMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.unit.help}
+                </p>
+                {unitMeta.errorText ? (
+                  <p id={unitMeta.errorId} className="kg-field-error" role="alert">
+                    {unitMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="kg-form-grid">
+              <div className="kg-field">
+                <label htmlFor={qtyId} className="kg-field-label">
+                  {copy.draftReview.fields.assignedQty.label}
+                </label>
+                <input
+                  id={qtyId}
+                  type="text"
+                  inputMode="numeric"
+                  className="kg-input kg-num"
+                  value={formValues.quantity}
+                  placeholder={copy.draftReview.fields.assignedQty.placeholder}
+                  aria-invalid={qtyMeta.errorText ? "true" : undefined}
+                  aria-describedby={qtyMeta.describedBy}
+                  onChange={(e) => updateField("quantity", e.target.value)}
+                />
+                <p id={qtyMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.assignedQty.help}
+                </p>
+                {qtyMeta.errorText ? (
+                  <p id={qtyMeta.errorId} className="kg-field-error" role="alert">
+                    {qtyMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="kg-field">
+                <label htmlFor={rateId} className="kg-field-label">
+                  {copy.draftReview.fields.unitRateRupees.label}
+                </label>
+                <input
+                  id={rateId}
+                  type="text"
+                  inputMode="decimal"
+                  className="kg-input kg-num"
+                  value={formValues.unitRateRupees}
+                  placeholder={
+                    copy.draftReview.fields.unitRateRupees.placeholder
+                  }
+                  aria-invalid={rateMeta.errorText ? "true" : undefined}
+                  aria-describedby={rateMeta.describedBy}
+                  onChange={(e) =>
+                    updateField("unitRateRupees", e.target.value)
+                  }
+                />
+                <p id={rateMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.unitRateRupees.help}
+                </p>
+                {rateMeta.errorText ? (
+                  <p id={rateMeta.errorId} className="kg-field-error" role="alert">
+                    {rateMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <p className="kg-field-help">{copy.draftReview.rateVsTotalNote}</p>
+
+            <div className="kg-field">
+              <label htmlFor={aliasId} className="kg-field-label">
+                {copy.draftReview.fields.contractorAlias.label}
+              </label>
+              <input
+                id={aliasId}
+                type="text"
+                className="kg-input"
+                value={formValues.contractorAlias}
+                placeholder={
+                  copy.draftReview.fields.contractorAlias.placeholder
+                }
+                maxLength={120}
+                aria-describedby={`${idPrefix}-alias-help`}
+                onChange={(e) => updateField("contractorAlias", e.target.value)}
+              />
+              <p id={`${idPrefix}-alias-help`} className="kg-field-help">
+                {copy.draftReview.fields.contractorAlias.help}
+              </p>
+            </div>
+
+            <div className="kg-form-grid">
+              <div className="kg-field">
+                <label htmlFor={delDueId} className="kg-field-label">
+                  {copy.draftReview.fields.deliveryDueDateIst.label}
+                </label>
+                <input
+                  id={delDueId}
+                  type="date"
+                  className="kg-input"
+                  value={formValues.deliveryDueDateIst}
+                  aria-invalid={delDueMeta.errorText ? "true" : undefined}
+                  aria-describedby={delDueMeta.describedBy}
+                  onChange={(e) =>
+                    updateField("deliveryDueDateIst", e.target.value)
+                  }
+                />
+                <p id={delDueMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.deliveryDueDateIst.help}
+                </p>
+                {delDueMeta.errorText ? (
+                  <p
+                    id={delDueMeta.errorId}
+                    className="kg-field-error"
+                    role="alert"
+                  >
+                    {delDueMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="kg-field">
+                <label htmlFor={payDueId} className="kg-field-label">
+                  {copy.draftReview.fields.paymentDueDateIst.label}
+                </label>
+                <input
+                  id={payDueId}
+                  type="date"
+                  className="kg-input"
+                  value={formValues.paymentDueDateIst}
+                  aria-invalid={payDueMeta.errorText ? "true" : undefined}
+                  aria-describedby={payDueMeta.describedBy}
+                  onChange={(e) =>
+                    updateField("paymentDueDateIst", e.target.value)
+                  }
+                />
+                <p id={payDueMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.paymentDueDateIst.help}
+                </p>
+                {payDueMeta.errorText ? (
+                  <p
+                    id={payDueMeta.errorId}
+                    className="kg-field-error"
+                    role="alert"
+                  >
+                    {payDueMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <p className="kg-field-help">
+              {copy.draftReview.optionalDueDateNote}
+            </p>
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "progress_added":
+      case "progress_expense_bundle": {
+        const modeId = `${idPrefix}-progress-mode`;
+        const qtyId = `${idPrefix}-progress-qty`;
+        const expCheckId = `${idPrefix}-include-expense`;
+        const expAmtId = `${idPrefix}-expense-amt`;
+        const expNoteId = `${idPrefix}-expense-note`;
+
+        const qtyMeta = renderFieldHelpAndError("quantity");
+        const expAmtMeta = renderFieldHelpAndError("expenseAmount");
+        const showExpenseSection =
+          effectivePreset === "progress_expense_bundle" && !isCorrection;
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            {!isCorrection ? (
+              <div className="kg-field">
+                <label htmlFor={modeId} className="kg-field-label">
+                  {copy.draftReview.fields.progressMode.label}
+                </label>
+                <select
+                  id={modeId}
+                  className="kg-select"
+                  value={formValues.progressMode}
+                  aria-describedby={`${idPrefix}-progress-mode-help`}
+                  onChange={(e) =>
+                    updateField(
+                      "progressMode",
+                      e.target.value as "delta" | "cumulative_snapshot",
+                    )
+                  }
+                >
+                  <option value="delta">
+                    {copy.draftReview.fields.progressMode.deltaOption}
+                  </option>
+                  <option value="cumulative_snapshot">
+                    {copy.draftReview.fields.progressMode.cumulativeOption}
+                  </option>
+                </select>
+                <p id={`${idPrefix}-progress-mode-help`} className="kg-field-help">
+                  {copy.draftReview.deltaVsCumulativeNote}
+                </p>
+              </div>
+            ) : null}
+
+            <div className="kg-field">
+              <label htmlFor={qtyId} className="kg-field-label">
+                {copy.draftReview.fields.progressQty.label}
+              </label>
+              <input
+                id={qtyId}
+                type="text"
+                inputMode="numeric"
+                className="kg-input kg-num"
+                value={formValues.quantity}
+                placeholder={copy.draftReview.fields.progressQty.placeholder}
+                aria-invalid={qtyMeta.errorText ? "true" : undefined}
+                aria-describedby={qtyMeta.describedBy}
+                onChange={(e) => updateField("quantity", e.target.value)}
+              />
+              <p id={qtyMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.progressQty.help}
+              </p>
+              {qtyMeta.errorText ? (
+                <p id={qtyMeta.errorId} className="kg-field-error" role="alert">
+                  {qtyMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(false)}
+
+            {showExpenseSection ? (
+              <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
+                <label htmlFor={expCheckId} className="kg-checkbox-row">
+                  <input
+                    id={expCheckId}
+                    type="checkbox"
+                    checked={formValues.includeExpense}
+                    onChange={(e) =>
+                      updateField("includeExpense", e.target.checked)
+                    }
+                  />
+                  <span>{copy.draftReview.fields.includeExpenseToggle}</span>
+                </label>
+                <p className="kg-field-help">
+                  {copy.draftReview.optionalExpenseBundleNote}
+                </p>
+
+                {formValues.includeExpense ? (
+                  <div className="kg-form-grid">
+                    <div className="kg-field">
+                      <label htmlFor={expAmtId} className="kg-field-label">
+                        {copy.draftReview.fields.expenseAmountRupees.label}
+                      </label>
+                      <input
+                        id={expAmtId}
+                        type="text"
+                        inputMode="decimal"
+                        className="kg-input kg-num"
+                        value={formValues.expenseAmountRupees}
+                        placeholder={
+                          copy.draftReview.fields.expenseAmountRupees
+                            .placeholder
+                        }
+                        aria-invalid={expAmtMeta.errorText ? "true" : undefined}
+                        aria-describedby={expAmtMeta.describedBy}
+                        onChange={(e) =>
+                          updateField("expenseAmountRupees", e.target.value)
+                        }
+                      />
+                      <p id={expAmtMeta.helpId} className="kg-field-help">
+                        {copy.draftReview.fields.expenseAmountRupees.help}
+                      </p>
+                      {expAmtMeta.errorText ? (
+                        <p
+                          id={expAmtMeta.errorId}
+                          className="kg-field-error"
+                          role="alert"
+                        >
+                          {expAmtMeta.errorText}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="kg-field">
+                      <label htmlFor={expNoteId} className="kg-field-label">
+                        {copy.draftReview.fields.expenseNote.label}
+                      </label>
+                      <input
+                        id={expNoteId}
+                        type="text"
+                        className="kg-input"
+                        value={formValues.expenseNote}
+                        placeholder={
+                          copy.draftReview.fields.expenseNote.placeholder
+                        }
+                        maxLength={240}
+                        aria-describedby={`${idPrefix}-exp-note-help`}
+                        onChange={(e) =>
+                          updateField("expenseNote", e.target.value)
+                        }
+                      />
+                      <p
+                        id={`${idPrefix}-exp-note-help`}
+                        className="kg-field-help"
+                      >
+                        {copy.draftReview.fields.expenseNote.help}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      }
+
+      case "delivery_classified": {
+        const delId = `${idPrefix}-delivered-qty`;
+        const accId = `${idPrefix}-accepted-qty`;
+        const rewId = `${idPrefix}-rework-qty`;
+        const rejId = `${idPrefix}-rejected-qty`;
+        const unaId = `${idPrefix}-unaccounted-qty`;
+
+        const delMeta = renderFieldHelpAndError("deliveredQty");
+        const accMeta = renderFieldHelpAndError("acceptedQty");
+        const rewMeta = renderFieldHelpAndError("reworkQty");
+        const rejMeta = renderFieldHelpAndError("rejectedQty");
+        const unaMeta = renderFieldHelpAndError("unaccountedQty");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <StatusBanner
+              tone={fieldErrors.conservation ? "warning" : "info"}
+              locale={locale}
+              role={fieldErrors.conservation ? "alert" : "status"}
+              title={copy.draftReview.conservationReminder}
+              body={fieldErrors.conservation}
+            />
+
+            <div className="kg-field">
+              <label htmlFor={delId} className="kg-field-label">
+                {copy.draftReview.fields.deliveredQty.label}
+              </label>
+              <input
+                id={delId}
+                type="text"
+                inputMode="numeric"
+                className="kg-input kg-num"
+                value={formValues.deliveredQty}
+                placeholder={copy.draftReview.fields.deliveredQty.placeholder}
+                aria-invalid={
+                  delMeta.errorText || fieldErrors.conservation
+                    ? "true"
+                    : undefined
+                }
+                aria-describedby={delMeta.describedBy}
+                onChange={(e) => updateField("deliveredQty", e.target.value)}
+              />
+              <p id={delMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.deliveredQty.help}
+              </p>
+              {delMeta.errorText ? (
+                <p id={delMeta.errorId} className="kg-field-error" role="alert">
+                  {delMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="kg-form-grid">
+              <div className="kg-field">
+                <label htmlFor={accId} className="kg-field-label">
+                  {copy.draftReview.fields.acceptedQty.label}
+                </label>
+                <input
+                  id={accId}
+                  type="text"
+                  inputMode="numeric"
+                  className="kg-input kg-num"
+                  value={formValues.acceptedQty}
+                  placeholder={copy.draftReview.fields.acceptedQty.placeholder}
+                  aria-invalid={
+                    accMeta.errorText || fieldErrors.conservation
+                      ? "true"
+                      : undefined
+                  }
+                  aria-describedby={accMeta.describedBy}
+                  onChange={(e) => updateField("acceptedQty", e.target.value)}
+                />
+                <p id={accMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.acceptedQty.help}
+                </p>
+                {accMeta.errorText ? (
+                  <p id={accMeta.errorId} className="kg-field-error" role="alert">
+                    {accMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="kg-field">
+                <label htmlFor={rewId} className="kg-field-label">
+                  {copy.draftReview.fields.reworkQty.label}
+                </label>
+                <input
+                  id={rewId}
+                  type="text"
+                  inputMode="numeric"
+                  className="kg-input kg-num"
+                  value={formValues.reworkQty}
+                  placeholder={copy.draftReview.fields.reworkQty.placeholder}
+                  aria-invalid={
+                    rewMeta.errorText || fieldErrors.conservation
+                      ? "true"
+                      : undefined
+                  }
+                  aria-describedby={rewMeta.describedBy}
+                  onChange={(e) => updateField("reworkQty", e.target.value)}
+                />
+                <p id={rewMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.reworkQty.help}
+                </p>
+                {rewMeta.errorText ? (
+                  <p id={rewMeta.errorId} className="kg-field-error" role="alert">
+                    {rewMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="kg-field">
+                <label htmlFor={rejId} className="kg-field-label">
+                  {copy.draftReview.fields.rejectedQty.label}
+                </label>
+                <input
+                  id={rejId}
+                  type="text"
+                  inputMode="numeric"
+                  className="kg-input kg-num"
+                  value={formValues.rejectedQty}
+                  placeholder={copy.draftReview.fields.rejectedQty.placeholder}
+                  aria-invalid={
+                    rejMeta.errorText || fieldErrors.conservation
+                      ? "true"
+                      : undefined
+                  }
+                  aria-describedby={rejMeta.describedBy}
+                  onChange={(e) => updateField("rejectedQty", e.target.value)}
+                />
+                <p id={rejMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.rejectedQty.help}
+                </p>
+                {rejMeta.errorText ? (
+                  <p id={rejMeta.errorId} className="kg-field-error" role="alert">
+                    {rejMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="kg-field">
+                <label htmlFor={unaId} className="kg-field-label">
+                  {copy.draftReview.fields.unaccountedQty.label}
+                </label>
+                <input
+                  id={unaId}
+                  type="text"
+                  inputMode="numeric"
+                  className="kg-input kg-num"
+                  value={formValues.unaccountedQty}
+                  aria-invalid={unaMeta.errorText ? "true" : undefined}
+                  aria-describedby={unaMeta.describedBy}
+                  onChange={(e) => updateField("unaccountedQty", e.target.value)}
+                />
+                <p id={unaMeta.helpId} className="kg-field-help">
+                  {copy.draftReview.fields.unaccountedQty.help}
+                </p>
+                {unaMeta.errorText ? (
+                  <p id={unaMeta.errorId} className="kg-field-error" role="alert">
+                    {unaMeta.errorText}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            {deliveryRemainderHint !== null &&
+            String(deliveryRemainderHint) !== formValues.unaccountedQty.trim() ? (
+              <div className="kg-action-group">
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() =>
+                    updateField("unaccountedQty", String(deliveryRemainderHint))
+                  }
+                >
+                  {copy.workPassbook.buckets.unaccounted.title}:{" "}
+                  {deliveryRemainderHint}
+                </button>
+              </div>
+            ) : null}
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "payment_received": {
+        const kindId = `${idPrefix}-payment-kind`;
+        const amtId = `${idPrefix}-payment-amount`;
+        const amtMeta = renderFieldHelpAndError("amount");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <div className="kg-field">
+              <label htmlFor={kindId} className="kg-field-label">
+                {copy.draftReview.fields.paymentKind.label}
+              </label>
+              <select
+                id={kindId}
+                className="kg-select"
+                value={formValues.paymentKind}
+                aria-describedby={`${idPrefix}-payment-kind-help`}
+                onChange={(e) =>
+                  updateField(
+                    "paymentKind",
+                    e.target.value as "advance" | "partial" | "final",
+                  )
+                }
+              >
+                {PAYMENT_RECEIVED_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {copy.paymentKinds[kind]}
+                  </option>
+                ))}
+              </select>
+              <p id={`${idPrefix}-payment-kind-help`} className="kg-field-help">
+                {copy.draftReview.fields.paymentKind.help}
+              </p>
+            </div>
+
+            <div className="kg-field">
+              <label htmlFor={amtId} className="kg-field-label">
+                {copy.draftReview.fields.paymentAmountRupees.label}
+              </label>
+              <input
+                id={amtId}
+                type="text"
+                inputMode="decimal"
+                className="kg-input kg-num"
+                value={formValues.amountRupees}
+                placeholder={
+                  copy.draftReview.fields.paymentAmountRupees.placeholder
+                }
+                aria-invalid={amtMeta.errorText ? "true" : undefined}
+                aria-describedby={amtMeta.describedBy}
+                onChange={(e) => updateField("amountRupees", e.target.value)}
+              />
+              <p id={amtMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.paymentAmountRupees.help}
+              </p>
+              {amtMeta.errorText ? (
+                <p id={amtMeta.errorId} className="kg-field-error" role="alert">
+                  {amtMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "payment_refunded": {
+        const amtId = `${idPrefix}-refund-amount`;
+        const amtMeta = renderFieldHelpAndError("amount");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <div>
+              <span className="kg-pill kg-pill--caution">
+                {copy.paymentKinds.refund}
+              </span>
+            </div>
+
+            <div className="kg-field">
+              <label htmlFor={amtId} className="kg-field-label">
+                {copy.draftReview.fields.paymentAmountRupees.label}
+              </label>
+              <input
+                id={amtId}
+                type="text"
+                inputMode="decimal"
+                className="kg-input kg-num"
+                value={formValues.amountRupees}
+                placeholder={
+                  copy.draftReview.fields.paymentAmountRupees.placeholder
+                }
+                aria-invalid={amtMeta.errorText ? "true" : undefined}
+                aria-describedby={amtMeta.describedBy}
+                onChange={(e) => updateField("amountRupees", e.target.value)}
+              />
+              <p id={amtMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.paymentAmountRupees.help}
+              </p>
+              {amtMeta.errorText ? (
+                <p id={amtMeta.errorId} className="kg-field-error" role="alert">
+                  {amtMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "expense_recorded": {
+        const amtId = `${idPrefix}-expense-only-amount`;
+        const amtMeta = renderFieldHelpAndError("amount");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <div className="kg-field">
+              <label htmlFor={amtId} className="kg-field-label">
+                {copy.draftReview.fields.expenseAmountRupees.label}
+              </label>
+              <input
+                id={amtId}
+                type="text"
+                inputMode="decimal"
+                className="kg-input kg-num"
+                value={formValues.amountRupees}
+                placeholder={
+                  copy.draftReview.fields.expenseAmountRupees.placeholder
+                }
+                aria-invalid={amtMeta.errorText ? "true" : undefined}
+                aria-describedby={amtMeta.describedBy}
+                onChange={(e) => updateField("amountRupees", e.target.value)}
+              />
+              <p id={amtMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.expenseAmountRupees.help}
+              </p>
+              {amtMeta.errorText ? (
+                <p id={amtMeta.errorId} className="kg-field-error" role="alert">
+                  {amtMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "work_time_recorded": {
+        const durId = `${idPrefix}-work-duration`;
+        const durMeta = renderFieldHelpAndError("durationMinutes");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <div className="kg-field">
+              <label htmlFor={durId} className="kg-field-label">
+                {copy.draftReview.fields.workDurationMinutes.label}
+              </label>
+              <input
+                id={durId}
+                type="text"
+                inputMode="numeric"
+                className="kg-input kg-num"
+                value={formValues.durationMinutes}
+                placeholder={
+                  copy.draftReview.fields.workDurationMinutes.placeholder
+                }
+                aria-invalid={durMeta.errorText ? "true" : undefined}
+                aria-describedby={durMeta.describedBy}
+                onChange={(e) => updateField("durationMinutes", e.target.value)}
+              />
+              <p id={durMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.workDurationMinutes.help}
+              </p>
+              {durMeta.errorText ? (
+                <p id={durMeta.errorId} className="kg-field-error" role="alert">
+                  {durMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(false)}
+          </div>
+        );
+      }
+
+      case "discrepancy_noted": {
+        const amtId = `${idPrefix}-discrepancy-amount`;
+        const amtMeta = renderFieldHelpAndError("amount");
+
+        return (
+          <div className="kg-modal-body">
+            {renderBatchSelector()}
+
+            <div className="kg-field">
+              <label htmlFor={amtId} className="kg-field-label">
+                {copy.draftReview.fields.discrepancyAmountRupees.label}
+              </label>
+              <input
+                id={amtId}
+                type="text"
+                inputMode="decimal"
+                className="kg-input kg-num"
+                value={formValues.amountRupees}
+                placeholder={
+                  copy.draftReview.fields.discrepancyAmountRupees.placeholder
+                }
+                aria-invalid={amtMeta.errorText ? "true" : undefined}
+                aria-describedby={amtMeta.describedBy}
+                onChange={(e) => updateField("amountRupees", e.target.value)}
+              />
+              <p id={amtMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.discrepancyAmountRupees.help}
+              </p>
+              {amtMeta.errorText ? (
+                <p id={amtMeta.errorId} className="kg-field-error" role="alert">
+                  {amtMeta.errorText}
+                </p>
+              ) : null}
+            </div>
+
+            {renderNoteField(true)}
+          </div>
+        );
+      }
+    }
+  }
+
+  function renderOperationSummaryItems(
+    op: ConfirmedOperation,
+    index: number,
+  ) {
+    const unitSuffix = selectedOrder
+      ? ` ${formatUnitLabel(selectedOrder.order.unit, locale)}`
+      : "";
+
+    switch (op.kind) {
+      case "order_created": {
+        const unitLabel = formatUnitLabel(op.unit, locale);
+        return (
+          <li key={`op-${index}`} style={{ display: "block" }}>
+            <ul className="kg-review-list">
+              <li>
+                <span>{copy.draftReview.fields.workType.label}</span>
+                <strong>{formatWorkTypeLabel(op.work_type, locale)}</strong>
+              </li>
+              <li>
+                <span>{copy.draftReview.fields.assignedQty.label}</span>
+                <strong className="kg-num">
+                  {op.quantity} {unitLabel}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.draftReview.fields.unitRateRupees.label}</span>
+                <strong className="kg-money">
+                  {formatInrFromPaise(op.unit_rate_paise)} / {unitLabel}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.draftReview.fields.contractorAlias.label}</span>
+                <span>{op.contractor_alias || copy.common.notSet}</span>
+              </li>
+              <li>
+                <span>{copy.draftReview.fields.deliveryDueDateIst.label}</span>
+                <span>
+                  {formatIstDateLabel(
+                    op.delivery_due_date_ist,
+                    copy.common.notSet,
+                  )}
+                </span>
+              </li>
+              <li>
+                <span>{copy.draftReview.fields.paymentDueDateIst.label}</span>
+                <span>
+                  {formatIstDateLabel(
+                    op.payment_due_date_ist,
+                    copy.common.notSet,
+                  )}
+                </span>
+              </li>
+              {op.note ? (
+                <li>
+                  <span>{copy.draftReview.fields.note.label}</span>
+                  <span>{op.note}</span>
+                </li>
+              ) : null}
+            </ul>
+          </li>
+        );
+      }
+
+      case "progress_added": {
+        const modeLabel =
+          op.mode === "cumulative_snapshot"
+            ? copy.draftReview.fields.progressMode.cumulativeOption
+            : copy.draftReview.fields.progressMode.deltaOption;
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.progress_added}</strong>
+              <span className="kg-summary-row-note">{modeLabel}</span>
+              {op.note ? (
+                <span className="kg-summary-row-note">{op.note}</span>
+              ) : null}
+            </div>
+            <strong className="kg-num">
+              {op.quantity}
+              {unitSuffix}
+            </strong>
+          </li>
+        );
+      }
+
+      case "delivery_classified":
+        return (
+          <li key={`op-${index}`} style={{ display: "block" }}>
+            <ul className="kg-review-list">
+              <li>
+                <span>{copy.draftReview.fields.deliveredQty.label}</span>
+                <strong className="kg-num">
+                  {op.delivered_qty}
+                  {unitSuffix}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.workPassbook.buckets.accepted.title}</span>
+                <strong className="kg-num">
+                  {op.accepted_qty}
+                  {unitSuffix}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.workPassbook.buckets.rework.title}</span>
+                <strong className="kg-num">
+                  {op.rework_qty ?? 0}
+                  {unitSuffix}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.workPassbook.buckets.rejected.title}</span>
+                <strong className="kg-num">
+                  {op.rejected_qty ?? 0}
+                  {unitSuffix}
+                </strong>
+              </li>
+              <li>
+                <span>{copy.workPassbook.buckets.unaccounted.title}</span>
+                <strong className="kg-num">
+                  {op.unaccounted_qty ?? 0}
+                  {unitSuffix}
+                </strong>
+              </li>
+              {op.note ? (
+                <li>
+                  <span>{copy.draftReview.fields.note.label}</span>
+                  <span>{op.note}</span>
+                </li>
+              ) : null}
+            </ul>
+          </li>
+        );
+
+      case "payment_received":
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.payment_received}</strong>
+              <span className="kg-summary-row-note">
+                {copy.paymentKinds[op.payment_kind ?? "partial"]}
+              </span>
+              {op.note ? (
+                <span className="kg-summary-row-note">{op.note}</span>
+              ) : null}
+            </div>
+            <strong className="kg-money">
+              {formatInrFromPaise(op.amount_paise)}
+            </strong>
+          </li>
+        );
+
+      case "payment_refunded":
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.payment_refunded}</strong>
+              <span className="kg-summary-row-note">
+                {copy.paymentKinds.refund}
+              </span>
+              {op.note ? (
+                <span className="kg-summary-row-note">{op.note}</span>
+              ) : null}
+            </div>
+            <strong className="kg-money">
+              {formatInrFromPaise(op.amount_paise)}
+            </strong>
+          </li>
+        );
+
+      case "expense_recorded":
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.expense_recorded}</strong>
+              {op.note ? (
+                <span className="kg-summary-row-note">{op.note}</span>
+              ) : null}
+            </div>
+            <strong className="kg-money">
+              {formatInrFromPaise(op.amount_paise)}
+            </strong>
+          </li>
+        );
+
+      case "work_time_recorded":
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.work_time_recorded}</strong>
+              {op.note ? (
+                <span className="kg-summary-row-note">{op.note}</span>
+              ) : null}
+            </div>
+            <strong className="kg-num">{op.duration_minutes} min</strong>
+          </li>
+        );
+
+      case "discrepancy_noted":
+        return (
+          <li key={`op-${index}`}>
+            <div>
+              <strong>{copy.eventKinds.discrepancy_noted}</strong>
+              <span className="kg-summary-row-note">{op.note}</span>
+            </div>
+            <strong className="kg-money">
+              {op.amount_paise != null
+                ? formatInrFromPaise(op.amount_paise)
+                : copy.common.notSet}
+            </strong>
+          </li>
+        );
+    }
+  }
+
+  function renderReviewBody() {
+    const ops = reviewedOperations ?? [];
+    return (
+      <div className="kg-modal-body">
+        {effectivePreset !== "create_order" && selectedOrder ? (
+          <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
+            <span className="kg-field-label">
+              {copy.draftReview.fields.batchOrder.label}
+            </span>
+            <p style={{ fontWeight: 700 }}>
+              {formatWorkTypeLabel(selectedOrder.order.work_type, locale)} —{" "}
+              {selectedOrder.order.contractor_alias || copy.common.notSet}
+            </p>
+          </div>
+        ) : null}
+
+        {session.rawTranscript ? (
+          <div className="kg-transcript">
+            <p className="kg-field-help">{session.rawTranscript}</p>
+          </div>
+        ) : null}
+
+        <div className="kg-review-summary">
+          <div className="kg-section-header">
+            <h3 style={{ fontSize: "var(--kg-text-body)" }}>
+              {copy.draftReview.bundleSummaryHeading}
+            </h3>
+            <span className="kg-pill kg-pill--worker">
+              <ShieldIcon size={16} />
+              <span>{copy.common.workerReportedBadge}</span>
+            </span>
+          </div>
+
+          <ul className="kg-review-list">
+            {ops.map((op, index) => renderOperationSummaryItems(op, index))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  const canProceedNonCreate =
+    effectivePreset === "create_order" || orders.length > 0;
+
+  return (
+    <div
+      className="kg-modal-backdrop"
+      onClick={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          !isSaving &&
+          !isRefreshingBatch
+        ) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="kg-modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="kg-modal-header">
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--kg-space-2)",
+            }}
+          >
+            <span className="kg-step-pill">
+              <PassbookIcon size={16} />
+              <span>
+                {step === "edit"
+                  ? copy.draftReview.step1Label
+                  : copy.draftReview.step2Label}
+              </span>
+            </span>
+            <h2 id={titleId}>{modeTitle}</h2>
+          </div>
+
+          <button
+            type="button"
+            className="kg-btn kg-btn--secondary"
+            disabled={isSaving}
+            onClick={onCancel}
+            aria-label={copy.draftReview.cancelAction}
+          >
+            {copy.draftReview.cancelAction}
+          </button>
+        </div>
+
+        {staleVersionError ? (
+          <StatusBanner
+            tone="caution"
+            locale={locale}
+            role="alert"
+            title={copy.draftReview.staleVersionTitle}
+            body={copy.draftReview.staleVersionBody}
+            actions={
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isRefreshingBatch || isSaving}
+                onClick={() => void handleRefreshBatch()}
+              >
+                {isRefreshingBatch
+                  ? copy.common.loading
+                  : copy.draftReview.refreshOrderAction}
+              </button>
+            }
+          />
+        ) : null}
+
+        {supersededError ? (
+          <StatusBanner
+            tone="warning"
+            locale={locale}
+            role="alert"
+            title={supersededError}
+            actions={
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isRefreshingBatch || isSaving}
+                onClick={() => void handleRefreshBatch()}
+              >
+                {copy.common.refresh}
+              </button>
+            }
+          />
+        ) : null}
+
+        {submitError ? (
+          <StatusBanner
+            tone="warning"
+            locale={locale}
+            role="alert"
+            title={submitError}
+          />
+        ) : null}
+
+        {step === "edit" ? (
+          <form onSubmit={handleContinueToReview} noValidate>
+            {renderEditFormBody()}
+
+            <div className="kg-modal-footer" style={{ marginTop: "var(--kg-space-4)" }}>
+              <button
+                type="submit"
+                className="kg-btn kg-btn--primary"
+                disabled={!canProceedNonCreate || isSaving}
+              >
+                <CheckCircleIcon size={20} />
+                <span>{copy.draftReview.step2Label}</span>
+              </button>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isSaving}
+                onClick={onCancel}
+              >
+                {copy.draftReview.cancelAction}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {renderReviewBody()}
+
+            <div className="kg-modal-footer">
+              <button
+                type="button"
+                className="kg-btn kg-btn--primary"
+                disabled={
+                  isSaving ||
+                  isRefreshingBatch ||
+                  Boolean(staleVersionError) ||
+                  Boolean(supersededError)
+                }
+                onClick={() => void handleConfirmAndSave()}
+              >
+                <CheckCircleIcon size={20} />
+                <span>
+                  {isSaving
+                    ? copy.common.saving
+                    : copy.draftReview.confirmAction}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isSaving || isRefreshingBatch}
+                onClick={handleBackToEdit}
+              >
+                <AlertTriangleIcon size={20} />
+                <span>{copy.common.editCorrect}</span>
+              </button>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isSaving}
+                onClick={onCancel}
+              >
+                {copy.draftReview.cancelAction}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
