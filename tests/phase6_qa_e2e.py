@@ -295,12 +295,12 @@ def run_phase6_qa(base_url: str, screenshot_dir: Path | None = None) -> None:
             # F06 + F07: Verify zero-mutation voice balance query on canonical state & /earnings IST period tabs + hourly
             page.get_by_role("link", name="Speak").first.click()
             page.locator("h1").wait_for(state="visible", timeout=5000)
-            page.get_by_role("button", name="हिन्दी / Hinglish").first.click()
+            page.get_by_role("button", name="हिन्दी", exact=True).first.click()
             page.locator(".kg-voice-panel textarea").first.fill("Kitna paisa baaki hai")
             page.locator(".kg-voice-panel button[type='submit']").click()
             page.locator(".kg-voice-query-card").wait_for(state="visible", timeout=5000)
             assert "440" in page.locator(".kg-voice-query-card").inner_text()
-            page.get_by_role("button", name="English (India)").first.click()
+            page.get_by_role("button", name="English", exact=True).first.click()
 
             page.get_by_role("link", name="Earnings").first.click()
             page.locator(".kg-zone-costs").wait_for(state="visible", timeout=5000)

@@ -217,8 +217,8 @@ export function AppShell({
 
               <div className="kg-lang-switcher">
                 <label className="kg-lang-label" htmlFor={langSelectId}>
-                  <LanguageIcon size={20} />
-                  <span>{strings.languageSwitcher.label}</span>
+                  <LanguageIcon size={18} />
+                  <span className="kg-sr-only">{strings.languageSwitcher.label}</span>
                 </label>
                 <select
                   id={langSelectId}

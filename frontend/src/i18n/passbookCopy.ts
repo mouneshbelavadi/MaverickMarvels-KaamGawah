@@ -296,7 +296,392 @@ export interface PassbookCopy {
   };
 }
 
-const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
+
+type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends unknown[]
+  ? T[P]
+  : T[P] extends readonly unknown[]
+  ? T[P]
+  : T[P] extends object
+  ? DeepPartial<T[P]>
+  : T[P];
+};
+
+function deepMerge<T extends Record<string, any>>(target: T, source?: Record<string, any>): T {
+  if (!source) return target;
+  const result: any = { ...target };
+  for (const key of Object.keys(source)) {
+    const val = source[key];
+    if (val !== undefined) {
+      if (
+        typeof val === "object" &&
+        val !== null &&
+        !Array.isArray(val) &&
+        typeof target[key] === "object" &&
+        target[key] !== null
+      ) {
+        result[key] = deepMerge(target[key], val);
+      } else {
+        result[key] = val;
+      }
+    }
+  }
+  return result;
+}
+
+function createDerivedPassbookCopy(
+  overrides: DeepPartial<PassbookCopy>,
+  base: PassbookCopy,
+): PassbookCopy {
+  return deepMerge(base, overrides as any);
+}
+
+const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
+  common: {
+    activeBatchStripLabel: "యాక్టివ్ బ్యాచ్",
+    noActiveBatch: "యాక్టివ్ బ్యాచ్ ఎంచుకోలేదు",
+    switchBatchAction: "బ్యాచ్ మార్చండి",
+    loading: "పాస్‌బుక్ రికార్డులు లోడ్ అవుతున్నాయి...",
+    retry: "మళ్లీ ప్రయత్నించండి",
+    refresh: "రీఫ్రెష్",
+    backToPassbook: "పని పాస్‌బుక్‌కు తిరిగి వెళ్లండి",
+    notSet: "అమర్చలేదు",
+    workerReportedBadge: "కార్మికుడు నమోదు చేసినది",
+    demoBadge: "డెమో మోడ్",
+    savedBadge: "సర్వర్‌లో సేవ్ అయింది",
+    cancel: "రద్దు",
+    close: "మూసివేయి",
+    confirmSave: "నిర్ధారించి సేవ్ చేయండి",
+    editCorrect: "సవరించు / మార్చు",
+    saving: "పాస్‌బుక్‌లో సేవ్ చేస్తోంది...",
+    requiredField: "తప్పనిసరి",
+    confirmDeleteOrder: "బ్యాచ్ తొలగింపు నిర్ధారించండి",
+    confirmDeleteEvent: "నమోదు తొలగింపు నిర్ధారించండి",
+    cancelDelete: "రికార్డు ఉంచండి",
+  },
+  workTypes: {
+    stitching: "కుట్టు పని (Stitching)",
+    hemming: "మడత కుట్టు (Hemming)",
+    packing: "ప్యాకింగ్",
+    beading: "పూసల పని (Beading)",
+    piecework: "పీస్ పని",
+  },
+  units: {
+    pair: "జత / pair",
+    piece: "పీస్ / piece",
+    dozen: "డజన్ / dozen",
+    bundle: "కట్ట / bundle",
+  },
+  paymentKinds: {
+    advance: "ముందస్తు మొత్తం (Advance)",
+    partial: "పాక్షిక చెల్లింపు",
+    final: "పూర్తి చెల్లింపు",
+    refund: "తిరిగి ఇచ్చిన మొత్తం (Refund)",
+  },
+  eventKinds: {
+    order_created: "కొత్త పని బ్యాచ్ ప్రారంభించబడింది",
+    progress_added: "పూర్తయిన పీస్ నమోదు",
+    delivery_classified: "డెలివరీ వర్గీకరణ నమోదు",
+    payment_received: "చెల్లింపు స్వీకరించబడింది",
+    payment_refunded: "చెల్లింపు వాపసు నమోదు",
+    expense_recorded: "ఖర్చు నమోదు చేయబడింది",
+    work_time_recorded: "పని సమయం నమోదు",
+    discrepancy_noted: "వ్యత్యాసం గుర్తించబడింది",
+    order_amended: "బ్యాచ్ వివరాలు సవరించబడ్డాయి",
+    effective: "ఖచ్చితమైనది",
+    superseded: "సవరించబడింది",
+  },
+  flagCodes: {
+    OVERDUE_BALANCE: "గడువు ముగిసిన బాకీ",
+    UNACCOUNTED_PIECES: "లెక్క తేలని పీసులు",
+    REWORK_PENDING: "రీవర్క్ పెండింగ్",
+    DISCREPANCY_NOTED: "వ్యత్యాసం నమోదు",
+  },
+  speakHome: {
+    heroMicHeading: "మీ పనిని మీ మాటల్లో రికార్డ్ చేయండి",
+    heroMicButtonLabel: "మాట్లాడటానికి నొక్కండి",
+    quickActionsHeading: "త్వరిత నమోదు",
+    quickActions: {
+      newOrder: "కొత్త పని బ్యాచ్",
+      progressExpense: "పూర్తయిన పని + ఖర్చు",
+      delivery: "డెలివరీ రికార్డ్",
+      payment: "చెల్లింపు నమోదు",
+      expenseTimeNote: "ఖర్చు లేదా సమయం",
+    },
+    createFirstBatch: "మొదటి పని బ్యాచ్ ప్రారంభించండి",
+    sampleSection: {
+      title: "మాట్లాడే నమూనాలు",
+      disclaimer: "నమూనా వాక్యాన్ని నొక్కి ప్రయత్నించండి",
+      samples: [
+        {
+          id: "create_order",
+          label: "కొత్త బ్యాచ్",
+          transcript: "కుట్టు పని 100 జతలు ఒక్కో జతకు 18 రూపాయలు రమేష్",
+          hint: "పని రకం, పీసులు, రేటు మరియు కాంట్రాక్టర్ పేరు",
+        },
+        {
+          id: "progress_expense",
+          label: "పని మరియు ఖర్చు",
+          transcript: "ఈరోజు 35 జతలు పూర్తి చేశాను మరియు దారానికి 40 రూపాయలు ఖర్చయింది",
+          hint: "పూర్తయిన పీసులు మరియు దారం ఖర్చు",
+        },
+        {
+          id: "delivery",
+          label: "డెలివరీ",
+          transcript: "80 ఆమోదించారు 15 రీవర్క్ 5 లెక్క తేలలేదు",
+          hint: "ఆమోదించినవి, రీవర్క్ మరియు తేలనివి",
+        },
+        {
+          id: "payment",
+          label: "చెల్లింపు",
+          transcript: "రమేష్ నుండి 1000 రూపాయలు చెల్లింపు వచ్చింది",
+          hint: "స్వీకరించిన మొత్తం",
+        },
+      ],
+    },
+  },
+  workPassbook: {
+    batchListHeading: "పని పాస్‌బుక్",
+    emptyHeading: "ఇంకా పని బ్యాచ్‌లు లేవు",
+    emptyDescription: "వాయిస్ లేదా క్రింది బటన్ ద్వారా మీ మొదటి పని బ్యాచ్‌ను ప్రారంభించండి.",
+    createBatchCta: "కొత్త బ్యాచ్ ప్రారంభించండి",
+  },
+  earnings: {
+    pageHeading: "సంపాదన మరియు ఖర్చులు",
+  },
+};
+
+const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
+  common: {
+    activeBatchStripLabel: "ಸಕ್ರಿಯ ಬ್ಯಾಚ್",
+    noActiveBatch: "ಸಕ್ರಿಯ ಬ್ಯಾಚ್ ಆಯ್ಕೆಯಾಗಿಲ್ಲ",
+    switchBatchAction: "ಬ್ಯಾಚ್ ಬದಲಾಯಿಸಿ",
+    loading: "ದಾಖಲೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...",
+    retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    refresh: "ನವೀಕರಿಸಿ",
+    backToPassbook: "ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್‌ಗೆ ಮರಳಿ",
+    notSet: "ಹೊಂದಿಸಿಲ್ಲ",
+    workerReportedBadge: "ಕಾರ್ಮಿಕರು ದಾಖಲಿಸಿದ್ದು",
+    demoBadge: "ಡೆಮೊ ಮೋಡ್",
+    savedBadge: "ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ",
+    cancel: "ರದ್ದುಮಾಡಿ",
+    close: "ಮುಚ್ಚಿ",
+    confirmSave: "ದೃಢೀಕರಿಸಿ ಉಳಿಸಿ",
+    editCorrect: "ತಿದ್ದುಪಡಿ / ಬದಲಾಯಿಸಿ",
+    saving: "ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+    requiredField: "ಅಗತ್ಯವಿದೆ",
+    confirmDeleteOrder: "ಬ್ಯಾಚ್ ಅಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ",
+    confirmDeleteEvent: "ದಾಖಲೆ ಅಳಿಸುವಿಕೆ ದೃಢೀಕರಿಸಿ",
+    cancelDelete: "ದಾಖಲೆ ಉಳಿಸಿಕೊಳ್ಳಿ",
+  },
+  workTypes: {
+    stitching: "ಹೊಲಿಗೆ (Stitching)",
+    hemming: "ಅಂಚು ಹೊಲಿಗೆ (Hemming)",
+    packing: "ಪ್ಯಾಕಿಂಗ್",
+    beading: "ಮಣಿ ಕೆಲಸ (Beading)",
+    piecework: "ಪೀಸ್ ಕೆಲಸ",
+  },
+  units: {
+    pair: "ಜೊತೆ / pair",
+    piece: "ಪೀಸ್ / piece",
+    dozen: "ಡಜನ್ / dozen",
+    bundle: "ಕಟ್ಟು / bundle",
+  },
+  paymentKinds: {
+    advance: "ಮುಂಗಡ ಹಣ (Advance)",
+    partial: "ಭಾಗಶಃ ಪಾವತಿ",
+    final: "ಅಂತಿಮ ಪಾವತಿ",
+    refund: "ಮರುಪಾವತಿ (Refund)",
+  },
+  eventKinds: {
+    order_created: "ಹೊಸ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆರಂಭ",
+    progress_added: "ಮುಗಿದ ಪೀಸ್ ದಾಖಲೆ",
+    delivery_classified: "ವಿತರಣಾ ವರ್ಗೀಕರಣ ದಾಖಲೆ",
+    payment_received: "ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
+    payment_refunded: "ಮರುಪಾವತಿ ದಾಖಲೆ",
+    expense_recorded: "ವೆಚ್ಚ ದಾಖಲಿಸಲಾಗಿದೆ",
+    work_time_recorded: "ಕೆಲಸದ ಸಮಯ ದಾಖಲೆ",
+    discrepancy_noted: "ವ್ಯತ್ಯಾಸ ಗುರುತಿಸಲಾಗಿದೆ",
+    order_amended: "ಬ್ಯಾಚ್ ತಿದ್ದುಪಡಿ ಮಾಡಲಾಗಿದೆ",
+    effective: "ನಿಖರ",
+    superseded: "ತಿದ್ದುಪಡಿಗೊಂಡಿದೆ",
+  },
+  flagCodes: {
+    OVERDUE_BALANCE: "ಬಾಕಿ ಹಣದ ಅವಧಿ ಮೀರಿದೆ",
+    UNACCOUNTED_PIECES: "ಲೆಕ್ಕವಿಲ್ಲದ ಪೀಸ್‌ಗಳು",
+    REWORK_PENDING: "ಮರುಕೆಲಸ ಬಾಕಿ",
+    DISCREPANCY_NOTED: "ವ್ಯತ್ಯಾಸ ದಾಖಲಾಗಿದೆ",
+  },
+  speakHome: {
+    heroMicHeading: "ನಿಮ್ಮ ಕೆಲಸವನ್ನು ನಿಮ್ಮದೇ ಧ್ವನಿಯಲ್ಲಿ ದಾಖಲಿಸಿ",
+    heroMicButtonLabel: "ಮಾತನಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
+    quickActionsHeading: "ತ್ವರಿತ ನಮೂದು",
+    quickActions: {
+      newOrder: "ಹೊಸ ಕೆಲಸದ ಬ್ಯಾಚ್",
+      progressExpense: "ಮುಗಿದ ಕೆಲಸ + ವೆಚ್ಚ",
+      delivery: "ವಿತರಣೆ ದಾಖಲೆ",
+      payment: "ಪಾವತಿ ನಮೂದು",
+      expenseTimeNote: "ವೆಚ್ಚ ಅಥವಾ ಸಮಯ",
+    },
+    createFirstBatch: "ಮೊದಲ ಕೆಲಸದ ಬ್ಯಾಚ್ ಪ್ರಾರಂಭಿಸಿ",
+    sampleSection: {
+      title: "ಮಾತನಾಡುವ ಮಾದರಿಗಳು",
+      disclaimer: "ಪ್ರಯತ್ನಿಸಲು ಮಾದರಿ ವಾಕ್ಯವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ",
+      samples: [
+        {
+          id: "create_order",
+          label: "ಹೊಸ ಬ್ಯಾಚ್",
+          transcript: "ಹೊಲಿಗೆ ಕೆಲಸ 100 ಜೊತೆ ಒಂದಕ್ಕೆ 18 ರೂಪಾಯಿ ರಮೇಶ್",
+          hint: "ಕೆಲಸದ ವಿಧ, ಸಂಖ್ಯೆ, ದರ ಮತ್ತು ಗುತ್ತಿಗೆದಾರರ ಹೆಸರು",
+        },
+        {
+          id: "progress_expense",
+          label: "ಕೆಲಸ ಮತ್ತು ವೆಚ್ಚ",
+          transcript: "ಇಂದು 35 ಜೊತೆ ಮುಗಿಸಿದೆ ಮತ್ತು ದಾರಕ್ಕೆ 40 ರೂಪಾಯಿ ಖರ್ಚಾಯಿತು",
+          hint: "ಮುಗಿದ ಪೀಸ್‌ಗಳು ಮತ್ತು ದಾರದ ವೆಚ್ಚ",
+        },
+        {
+          id: "delivery",
+          label: "ವಿತರಣೆ",
+          transcript: "80 ಸ್ವೀಕೃತ 15 ಮರುಕೆಲಸ 5 ಲೆಕ್ಕವಿಲ್ಲ",
+          hint: "ಸ್ವೀಕೃತ, ಮರುಕೆಲಸ ಮತ್ತು ಲೆಕ್ಕವಿಲ್ಲದ ಸಂಖ್ಯೆ",
+        },
+        {
+          id: "payment",
+          label: "ಪಾವತಿ",
+          transcript: "ರಮೇಶ್ ಅವರಿಂದ 1000 ರೂಪಾಯಿ ಪಾವತಿ ಬಂದಿದೆ",
+          hint: "ಸ್ವೀಕರಿಸಿದ ಮೊತ್ತ",
+        },
+      ],
+    },
+  },
+  workPassbook: {
+    batchListHeading: "ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್",
+    emptyHeading: "ಇನ್ನೂ ಯಾವುದೇ ಕೆಲಸದ ಬ್ಯಾಚ್‌ಗಳಿಲ್ಲ",
+    emptyDescription: "ಧ್ವನಿ ಅಥವಾ ಕೆಳಗಿನ ಬಟನ್ ಬಳಸಿ ನಿಮ್ಮ ಮೊದಲ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆರಂಭಿಸಿ.",
+    createBatchCta: "ಹೊಸ ಬ್ಯಾಚ್ ಪ್ರಾರಂಭಿಸಿ",
+  },
+  earnings: {
+    pageHeading: "ಗಳಿಕೆ ಮತ್ತು ವೆಚ್ಚಗಳು",
+  },
+};
+
+const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
+  common: {
+    activeBatchStripLabel: "സജീവ ബാച്ച്",
+    noActiveBatch: "സജീവ ബാച്ച് തിരഞ്ഞെടുത്തിട്ടില്ല",
+    switchBatchAction: "ബാച്ച് മാറ്റുക",
+    loading: "വിവരങ്ങൾ ലോഡ് ചെയ്യുന്നു...",
+    retry: "വീണ്ടും ശ്രമിക്കുക",
+    refresh: "പുതുക്കുക",
+    backToPassbook: "വർക്ക് പാസ്ബുക്കിലേക്ക് മടങ്ങുക",
+    notSet: "നൽകിയിട്ടില്ല",
+    workerReportedBadge: "തൊഴിലാളി രേഖപ്പെടുത്തിയത്",
+    demoBadge: "ഡെമോ മോഡ്",
+    savedBadge: "സെർവറിൽ സേവ് ചെയ്തു",
+    cancel: "റദ്ദാക്കുക",
+    close: "അടയ്ക്കുക",
+    confirmSave: "സ്ഥിരീകരിച്ച് സേവ് ചെയ്യുക",
+    editCorrect: "തിരുത്തുക / മാറ്റുക",
+    saving: "പാസ്ബുക്കിലേക്ക് സേവ് ചെയ്യുന്നു...",
+    requiredField: "ആവശ്യമാണ്",
+    confirmDeleteOrder: "ബാച്ച് ഒഴിവാക്കൽ സ്ഥിരീകരിക്കുക",
+    confirmDeleteEvent: "എൻട്രി ഒഴിവാക്കൽ സ്ഥിരീകരിക്കുക",
+    cancelDelete: "രേഖ സൂക്ഷിക്കുക",
+  },
+  workTypes: {
+    stitching: "തയ്യൽ (Stitching)",
+    hemming: "മടക്കിത്തയ്യൽ (Hemming)",
+    packing: "പാക്കിംഗ്",
+    beading: "മുത്തു തയ്യൽ (Beading)",
+    piecework: "പീസ് വർക്ക്",
+  },
+  units: {
+    pair: "ജോഡി / pair",
+    piece: "പീസ് / piece",
+    dozen: "ഡസൻ / dozen",
+    bundle: "കെട്ട് / bundle",
+  },
+  paymentKinds: {
+    advance: "അഡ്വാൻസ് തുക (Advance)",
+    partial: "ഭാഗിക പേയ്‌മെന്റ്",
+    final: "മുഴുവൻ തുക",
+    refund: "തിരിച്ചടച്ച തുക (Refund)",
+  },
+  eventKinds: {
+    order_created: "പുതിയ വർക്ക് ബാച്ച് തുടങ്ങി",
+    progress_added: "തീർത്ത എണ്ണം രേഖപ്പെടുത്തി",
+    delivery_classified: "ഡെലിവറി വർഗ്ഗീകരണം രേഖപ്പെടുത്തി",
+    payment_received: "തുക ലഭിച്ചു",
+    payment_refunded: "തുക തിരികെ നൽകി",
+    expense_recorded: "ചെലവ് രേഖപ്പെടുത്തി",
+    work_time_recorded: "ജോലി സമയം രേഖപ്പെടുത്തി",
+    discrepancy_noted: "വ്യത്യാസം രേഖപ്പെടുത്തി",
+    order_amended: "ബാച്ച് വിവരങ്ങൾ തിരുത്തി",
+    effective: "കൃത്യം",
+    superseded: "തിരുത്തപ്പെട്ടു",
+  },
+  flagCodes: {
+    OVERDUE_BALANCE: "തുക കുടിശ്ശിക",
+    UNACCOUNTED_PIECES: "കണക്കിൽപ്പെടാത്ത പീസുകൾ",
+    REWORK_PENDING: "റീവർക്ക് ബാക്കി",
+    DISCREPANCY_NOTED: "വ്യത്യാസം രേഖപ്പെടുത്തി",
+  },
+  speakHome: {
+    heroMicHeading: "നിങ്ങളുടെ ജോലി സ്വന്തം ശബ്ദത്തിൽ രേഖപ്പെടുത്തുക",
+    heroMicButtonLabel: "സംസാരിക്കാൻ ടാപ്പ് ചെയ്യുക",
+    quickActionsHeading: "പെട്ടെന്നുള്ള വിവരങ്ങൾ",
+    quickActions: {
+      newOrder: "പുതിയ വർക്ക് ബാച്ച്",
+      progressExpense: "തീർത്ത ജോലി + ചെലവ്",
+      delivery: "ഡെലിവറി വിവരങ്ങൾ",
+      payment: "പേയ്‌മെന്റ് വിവരങ്ങൾ",
+      expenseTimeNote: "ചെലവ് അല്ലെങ്കിൽ സമയം",
+    },
+    createFirstBatch: "ആദ്യത്തെ വർക്ക് ബാച്ച് തുടങ്ങുക",
+    sampleSection: {
+      title: "സംസാരിക്കാനുള്ള ഉദാഹരണങ്ങൾ",
+      disclaimer: "പരീക്ഷിക്കാൻ ഉദാഹരണത്തിൽ ടാപ്പ് ചെയ്യുക",
+      samples: [
+        {
+          id: "create_order",
+          label: "പുതിയ ബാച്ച്",
+          transcript: "തയ്യൽ 100 ജോഡി ഒന്നിന് 18 രൂപ രമേഷ്",
+          hint: "ജോലി, എണ്ണം, നിരക്ക്, കോൺട്രാക്ടറുടെ പേര്",
+        },
+        {
+          id: "progress_expense",
+          label: "ജോലിയും ചെലവും",
+          transcript: "ഇന്ന് 35 ജോഡി തീർത്തു നൂലിന് 40 രൂപ ചെലവായി",
+          hint: "തീർത്ത എണ്ണവും നൂലിന്റെ ചെലവും",
+        },
+        {
+          id: "delivery",
+          label: "ഡെലിവറി",
+          transcript: "80 എണ്ണം അംഗീകരിച്ചു 15 മാറ്റിവെച്ചു 5 എണ്ണം കണക്കിലില്ല",
+          hint: "അംഗീകരിച്ചതും മാറ്റിവെച്ചതും",
+        },
+        {
+          id: "payment",
+          label: "പേയ്‌മെന്റ്",
+          transcript: "രമേഷിൽ നിന്ന് 1000 രൂപ ലഭിച്ചു",
+          hint: "ലഭിച്ച തുക",
+        },
+      ],
+    },
+  },
+  workPassbook: {
+    batchListHeading: "വർക്ക് പാസ്ബുക്ക്",
+    emptyHeading: "ഇതുവരെ വർക്ക് ബാച്ചുകളൊന്നുമില്ല",
+    emptyDescription: "ശബ്ദം വഴിയോ താഴെയുള്ള ബട്ടൺ വഴിയോ ആദ്യ ബാച്ച് ആരംഭിക്കുക.",
+    createBatchCta: "പുതിയ ബാച്ച് തുടങ്ങുക",
+  },
+  earnings: {
+    pageHeading: "വരുമാനവും ചെലവുകളും",
+  },
+};
+
+const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
   "en-IN": {
     common: {
       activeBatchStripLabel: "Active batch",
@@ -702,9 +1087,9 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
           "Private balances never autoplay on screen load. Records remain locally in SQLite inside this container with worker-controlled deletion.",
       },
       languageCoverage: {
-        heading: "Active Language Coverage (3 Locales Only)",
+        heading: "Supported Languages (6 Locales)",
         notice:
-          "Only English (en-IN), Hindi / Hinglish (hi-IN, unreviewed draft), and Tamil (ta-IN, provisional & unreviewed) are active here. No 6-language claim is active; Telugu and Marathi remain deferred.",
+          "Available in English, हिन्दी, தமிழ், తెలుగు, ಕನ್ನಡ, and മലയാളം. Browser speech recognition and playback support depend on your device.",
       },
       diagnostics: {
         heading: "Server Diagnostics & Capabilities",
@@ -1117,9 +1502,9 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
           "स्क्रीन खुलने पर निजी कमाई या बैलेंस अपने-आप कभी बोलकर नहीं सुनाया जाता। डेटा कंटेनर के स्थानीय SQLite में रहता है और आप जब चाहें हटा सकते हैं।",
       },
       languageCoverage: {
-        heading: "सक्रिय भाषा सीमा (केवल 3 भाषाएँ)",
+        heading: "सक्रिय भाषाएँ (6 भाषाएँ)",
         notice:
-          "यहाँ केवल English (en-IN), हिन्दी / Hinglish (hi-IN, स्पीकर समीक्षा बाकी), और तमिल (ta-IN, अस्थायी व समीक्षा बाकी) सक्रिय हैं। 6-भाषा का कोई दावा नहीं है; तेलुगु और मराठी स्थगित हैं।",
+          "English, हिन्दी, தமிழ், తెలుగు, ಕನ್ನಡ, और മലയാളം में उपलब्ध। आवाज़ की पहचान आपके फ़ोन की भाषा सहायता पर निर्भर करती है।",
       },
       diagnostics: {
         heading: "सर्वर स्वास्थ्य और क्षमता जांच",
@@ -1533,9 +1918,9 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
           "பக்கம் திறக்கும்போது தனிப்பட்ட பணத் தொகைகள் தானாக வாசிக்கப்படாது. பதிவுகள் இந்த உள்ளூர் SQLite-இல் மட்டுமே இருக்கும்; நீங்களே நீக்கலாம்.",
       },
       languageCoverage: {
-        heading: "செயலில் உள்ள மொழி வரம்பு (3 மொழிகள் மட்டுமே)",
+        heading: "செயலில் உள்ள மொழிகள் (6 மொழிகள்)",
         notice:
-          "இங்கு English (en-IN), हिन्दी / Hinglish (hi-IN, சரிபார்ப்பு நிலுவை), மற்றும் தமிழ் (ta-IN, தற்காலிகம் & சரிபார்ப்பு நிலுவை) மட்டுமே செயலில் உள்ளன. 6-மொழி ஆதரவு இல்லை; தெலுங்கு, மராத்தி ஒத்திவைக்கப்பட்டுள்ளன.",
+          "English, हिन्दी, தமிழ், తెలుగు, ಕನ್ನಡ, மற்றும் മലയാളം மொழிகளில் கிடைக்கிறது. குரல் பதிவு உங்கள் சாதனத்தின் ஆதரவைப் பொறுத்தது.",
       },
       diagnostics: {
         heading: "சேவையக ஆரோக்கியம் & திறன் நிலை",
@@ -1543,6 +1928,13 @@ const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
       },
     },
   },
+};
+
+const PASSBOOK_COPY: Record<SupportedLocale, PassbookCopy> = {
+  ...BASE_PASSBOOK_COPY,
+  "te-IN": createDerivedPassbookCopy(TE_PASSBOOK_OVERRIDES, BASE_PASSBOOK_COPY["en-IN"]),
+  "kn-IN": createDerivedPassbookCopy(KN_PASSBOOK_OVERRIDES, BASE_PASSBOOK_COPY["en-IN"]),
+  "ml-IN": createDerivedPassbookCopy(ML_PASSBOOK_OVERRIDES, BASE_PASSBOOK_COPY["en-IN"]),
 };
 
 const WORK_TYPE_ALIASES: Record<string, WorkTypeKey> = {

@@ -11,7 +11,7 @@ from app.services.ledger import parse_draft_preview
 
 router = APIRouter(tags=["voice"])
 
-_ALLOWED_TRANSCRIBE_LOCALES = frozenset({"hi-IN", "ta-IN", "kn-IN", "en-IN"})
+_ALLOWED_TRANSCRIBE_LOCALES = frozenset({"hi-IN", "ta-IN", "kn-IN", "te-IN", "ml-IN", "en-IN"})
 
 
 @router.post("/api/voice/parse", response_model=VoiceParseResponse)
@@ -45,7 +45,7 @@ async def post_voice_transcribe_route(
                     {
                         "field": "locale",
                         "subcode": "SCHEMA_ERROR",
-                        "message": "locale must be one of hi-IN, ta-IN, kn-IN, en-IN.",
+                        "message": "locale must be one of hi-IN, ta-IN, kn-IN, te-IN, ml-IN, en-IN.",
                     }
                 ]
             },

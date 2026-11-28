@@ -84,11 +84,14 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 assert "KaamGawah" in page.title(), f"Unexpected title: {page.title()}"
 
                 for btn_label, expected_lang in [
-                    ("हिन्दी / Hinglish", "hi-IN"),
-                    ("தமிழ் (Provisional)", "ta-IN"),
-                    ("English (India)", "en-IN"),
+                    ("हिन्दी", "hi-IN"),
+                    ("தமிழ்", "ta-IN"),
+                    ("తెలుగు", "te-IN"),
+                    ("ಕನ್ನಡ", "kn-IN"),
+                    ("മലയാളം", "ml-IN"),
+                    ("English", "en-IN"),
                 ]:
-                    page.get_by_role("button", name=btn_label).first.click()
+                    page.get_by_role("button", name=btn_label, exact=True).first.click()
                     actual_lang = page.evaluate("document.documentElement.lang")
                     assert actual_lang == expected_lang, f"Expected {expected_lang}, got {actual_lang}"
                     overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")

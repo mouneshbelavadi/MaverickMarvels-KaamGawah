@@ -178,7 +178,7 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine !== false,
   );
-  const [showConnectivityHint, setShowConnectivityHint] = useState<boolean>(true);
+  const [showConnectivityHint, setShowConnectivityHint] = useState<boolean>(false);
 
   useEffect(() => {
     if (typeof window === "undefined") {

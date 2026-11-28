@@ -43,7 +43,7 @@
   --kg-overlay: rgba(26, 34, 32, 0.55);
 
   /* Native-script readable font stack (zero external font CDN dependency) */
-  --kg-font-sans: system-ui, -apple-system, 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Tamil', sans-serif;
+  --kg-font-sans: system-ui, -apple-system, 'Nirmala UI', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', sans-serif;
 
   /* Type scale (~18px readable body; tall line heights for Indic vowel marks) */
   --kg-text-hero: clamp(1.75rem, 1.45rem + 1.25vw, 2.25rem);

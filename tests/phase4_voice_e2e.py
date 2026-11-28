@@ -150,7 +150,7 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             assert page.evaluate("window.__kgSpeechMock.speakCount") == 0
 
             # 1. Switch to hi-IN -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
-            page.get_by_role("button", name="हिन्दी / Hinglish").first.click()
+            page.get_by_role("button", name="हिन्दी", exact=True).first.click()
             page.get_by_role("button", name="बोलने के लिए टैप करें").click()
             page.evaluate(
                 'window.__kgSpeechMock.emitResult("Mujhe 100 jodi stitching mili hai 18 rupaye prati jodi Friday ko dena hai", true)'
@@ -200,7 +200,7 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             page.locator(".kg-voice-fallback-card").wait_for(state="visible", timeout=5000)
 
             # 4. Switch to English (mock has en-IN TTS voice) & run read-only balance query -> Read Balance -> Stop
-            page.get_by_role("button", name="English (India)").first.click()
+            page.get_by_role("button", name="English", exact=True).first.click()
             page.get_by_label("Type or paste what you want to record").fill("How much pending balance")
             page.get_by_role("button", name="Review Entry").click()
             page.locator(".kg-voice-query-card").wait_for(state="visible", timeout=5000)

@@ -17,7 +17,6 @@ import { buildWorkOrderPath, navigateTo, ROUTE_PATHS } from "../app/router";
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
-  LanguageIcon,
   PassbookIcon,
   RupeeWalletIcon,
   SettingsIcon,
@@ -220,6 +219,108 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     connectionErrorTitle: "சேவையக நிலையை உறுதிப்படுத்த முடியவில்லை",
     connectionOpenSettings: "அமைப்புகளில் முழு நிலையைத் திறக்கவும்",
   },
+  "te-IN": {
+    greetingEyebrow: "మీ పాస్‌బుక్‌కు స్వాగతం",
+    greetingHeading: "నమస్కారం — మీ పనిని మీ మాటల్లో రికార్డ్ చేయండి",
+    greetingSubtext: "ప్రతి పీస్ లెక్కింపు, ప్రతి రూపాయి లెక్క. క్రింద భాషను ఎంచుకోండి, మాట్లాడండి లేదా టైప్ చేయండి.",
+    welcomeLanguageHeading: "మీ భాషను ఎంచుకోండి",
+    disclosureBullet1: "ఎలాంటి లాగిన్ లేదా API కీలు అవసరం లేదు.",
+    disclosureBullet2: "మీ వ్యక్తిగత రికార్డులు మీ పరికరంలోనే సురక్షితంగా ఉంటాయి.",
+    quickActionsNeedBatch: "పని, డెలివరీ, చెల్లింపు నమోదు కోసం మొదటి పని బ్యాచ్‌ను సృష్టించండి.",
+    quickActionsNeedSelection: "నమోదు చేయడానికి సక్రియ పని బ్యాచ్‌ను ఎంచుకోండి.",
+    quickActionHints: {
+      newOrder: "పీసులు, యూనిట్ మరియు రేటు",
+      progressExpense: "పూర్తయిన పీసులు + దారం ఖర్చు",
+      delivery: "ఆమోదించినవి, రీవర్క్ & లెక్క తేలనివి",
+      payment: "ముందస్తు, పాక్షిక లేదా పూర్తి చెల్లింపు",
+      expenseTimeNote: "ఖర్చు లేదా సమయం",
+    },
+    activeBatchHeading: "యాక్టివ్ పని బ్యాచ్",
+    workTypeLabel: "పని రకం",
+    contractorLabel: "కాంట్రాక్టర్",
+    acceptedOfAssignedLabel: "ఆమోదించినవి / కేటాయించినవి",
+    rateLabel: "ఒప్పుకున్న రేటు",
+    outstandingLabel: "బాకీ మొత్తం",
+    openBatchDetailLabel: "బ్యాచ్ వివరాలు చూడండి",
+    ordersErrorTitle: "పని బ్యాచ్‌లు లోడ్ కాలేదు",
+    confirmLoadDemoLabel: "డెమో బ్యాచ్ లోడ్ చేయండి",
+    loadingDemoLabel: "లోడ్ అవుతోంది...",
+    parsingSampleLabel: "సమీక్షిస్తోంది...",
+    sampleParseNoticeTitle: "మరింత స్పష్టత అవసరం",
+    connectionCardHeading: "సిస్టమ్ & భాష స్థితి",
+    connectionReadyTitle: "సర్వర్ సిద్ధంగా ఉంది",
+    connectionReadyBody: "స్థానిక డేటాబేస్ సిద్ధంగా ఉంది.",
+    connectionErrorTitle: "సర్వర్ స్థితి నిర్ధారించబడలేదు",
+    connectionOpenSettings: "సెట్టింగ్స్‌లో చూడండి",
+  },
+  "kn-IN": {
+    greetingEyebrow: "ನಿಮ್ಮ ಪಾಸ್‌ಬುಕ್‌ಗೆ ಸುಸ್ವಾಗತ",
+    greetingHeading: "ನಮಸ್ಕಾರ — ನಿಮ್ಮ ಕೆಲಸವನ್ನು ನಿಮ್ಮದೇ ಧ್ವನಿಯಲ್ಲಿ ದಾಖಲಿಸಿ",
+    greetingSubtext: "ಪ್ರತಿ ಪೀಸ್ ಎಣಿಕೆ, ಪ್ರತಿ ರೂಪಾಯಿ ಲೆಕ್ಕ. ಕೆಳಗೆ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ, ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
+    welcomeLanguageHeading: "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    disclosureBullet1: "ಯಾವುದೇ ಲಾಗಿನ್ ಅಥವಾ API ಕೀ ಅಗತ್ಯವಿಲ್ಲ.",
+    disclosureBullet2: "ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ದಾಖಲೆಗಳು ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.",
+    quickActionsNeedBatch: "ಕೆಲಸ, ವಿತರಣೆ, ಪಾವತಿ ದಾಖಲಿಸಲು ಮೊದಲ ಬ್ಯಾಚ್ ಆರಂಭಿಸಿ.",
+    quickActionsNeedSelection: "ದಾಖಲಿಸಲು ಸಕ್ರಿಯ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆಯ್ಕೆಮಾಡಿ.",
+    quickActionHints: {
+      newOrder: "ಪೀಸ್‌ಗಳು, ಘಟಕ ಮತ್ತು ದರ",
+      progressExpense: "ಮುಗಿದ ಪೀಸ್‌ಗಳು + ದಾರದ ವೆಚ್ಚ",
+      delivery: "ಸ್ವೀಕೃತ, ಮರುಕೆಲಸ & ಲೆಕ್ಕವಿಲ್ಲದವು",
+      payment: "ಮುಂಗಡ, ಭಾಗಶಃ ಅಥವಾ ಪೂರ್ಣ ಪಾವತಿ",
+      expenseTimeNote: "ವೆಚ್ಚ ಅಥವಾ ಸಮಯ",
+    },
+    activeBatchHeading: "ಸಕ್ರಿಯ ಕೆಲಸದ ಬ್ಯಾಚ್",
+    workTypeLabel: "ಕೆಲಸದ ವಿಧ",
+    contractorLabel: "ಗುತ್ತಿಗೆದಾರರು",
+    acceptedOfAssignedLabel: "ಸ್ವೀಕೃತ / ನಿಗದಿಪಡಿಸಿದ್ದು",
+    rateLabel: "ಒಪ್ಪಿದ ದರ",
+    outstandingLabel: "ಬಾಕಿ ಮೊತ್ತ",
+    openBatchDetailLabel: "ಬ್ಯಾಚ್ ವಿವರ ನೋಡಿ",
+    ordersErrorTitle: "ಬ್ಯಾಚ್‌ಗಳು ಲೋಡ್ ಆಗಿಲ್ಲ",
+    confirmLoadDemoLabel: "ಡೆಮೊ ಬ್ಯಾಚ್ ಲೋಡ್ ಮಾಡಿ",
+    loadingDemoLabel: "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    parsingSampleLabel: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+    sampleParseNoticeTitle: "ಹೆಚ್ಚಿನ ವಿವರಣೆ ಅಗತ್ಯವಿದೆ",
+    connectionCardHeading: "ಸಿಸ್ಟಮ್ & ಭಾಷೆಯ ಸ್ಥಿತಿ",
+    connectionReadyTitle: "ಸರ್ವರ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ",
+    connectionReadyBody: "ಸ್ಥಳೀಯ ಡೇಟಾಬೇಸ್ ಸಿದ್ಧವಾಗಿದೆ.",
+    connectionErrorTitle: "ಸರ್ವರ್ ಸ್ಥಿತಿ ದೃಢಪಟ್ಟಿಲ್ಲ",
+    connectionOpenSettings: "ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ನೋಡಿ",
+  },
+  "ml-IN": {
+    greetingEyebrow: "നിങ്ങളുടെ പാസ്ബുക്കിലേക്ക് സ്വാഗതം",
+    greetingHeading: "നമസ്കാരം — നിങ്ങളുടെ ജോലി സ്വന്തം ശബ്ദത്തിൽ രേഖപ്പെടുത്തുക",
+    greetingSubtext: "ഓരോ പീസിന്റെയും എണ്ണം, ഓരോ രൂപയുടെയും കണക്ക്. താഴെ ഭാഷ തിരഞ്ഞെടുക്കുക, സംസാരിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.",
+    welcomeLanguageHeading: "നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക",
+    disclosureBullet1: "ലോഗിൻ വിവരങ്ങളോ API കീയോ ആവശ്യമില്ല.",
+    disclosureBullet2: "നിങ്ങളുടെ വിവരങ്ങൾ നിങ്ങളുടെ ഫോണിൽ സുരക്ഷിതമായിരിക്കും.",
+    quickActionsNeedBatch: "ജോലി, ഡെലിവറി, പേയ്‌മെന്റ് എന്നിവ രേഖപ്പെടുത്താൻ ആദ്യ ബാച്ച് തുടങ്ങുക.",
+    quickActionsNeedSelection: "വിവരങ്ങൾ രേഖപ്പെടുത്താൻ സജീവ വർക്ക് ബാച്ച് തിരഞ്ഞെടുക്കുക.",
+    quickActionHints: {
+      newOrder: "പീസുകൾ, യൂണിറ്റ്, നിരക്ക്",
+      progressExpense: "തീർത്ത പീസുകൾ + നൂലിന്റെ ചെലവ്",
+      delivery: "അംഗീകരിച്ചത്, മാറ്റിവെച്ചത്",
+      payment: "അഡ്വാൻസ് അല്ലെങ്കിൽ മുഴുവൻ തുക",
+      expenseTimeNote: "ചെലവ് അല്ലെങ്കിൽ സമയം",
+    },
+    activeBatchHeading: "സജീവ വർക്ക് ബാച്ച്",
+    workTypeLabel: "ജോലി",
+    contractorLabel: "കോൺട്രാക്ടർ",
+    acceptedOfAssignedLabel: "അംഗീകരിച്ചത് / നൽകിയത്",
+    rateLabel: "നിരക്ക്",
+    outstandingLabel: "ബാക്കി തുക",
+    openBatchDetailLabel: "ബാച്ച് വിവരങ്ങൾ കാണുക",
+    ordersErrorTitle: "ബാച്ചുകൾ ലോഡ് ചെയ്യാനായില്ല",
+    confirmLoadDemoLabel: "ഡെമോ ബാച്ച് ലോഡ് ചെയ്യുക",
+    loadingDemoLabel: "ലോഡ് ചെയ്യുന്നു...",
+    parsingSampleLabel: "പരിശോധിക്കുന്നു...",
+    sampleParseNoticeTitle: "വിശദീകരണം ആവശ്യമാണ്",
+    connectionCardHeading: "സിസ്റ്റം, ഭാഷ നില",
+    connectionReadyTitle: "സെർവർ ബന്ധിപ്പിച്ചു",
+    connectionReadyBody: "ലോക്കൽ ഡാറ്റാബേസ് തയ്യാറാണ്.",
+    connectionErrorTitle: "സെർവർ നില സ്ഥിരീകരിക്കാനായില്ല",
+    connectionOpenSettings: "ക്രമീകരണങ്ങളിൽ കാണുക",
+  },
 };
 
 function formatApiErrorSummary(
@@ -315,7 +416,6 @@ export function SpeakHomeScreen({
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
   const copy = SPEAK_HOME_COPY[locale];
-  const activeLocaleMeta = LOCALE_METADATA[locale];
 
   const firstFailure =
     healthResult && !healthResult.ok
@@ -429,24 +529,6 @@ export function SpeakHomeScreen({
     <div className="kg-section">
 
       <section className="kg-card" aria-labelledby={greetingHeadingId}>
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "var(--kg-space-2)",
-          }}
-        >
-          <span className="kg-pill kg-pill--info">
-            <LanguageIcon size={20} />
-            <span>{copy.greetingEyebrow}</span>
-          </span>
-          <span className="kg-pill kg-pill--worker">
-            <ShieldIcon size={20} />
-            <span>{strings.brand.workerOwnedBadge}</span>
-          </span>
-        </div>
-
         <h1 id={greetingHeadingId}>{copy.greetingHeading}</h1>
         <p>{copy.greetingSubtext}</p>
 
@@ -476,34 +558,8 @@ export function SpeakHomeScreen({
               );
             })}
           </div>
-          <p className="kg-field-hint">
-            <strong>{activeLocaleMeta.statusTag}:</strong>{" "}
-            {activeLocaleMeta.disclosureNote}
-          </p>
-          <p className="kg-field-hint">{strings.languageSwitcher.scopeNote}</p>
         </div>
       </section>
-
-      <StatusBanner
-        tone="caution"
-        statusLabel={strings.demoBanner.badge}
-        title={strings.demoBanner.title}
-        body={strings.demoBanner.body}
-        locale={locale}
-        role="region"
-      >
-        <ul
-          style={{
-            paddingInlineStart: "1.25rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--kg-space-1)",
-          }}
-        >
-          <li>{copy.disclosureBullet1}</li>
-          <li>{copy.disclosureBullet2}</li>
-        </ul>
-      </StatusBanner>
 
       <div className="kg-section kg-desktop-split">
         <div className="kg-section">

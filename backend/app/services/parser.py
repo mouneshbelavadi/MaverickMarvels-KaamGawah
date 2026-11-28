@@ -47,13 +47,17 @@ from app.services.reconciliation import compute_order_reconciliation
 # ---------------------------------------------------------------------------
 
 _DIGIT_TRANSLATION = str.maketrans(
-    "".join(chr(0x0966 + i) for i in range(10)) + "".join(chr(0x0BE6 + i) for i in range(10)),
-    "0123456789" * 2,
+    "".join(chr(0x0966 + i) for i in range(10))  # Devanagari ०-९
+    + "".join(chr(0x0BE6 + i) for i in range(10))  # Tamil ௦-௯
+    + "".join(chr(0x0C66 + i) for i in range(10))  # Telugu ౦-౯
+    + "".join(chr(0x0CE6 + i) for i in range(10))  # Kannada ೦-೯
+    + "".join(chr(0x0D66 + i) for i in range(10)),  # Malayalam ൦-൯
+    "0123456789" * 5,
 )
 
-# Script-aware boundaries: never rely on ASCII `\b` next to Devanagari/Tamil combining marks.
-_BOUNDARY_LEFT = r"(?<![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF])"
-_BOUNDARY_RIGHT = r"(?![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF])"
+# Script-aware boundaries: never rely on ASCII `\b` next to Devanagari/Tamil/Telugu/Kannada/Malayalam combining marks.
+_BOUNDARY_LEFT = r"(?<![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F])"
+_BOUNDARY_RIGHT = r"(?![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F])"
 
 
 def _build_number_word_map() -> dict[str, int]:
@@ -389,6 +393,51 @@ def _build_number_word_map() -> dict[str, int]:
                 for uf in u_forms:
                     words[stem + uf] = ten_val + unit_val
 
+    # Telugu numbers
+    words.update({
+        "సున్నా": 0, "ఒకటి": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5,
+        "ఆరు": 6, "ఏడు": 7, "ఎనిమిది": 8, "తొమ్మిది": 9, "పది": 10,
+        "పదకొండు": 11, "పన్నెండు": 12, "పదమూడు": 13, "పద్నాలుగు": 14, "పదిహేను": 15,
+        "పదహారు": 16, "పదిహేడు": 17, "పద్దెనిమిది": 18, "పంతొమ్మిది": 19, "ఇరవై": 20,
+        "ముప్పై": 30, "నలభై": 40, "యాభై": 50, "అరవై": 60, "డెబ్బై": 70,
+        "ఎనభై": 80, "తొంభై": 90, "వంద": 100, "నూరు": 100, "వెయ్యి": 1000,
+        "okati": 1, "rendu": 2, "moodu": 3, "naalugu": 4, "aidu": 5,
+        "aaru": 6, "yedu": 7, "enimidi": 8, "tommidi": 9, "padi": 10,
+        "iravai": 20, "muppai": 30, "nalabhai": 40, "yaabhai": 50,
+        "aravai": 60, "debbai": 70, "enabhai": 80, "tombhai": 90,
+        "vanda": 100, "nooru": 100, "veyyi": 1000,
+    })
+
+    # Kannada numbers
+    words.update({
+        "ಸೊನ್ನೆ": 0, "ಒಂದು": 1, "ಎರಡು": 2, "ಮೂರು": 3, "ನಾಲ್ಕು": 4, "ಐದು": 5,
+        "ಆರು": 6, "ಏಳು": 7, "ಎಂಟು": 8, "ಒಂಬತ್ತು": 9, "ಹತ್ತು": 10,
+        "ಹನ್ನೊಂದು": 11, "ಹನ್ನೆರಡು": 12, "ಹದಿಮೂರು": 13, "ಹದಿನಾಲ್ಕು": 14, "ಹದಿನೈದು": 15,
+        "ಹದಿನಾರು": 16, "ಹದಿನೇಳು": 17, "ಹದಿನೆಂಟು": 18, "ಹತ್ತೊಂಬತ್ತು": 19, "ಇಪ್ಪತ್ತು": 20,
+        "ಮೂವತ್ತು": 30, "ನಲವತ್ತು": 40, "ಐವತ್ತು": 50, "ಅರವತ್ತು": 60, "ಎಪ್ಪತ್ತು": 70,
+        "ಎಂಬತ್ತು": 80, "ತೊಂಬತ್ತು": 90, "ನೂರು": 100, "ಸಾವಿರ": 1000,
+        "ondu": 1, "eradu": 2, "mooru": 3, "naalku": 4, "aidu": 5,
+        "aaru": 6, "elu": 7, "entu": 8, "ombattu": 9, "hattu": 10,
+        "ippattu": 20, "moovattu": 30, "nalavattu": 40, "aivattu": 50,
+        "aravattu": 60, "eppattu": 70, "embattu": 80, "tombattu": 90,
+        "nooru": 100, "saavira": 1000,
+    })
+
+    # Malayalam numbers
+    words.update({
+        "പൂജ്യം": 0, "ഒന്ന്": 1, "രണ്ട്": 2, "മൂന്ന്": 3, "നാല്": 4, "അഞ്ച്": 5,
+        "ആറ്": 6, "ഏഴ്": 7, "എട്ട്": 8, "ഒമ്പത്": 9, "പത്ത്": 10,
+        "പതിനൊന്ന്": 11, "പന്ത്രണ്ട്": 12, "പതിമൂന്ന്": 13, "പതിനാല്": 14, "പതിനഞ്ച്": 15,
+        "പതിനാറ്": 16, "പതിനേഴ്": 17, "പതിനെട്ട്": 18, "പത്തൊമ്പത്": 19, "ഇരുപത്": 20,
+        "മുപ്പത്": 30, "നാൽപ്പത്": 40, "അമ്പത്": 50, "അറുപത്": 60, "എഴുപത്": 70,
+        "എൺപത്": 80, "തൊണ്ണൂറ്": 90, "നൂറ്": 100, "ആയിരം": 1000,
+        "onnu": 1, "randu": 2, "moonnu": 3, "naalu": 4, "anchu": 5,
+        "aaru": 6, "yezhu": 7, "ettu": 8, "ombathu": 9, "pathu": 10,
+        "irupathu": 20, "muppathu": 30, "nalpathu": 40, "anpathu": 50,
+        "arupathu": 60, "ezhupathu": 70, "enpathu": 80, "thonnooru": 90,
+        "nooru": 100, "aayiram": 1000,
+    })
+
     return words
 
 
@@ -413,6 +462,11 @@ _MULTIPLIER_WORDS: frozenset[str] = frozenset(
         "aayirathu",
         "ஆயிரம்",
         "ஆயிரத்து",
+        "వంద",
+        "వెయ్యి",
+        "ಸಾವಿರ",
+        "നൂറ്",
+        "ആയിരം",
         "lakh",
         "लाख",
     }

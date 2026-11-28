@@ -9,8 +9,8 @@ from __future__ import annotations
 from app.config import AppSettings
 from app.schemas import CapabilitiesFeatures, CapabilitiesResponse
 
-UI_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN")
-PARSER_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN")
+UI_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN")
+PARSER_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN")
 SUPPORTED_UNITS: tuple[str, ...] = ("pair", "piece", "dozen", "bundle")
 CLIENT_SPEECH_NOTE = "Browser Web Speech availability is detected client-side"
 

@@ -49,6 +49,9 @@ const TONE_CONFIG: Record<StatusBannerTone, ToneVisualConfig> = {
       "en-IN": "Info",
       "hi-IN": "सूचना",
       "ta-IN": "தகவல்",
+      "te-IN": "సమాచారం",
+      "kn-IN": "ಮಾಹಿತಿ",
+      "ml-IN": "വിവരം",
     },
   },
   caution: {
@@ -59,6 +62,9 @@ const TONE_CONFIG: Record<StatusBannerTone, ToneVisualConfig> = {
       "en-IN": "Caution",
       "hi-IN": "सावधानी",
       "ta-IN": "கவனம்",
+      "te-IN": "జాగ్రత్త",
+      "kn-IN": "ಎಚ್ಚರಿಕೆ",
+      "ml-IN": "ശ്രദ്ധിക്കുക",
     },
   },
   warning: {
@@ -69,6 +75,9 @@ const TONE_CONFIG: Record<StatusBannerTone, ToneVisualConfig> = {
       "en-IN": "Warning",
       "hi-IN": "चेतावनी",
       "ta-IN": "எச்சரிக்கை",
+      "te-IN": "హెచ్చరిక",
+      "kn-IN": "ಮುನ್ನೆಚ್ಚರಿಕೆ",
+      "ml-IN": "ಮನ್ನറിയിപ്പ്",
     },
   },
   ready: {
@@ -79,6 +88,9 @@ const TONE_CONFIG: Record<StatusBannerTone, ToneVisualConfig> = {
       "en-IN": "Ready",
       "hi-IN": "तैयार",
       "ta-IN": "தயார்",
+      "te-IN": "సిద్ధం",
+      "kn-IN": "ಸಿದ್ಧ",
+      "ml-IN": "തയ്യാർ",
     },
   },
 };

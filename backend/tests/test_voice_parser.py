@@ -36,7 +36,7 @@ def test_capabilities_and_keyless_transcribe_gate(tmp_path: Path) -> None:
         assert data["speech_provider"] == "browser"
         assert data["upload_stt_configured"] is False
         assert data["llm_parser_configured"] is False
-        assert data["parser_locales"] == ["en-IN", "hi-IN", "ta-IN"]
+        assert data["parser_locales"] == ["en-IN", "hi-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN"]
 
         stt = client.post(
             "/api/voice/transcribe",

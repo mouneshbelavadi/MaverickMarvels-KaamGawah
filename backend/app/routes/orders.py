@@ -26,7 +26,7 @@ from app.services.ledger import (
 
 router = APIRouter(tags=["orders"])
 
-_ALLOWED_RECEIPT_LOCALES = frozenset({"hi-IN", "ta-IN", "kn-IN", "en-IN"})
+_ALLOWED_RECEIPT_LOCALES = frozenset({"hi-IN", "ta-IN", "kn-IN", "te-IN", "ml-IN", "en-IN"})
 
 
 def _resolve_workspace_locale(db_path: str, workspace_id: str) -> str:
@@ -98,7 +98,7 @@ def get_order_receipt_route(
                     {
                         "field": "locale",
                         "subcode": "SCHEMA_ERROR",
-                        "message": "locale must be one of hi-IN, ta-IN, kn-IN, en-IN.",
+                        "message": "locale must be one of hi-IN, ta-IN, kn-IN, te-IN, ml-IN, en-IN.",
                     }
                 ]
             },

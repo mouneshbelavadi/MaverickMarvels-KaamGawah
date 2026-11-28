@@ -313,6 +313,252 @@ export const RESILIENCE_COPY: Record<SupportedLocale, ResilienceCopy> = {
       minutesUnit: "நிமி",
     },
   },
+
+  "te-IN": {
+    connectivity: {
+      offlineTitle: "ఇంటర్నెట్ లేదు — లెడ్జర్ సింక్ నిలిపివేయబడింది",
+      offlineBody:
+        "మీరు స్క్రీన్లను చూడవచ్చు లేదా స్థానిక పెండింగ్ జాబితాలో ఆడియో రికార్డ్ చేయవచ్చు. ఇంటర్నెట్ వచ్చిన తర్వాత సర్వర్‌లో సేవ్ అవుతుంది.",
+      onlineRestoredTitle: "కనెక్షన్ పునరుద్ధరించబడింది",
+      firstVisitStorageNote:
+        "పాస్‌బుక్ స్క్రీన్‌లు స్థానికంగా కాష్ చేయబడతాయి. ధృవీకరించబడిన లెక్కలు సర్వర్ డేటాబేస్‌లో ఉంటాయి.",
+    },
+    recorder: {
+      recordClipBtn: "పెండింగ్ ఆడియో రికార్డ్ చేయండి",
+      stopRecordingBtn: "రికార్డింగ్ ఆపండి",
+      cancelRecordingBtn: "రికార్డింగ్ రద్దు",
+      echoNoiseNote:
+        "శబ్దం ఎక్కువగా ఉంటే మైక్‌కు దగ్గరగా మాట్లాడండి లేదా టైప్ చేయండి.",
+      micPermissionDenied:
+        "మైక్రోఫోన్ అనుమతి నిరాకరించబడింది. బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతించండి లేదా టైప్ చేయండి.",
+      recorderUnsupported:
+        "ఈ బ్రౌజర్‌లో ఆడియో రికార్డింగ్ మద్దతు లేదు.",
+      limitReachedNote:
+        "మెమరీని ఆదా చేయడానికి 60 సెకన్లు / 5 MiB వద్ద రికార్డింగ్ ఆపబడింది.",
+      consentHeading: "ఈ ఆడియో క్లిప్‌ను మీ పరికరంలో సేవ్ చేయాలా?",
+      consentBody:
+        "ఈ ఆడియో మీ బ్రౌజర్‌లో మాత్రమే ఉంటుంది (ధృవీకరించబడిన సంపాదన కాదు). 7 రోజుల వరకు లేదా మీరు తొలగించే వరకు ఉంటుంది.",
+      consentSaveBtn: "పెండింగ్ జాబితాలో సేవ్ చేయండి",
+      consentDiscardBtn: "ఆడియో తొలగించండి",
+      retentionPolicyBadge: "7-రోజుల స్థానిక నిల్వ · ఎప్పుడైనా తొలగించవచ్చు",
+    },
+    pendingQueue: {
+      sectionHeading: "పెండింగ్ ఆడియో జాబితా",
+      pendingBadge: "పెండింగ్ నమోదు — ఇంకా లెడ్జర్‌లో నమోదు కాలేదు",
+      emptyQueueNote: "ఈ పరికరంలో పెండింగ్ ఆడియో క్లిప్‌లు లేవు.",
+      freeStoragePrefix: "ఖాళీ స్థలం:",
+      keylessUploadLimitationNotice:
+        "కీలెస్ మోడ్‌లో ఆడియోను నేరుగా టెక్స్ట్‌గా మార్చలేము. విని టైప్ చేయండి లేదా మళ్లీ మాట్లాడండి.",
+      playClipBtn: "వినండి",
+      retryUploadBtn: "సర్వర్ ప్రయత్నం",
+      typeTranscriptBtn: "టెక్స్ట్ టైప్ చేయండి",
+      submitTypedTranscriptBtn: "టెక్స్ట్ సరిచూడండి",
+      redictateBtn: "మళ్లీ మాట్లాడండి",
+      deleteClipBtn: "క్లిప్ తొలగించండి",
+      deletingLabel: "తొలగిస్తోంది...",
+      confirmDeleteClip: "ఈ ఆడియో క్లిప్‌ను శాశ్వతంగా తొలగించాలా?",
+      recoveredReviewNote:
+        "పునరుద్ధరించిన రికార్డులు సేవ్ చేసే ముందు తనిఖీకి వెళ్తాయి.",
+      duplicatePreventedNote:
+        "ఇప్పటికే ప్రక్రియలో ఉంది — నకిలీ ప్రయత్నం నిరోధించబడింది.",
+      stateLabels: {
+        pending_offline: "ఆఫ్‌లైన్‌లో వేచి ఉంది",
+        ready_for_retry: "సిద్ధంగా ఉంది",
+        uploading: "సర్వర్‌కు పంపుతోంది...",
+        manual_transcript_required: "విని టైప్ చేయండి",
+        failed: "ప్రయత్నం విఫలమైంది — విని టైప్ చేయండి",
+      },
+    },
+    receiptShare: {
+      nativeShareBtn: "రసీదు షేర్ చేయండి",
+      downloadReceiptBtn: "డౌన్‌లోడ్ (.txt)",
+      shareCancelledOrFailedNotice:
+        "షేరింగ్ రద్దు చేయబడింది. మీ రసీదు సురక్షితంగా ఉంది — కాపీ చేయండి లేదా డౌన్‌లోడ్ చేయండి.",
+      downloadedNotice: "రసీదు మీ పరికరంలో డౌన్‌లోడ్ చేయబడింది.",
+      noVerifiedBadgeDisclaimer:
+        "కార్మికుడు నమోదు చేసిన వ్యక్తిగత సారాంశం — కాంట్రాక్టర్ ధృవీకరణ ముద్ర కాదు.",
+    },
+    privacyControls: {
+      clearLocalCacheQueueBtn: "స్థానిక ఆడియో & కాష్ క్లియర్ చేయండి",
+      confirmClearLocalMsg:
+        "ఈ బ్రౌజర్‌లోని పెండింగ్ ఆడియో మరియు కాష్‌ను తొలగించాలా? సర్వర్‌లోని రికార్డులు చెక్కుచెదరకుండా ఉంటాయి.",
+      clearedLocalSuccess:
+        "స్థానిక పెండింగ్ ఆడియో మరియు యాప్ కాష్ తొలగించబడ్డాయి.",
+      retentionPolicyHeading: "ఆడియో నిల్వ మరియు గోప్యత",
+      retentionPolicyDetails:
+        "అనుమతితో సేవ్ చేసిన ఆడియో బ్రౌజర్‌లో గరిష్టంగా 7 రోజులు మాత్రమే ఉంటుంది; తొలగించగానే శాశ్వతంగా పోతుంది.",
+      volumeLimitsNote:
+        "సర్వర్ లెక్కలు డాకర్ వాల్యూమ్‌లో సురక్షితంగా ఉంటాయి.",
+    },
+    labels: {
+      saveVoiceTranscriptLabel: "వాయిస్ టెక్స్ట్ సేవ్ చేయండి",
+      minutesUnit: "నిమిషాలు",
+    },
+  },
+
+  "kn-IN": {
+    connectivity: {
+      offlineTitle: "ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವಿಲ್ಲ — ಲೆಡ್ಜರ್ ಸಿಂಕ್ ಸ್ಥಗಿತಗೊಂಡಿದೆ",
+      offlineBody:
+        "ನೀವು ಸ್ಕ್ರೀನ್‌ಗಳನ್ನು ನೋಡಬಹುದು ಅಥವಾ ಸ್ಥಳೀಯ ಪೆಂಡಿಂಗ್ ಪಟ್ಟಿಯಲ್ಲಿ ಆಡಿಯೋ ರೆಕಾರ್ಡ್ ಮಾಡಬಹುದು. ಇಂಟರ್ನೆಟ್ ಬಂದ ನಂತರ ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ.",
+      onlineRestoredTitle: "ಸಂಪರ್ಕ ಮರುಸ್ಥಾಪನೆಯಾಗಿದೆ",
+      firstVisitStorageNote:
+        "ಪಾಸ್‌ಬುಕ್ ಸ್ಕ್ರೀನ್‌ಗಳು ಸ್ಥಳೀಯವಾಗಿ ಸಂಗ್ರಹವಾಗುತ್ತವೆ. ದೃಢಪಡಿಸಿದ ಲೆಕ್ಕಗಳು ಸರ್ವರ್ ಡೇಟಾಬೇಸ್‌ನಲ್ಲಿರುತ್ತವೆ.",
+    },
+    recorder: {
+      recordClipBtn: "ಪೆಂಡಿಂಗ್ ಆಡಿಯೋ ರೆಕಾರ್ಡ್ ಮಾಡಿ",
+      stopRecordingBtn: "ರೆಕಾರ್ಡಿಂಗ್ ನಿಲ್ಲಿಸಿ",
+      cancelRecordingBtn: "ರೆಕಾರ್ಡಿಂಗ್ ರದ್ದುಮಾಡಿ",
+      echoNoiseNote:
+        "ಹೆಚ್ಚು ಶಬ್ದವಿದ್ದರೆ ಮೈಕ್‌ಗೆ ಹತ್ತಿರವಾಗಿ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
+      micPermissionDenied:
+        "ಮೈಕ್ರೋಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ಅನುಮತಿ ನೀಡಿ.",
+      recorderUnsupported:
+        "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಆಡಿಯೋ ರೆಕಾರ್ಡಿಂಗ್ ಬೆಂಬಲವಿಲ್ಲ.",
+      limitReachedNote:
+        "ಮೆಮೊರಿ ಉಳಿಸಲು 60 ಸೆಕೆಂಡು / 5 MiB ಮಿತಿಯಲ್ಲಿ ರೆಕಾರ್ಡಿಂಗ್ ನಿಲ್ಲಿಸಲಾಗಿದೆ.",
+      consentHeading: "ಈ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಅನ್ನು ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಬೇಕೇ?",
+      consentBody:
+        "ಈ ಆಡಿಯೋ ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಇರುತ್ತದೆ (ದೃಢಪಡಿಸಿದ ಗಳಿಕೆಯಲ್ಲ). 7 ದಿನಗಳವರೆಗೆ ಅಥವಾ ನೀವು ಅಳಿಸುವವರೆಗೆ ಇರುತ್ತದೆ.",
+      consentSaveBtn: "ಪೆಂಡಿಂಗ್ ಪಟ್ಟಿಯಲ್ಲಿ ಉಳಿಸಿ",
+      consentDiscardBtn: "ಆಡಿಯೋ ಅಳಿಸಿ",
+      retentionPolicyBadge: "7-ದಿನಗಳ ಸ್ಥಳೀಯ ಸಂಗ್ರಹಣೆ · ಯಾವಾಗ ಬೇಕಾದರೂ ಅಳಿಸಬಹುದು",
+    },
+    pendingQueue: {
+      sectionHeading: "ಪೆಂಡಿಂಗ್ ಆಡಿಯೋ ಪಟ್ಟಿ",
+      pendingBadge: "ಪೆಂಡಿಂಗ್ ದಾಖಲೆ — ಇನ್ನೂ ಲೆಡ್ಜರ್‌ನಲ್ಲಿ ನಮೂದಾಗಿಲ್ಲ",
+      emptyQueueNote: "ಈ ಸಾಧನದಲ್ಲಿ ಯಾವುದೇ ಪೆಂಡಿಂಗ್ ಆಡಿಯೋ ಕ್ಲಿಪ್‌ಗಳಿಲ್ಲ.",
+      freeStoragePrefix: "ಖಾಲಿ ಸ್ಥಳ:",
+      keylessUploadLimitationNotice:
+        "ಕೀಲೆಸ್ ಮೋಡ್‌ನಲ್ಲಿ ಆಡಿಯೋವನ್ನು ನೇರವಾಗಿ ಪಠ್ಯಕ್ಕೆ ಪರಿವರ್ತಿಸಲಾಗುವುದಿಲ್ಲ. ಕೇಳಿ ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಮತ್ತೆ ಮಾತನಾಡಿ.",
+      playClipBtn: "ಕೇಳಿ",
+      retryUploadBtn: "ಸರ್ವರ್ ಪ್ರಯತ್ನ",
+      typeTranscriptBtn: "ಪಠ್ಯ ಟೈಪ್ ಮಾಡಿ",
+      submitTypedTranscriptBtn: "ಪಠ್ಯ ಪರಿಶೀಲಿಸಿ",
+      redictateBtn: "ಮತ್ತೆ ಮಾತನಾಡಿ",
+      deleteClipBtn: "ಕ್ಲಿಪ್ ಅಳಿಸಿ",
+      deletingLabel: "ಅಳಿಸಲಾಗುತ್ತಿದೆ...",
+      confirmDeleteClip: "ಈ ಆಡಿಯೋ ಕ್ಲಿಪ್ ಅನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?",
+      recoveredReviewNote:
+        "ಮರುಪಡೆದ ದಾಖಲೆಗಳು ಉಳಿಸುವ ಮೊದಲು ಪರಿಶೀಲನೆಗೆ ಹೋಗುತ್ತವೆ.",
+      duplicatePreventedNote:
+        "ಈಗಾಗಲೇ ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ — ನಕಲು ಪ್ರಯತ್ನವನ್ನು ತಡೆಯಲಾಗಿದೆ.",
+      stateLabels: {
+        pending_offline: "ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ಕಾಯುತ್ತಿದೆ",
+        ready_for_retry: "ಸಿದ್ಧವಾಗಿದೆ",
+        uploading: "ಸರ್ವರ್‌ಗೆ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...",
+        manual_transcript_required: "ಕೇಳಿ ಟೈಪ್ ಮಾಡಿ",
+        failed: "ಪ್ರಯತ್ನ ವಿಫಲವಾಗಿದೆ — ಕೇಳಿ ಟೈಪ್ ಮಾಡಿ",
+      },
+    },
+    receiptShare: {
+      nativeShareBtn: "ರಶೀದಿ ಹಂಚಿಕೊಳ್ಳಿ",
+      downloadReceiptBtn: "ಡೌನ್‌ಲೋಡ್ (.txt)",
+      shareCancelledOrFailedNotice:
+        "ಹಂಚಿಕೊಳ್ಳುವುದು ರದ್ದಾಗಿದೆ. ನಿಮ್ಮ ರಶೀದಿ ಸುರಕ್ಷಿತವಾಗಿದೆ — ನಕಲಿಸಿ ಅಥವಾ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+      downloadedNotice: "ರಶೀದಿ ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.",
+      noVerifiedBadgeDisclaimer:
+        "ಕಾರ್ಮಿಕರು ದಾಖಲಿಸಿದ ವೈಯಕ್ತಿಕ ಸಾರಾಂಶ — ಗುತ್ತಿಗೆದಾರರ ಪ್ರಮಾಣೀಕೃತ ಮುದ್ರೆಯಲ್ಲ.",
+    },
+    privacyControls: {
+      clearLocalCacheQueueBtn: "ಸ್ಥಳೀಯ ಆಡಿಯೋ & ಕ್ಯಾಶ್ ತೆರವುಗೊಳಿಸಿ",
+      confirmClearLocalMsg:
+        "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿರುವ ಪೆಂಡಿಂಗ್ ಆಡಿಯೋ ಮತ್ತು ಕ್ಯಾಶ್ ಅಳಿಸಬೇಕೇ? ಸರ್ವರ್ ದಾಖಲೆಗಳು ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.",
+      clearedLocalSuccess:
+        "ಸ್ಥಳೀಯ ಪೆಂಡಿಂಗ್ ಆಡಿಯೋ ಮತ್ತು ಅಪ್ಲಿಕೇಶನ್ ಕ್ಯಾಶ್ ಅಳಿಸಲಾಗಿದೆ.",
+      retentionPolicyHeading: "ಆಡಿಯೋ ಸಂಗ್ರಹಣೆ ಮತ್ತು ಗೌಪ್ಯತೆ",
+      retentionPolicyDetails:
+        "ಅನುಮತಿಯೊಂದಿಗೆ ಉಳಿಸಿದ ಆಡಿಯೋ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ 7 ದಿನಗಳವರೆಗೆ ಮಾತ್ರ ಇರುತ್ತದೆ; ಅಳಿಸಿದ ನಂತರ ಶಾಶ್ವತವಾಗಿ ತೆಗೆಯಲಾಗುತ್ತದೆ.",
+      volumeLimitsNote:
+        "ಸರ್ವರ್ ಲೆಕ್ಕಗಳು ಡಾಕರ್ ವಾಲ್ಯೂಮ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.",
+    },
+    labels: {
+      saveVoiceTranscriptLabel: "ಧ್ವನಿ ಪಠ್ಯವನ್ನು ಉಳಿಸಿ",
+      minutesUnit: "ನಿಮಿಷ",
+    },
+  },
+
+  "ml-IN": {
+    connectivity: {
+      offlineTitle: "ഇന്റർനെറ്റ് ഇല്ല — ലെഡ്ജർ സമന്വയം നിർത്തിവെച്ചു",
+      offlineBody:
+        "നിങ്ങൾക്ക് സ്ക്രീനുകൾ പരിശോധിക്കാം അല്ലെങ്കിൽ വോയ്സ് ക്ലിപ്പ് ലോക്കൽ പെൻഡിംഗ് ലിസ്റ്റിൽ സേവ് ചെയ്യാം. ഇന്റർനെറ്റ് വരുമ്പോൾ സെർവറിലേക്ക് മാറ്റാം.",
+      onlineRestoredTitle: "കണക്ഷൻ പുനഃസ്ഥാപിച്ചു",
+      firstVisitStorageNote:
+        "പാസ്ബുക്ക് സ്ക്രീനുകൾ ലോക്കലായി സൂക്ഷിക്കുന്നു. സ്ഥിരീകരിച്ച കണക്കുകൾ സെർവർ ഡാറ്റാബേസിൽ ഉണ്ടാകും.",
+    },
+    recorder: {
+      recordClipBtn: "പെൻഡിംഗ് ഓഡിയോ റെക്കോർഡ് ചെയ്യുക",
+      stopRecordingBtn: "റെക്കോർഡിംഗ് നിർത്തുക",
+      cancelRecordingBtn: "റെക്കോർഡിംഗ് റദ്ദാക്കുക",
+      echoNoiseNote:
+        "ശബ്ദമുള്ള അന്തരീക്ഷത്തിൽ മൈക്കിനടുത്ത് സംസാരിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.",
+      micPermissionDenied:
+        "മൈക്രോഫോൺ അനുമതി നിഷേധിച്ചു. ബ്രൗസർ ക്രമീകരണത്തിൽ അനുമതി നൽകുക.",
+      recorderUnsupported:
+        "ഈ ബ്രൗസറിൽ ഓഡിയോ റെക്കോർഡിംഗ് പിന്തുണയില്ല.",
+      limitReachedNote:
+        "മെമ്മറി ലാഭിക്കാൻ 60 സെക്കൻഡ് / 5 MiB പരിധിയിൽ റെക്കോർഡിംഗ് നിർത്തി.",
+      consentHeading: "ഈ ഓഡിയോ ക്ലിപ്പ് നിങ്ങളുടെ ഫോണിൽ സൂക്ഷിക്കണോ?",
+      consentBody:
+        "ഈ ഓഡിയോ നിങ്ങളുടെ ബ്രൗസറിൽ മാത്രമേ ഉണ്ടാകൂ (സ്ഥിരീകരിച്ച വരുമാനമല്ല). 7 ദിവസം വരെ അല്ലെങ്കിൽ നിങ്ങൾ ഒഴിവാക്കുന്നത് വരെ ഉണ്ടാകും.",
+      consentSaveBtn: "പെൻഡിംഗ് ലിസ്റ്റിൽ സേവ് ചെയ്യുക",
+      consentDiscardBtn: "ഓഡിയോ ഒഴിവാക്കുക",
+      retentionPolicyBadge: "7-ദിവസത്തെ ലോക്കൽ സൂക്ഷിപ്പ് · എപ്പോഴും ഒഴിവാക്കാം",
+    },
+    pendingQueue: {
+      sectionHeading: "പെൻഡിംഗ് ഓഡിയോ ലിസ്റ്റ്",
+      pendingBadge: "പെൻഡിംഗ് എൻട്രി — ഇതുവരെ അക്കൗണ്ടിൽ ചേർത്തിട്ടില്ല",
+      emptyQueueNote: "ഈ ഉപകരണത്തിൽ പെൻഡിംഗ് ഓഡിയോ ക്ലിപ്പുകളൊന്നുമില്ല.",
+      freeStoragePrefix: "ഒഴിഞ്ഞ സ്ഥലം:",
+      keylessUploadLimitationNotice:
+        "കീലസ്സ് രീതിയിൽ ഓഡിയോ നേരിട്ട് ടെക്സ്റ്റാക്കാൻ കഴിയില്ല. കേട്ടുനോക്കി താഴെ ടൈപ്പ് ചെയ്യുക അല്ലെങ്കിൽ വീണ്ടും സംസാരിക്കുക.",
+      playClipBtn: "കേൾക്കൂ",
+      retryUploadBtn: "സെർവർ ശ്രമം",
+      typeTranscriptBtn: "ടെക്സ്റ്റ് ടൈപ്പ് ചെയ്യുക",
+      submitTypedTranscriptBtn: "ടെക്സ്റ്റ് പരിശോധിക്കുക",
+      redictateBtn: "വീണ്ടും സംസാരിക്കുക",
+      deleteClipBtn: "ക്ലിപ്പ് ഒഴിവാക്കുക",
+      deletingLabel: "ഒഴിവാക്കുന്നു...",
+      confirmDeleteClip: "ഈ ഓഡിയോ ക്ലിപ്പ് പൂർണ്ണമായി ഒഴിവാക്കണോ?",
+      recoveredReviewNote:
+        "വീണ്ടെടുത്ത രേഖകൾ സേവ് ചെയ്യുന്നതിന് മുമ്പ് പരിശോധനയ്ക്കായി നൽകും.",
+      duplicatePreventedNote:
+        "ഇതിനകം പ്രോസസിംഗിലാണ് — ആവർത്തിച്ചുള്ള ശ്രമം ഒഴിവാക്കി.",
+      stateLabels: {
+        pending_offline: "ഓഫ്‌ലൈനിൽ കാത്തിരിക്കുന്നു",
+        ready_for_retry: "തയ്യാറാണ്",
+        uploading: "സെർവറിലേക്ക് അയക്കുന്നു...",
+        manual_transcript_required: "കേട്ട് ടൈപ്പ് ചെയ്യുക",
+        failed: "ശ്രമം പരാജയപ്പെട്ടു — കേട്ട് ടൈപ്പ് ചെയ്യുക",
+      },
+    },
+    receiptShare: {
+      nativeShareBtn: "രസീത് പങ്കിടുക",
+      downloadReceiptBtn: "ഡൗൺലോഡ് (.txt)",
+      shareCancelledOrFailedNotice:
+        "പങ്കിടൽ റദ്ദാക്കി. നിങ്ങളുടെ രസീത് സുരക്ഷിതമാണ് — കോപ്പി ചെയ്യുകയോ ഡൗൺലോഡ് ചെയ്യുകയോ ചെയ്യാം.",
+      downloadedNotice: "രസീത് നിങ്ങളുടെ ഫോണിൽ ഡൗൺലോഡ് ചെയ്തു.",
+      noVerifiedBadgeDisclaimer:
+        "തൊഴിലാളി നൽകിയ വ്യക്തിഗത സംഗ്രഹം — കോൺട്രാക്ടർ അംഗീകരിച്ച മുദ്രയല്ല.",
+    },
+    privacyControls: {
+      clearLocalCacheQueueBtn: "ലോക്കൽ ഓഡിയോയും കാഷും മായ്ക്കുക",
+      confirmClearLocalMsg:
+        "ഈ ബ്രൗസറിലെ പെൻഡിംഗ് ഓഡിയോയും കാഷും ഒഴിവാക്കണോ? സെർവറിലെ വിവരങ്ങൾ സുരക്ഷിതമായിരിക്കും.",
+      clearedLocalSuccess:
+        "ലോക്കൽ പെൻഡിംഗ് ഓഡിയോയും ആപ്പ് കാഷും ഒഴിവാക്കി.",
+      retentionPolicyHeading: "ഓഡിയോ സൂക്ഷിപ്പും സ്വകാര്യതയും",
+      retentionPolicyDetails:
+        "അനുമതിയോടെ സൂക്ഷിച്ച ഓഡിയോ ബ്രൗസറിൽ പരമാവധി 7 ദിവസം മാത്രമേ ഉണ്ടാകൂ; ഒഴിവാക്കിയാൽ പൂർണ്ണമായും മായും.",
+      volumeLimitsNote:
+        "സെർവർ വിവരങ്ങൾ ഡോക്കർ വോളിയത്തിൽ സുരക്ഷിതമായിരിക്കും.",
+    },
+    labels: {
+      saveVoiceTranscriptLabel: "ശബ്ദ ടെക്സ്റ്റ് സേവ് ചെയ്യുക",
+      minutesUnit: "മിനിറ്റ്",
+    },
+  },
 };
 
 export function getResilienceCopy(locale: SupportedLocale): ResilienceCopy {
