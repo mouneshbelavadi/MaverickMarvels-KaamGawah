@@ -1,0 +1,2868 @@
+"""Keyless deterministic multilingual transcript parser for KaamGawah — Bolti Passbook.
+
+Supports `hi-IN` (Hindi Devanagari + Romanized Hinglish), `ta-IN` (Tamil script
++ Romanized Tanglish, provisional per ADR-011), and `en-IN` (Indian English)
+without external network calls, API keys, or ledger mutations.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from app.database import get_connection
+from app.errors import ApiError
+from app.schemas_ledger import (
+    ConfirmedOperation,
+    DeliveryClassifiedOp,
+    DiscrepancyNotedOp,
+    ExpenseRecordedOp,
+    LocalizedTextDTO,
+    OrderCreatedOp,
+    OrderReconciliationSummary,
+    PaymentReceivedOp,
+    PaymentRefundedOp,
+    ProgressAddedOp,
+    QueryAnswerDTO,
+    UNIT_SYNONYMS,
+    VoiceParseRequest,
+    VoiceParseResponse,
+    WorkTimeRecordedOp,
+)
+from app.services.clock import Clock, resolve_weekday_ist
+from app.services.money import (
+    MAX_ORDER_TOTAL_PAISE,
+    MAX_QUANTITY,
+    MAX_RATE_PAISE,
+    format_inr_paise,
+    parse_rupees_to_paise,
+)
+from app.services.reconciliation import compute_order_reconciliation
+
+# ---------------------------------------------------------------------------
+# Digit & Spoken-Number Normalization Tables
+# ---------------------------------------------------------------------------
+
+_DIGIT_TRANSLATION = str.maketrans(
+    "".join(chr(0x0966 + i) for i in range(10)) + "".join(chr(0x0BE6 + i) for i in range(10)),
+    "0123456789" * 2,
+)
+
+# Script-aware boundaries: never rely on ASCII `\b` next to Devanagari/Tamil combining marks.
+_BOUNDARY_LEFT = r"(?<![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF])"
+_BOUNDARY_RIGHT = r"(?![A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF])"
+
+
+def _build_number_word_map() -> dict[str, int]:
+    """Build deterministic spoken number word lookup across EN, HI/Hinglish, and TA/Tanglish."""
+    words: dict[str, int] = {
+        # English
+        "zero": 0,
+        "one": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+        "five": 5,
+        "six": 6,
+        "seven": 7,
+        "eight": 8,
+        "nine": 9,
+        "ten": 10,
+        "eleven": 11,
+        "twelve": 12,
+        "thirteen": 13,
+        "fourteen": 14,
+        "fifteen": 15,
+        "sixteen": 16,
+        "seventeen": 17,
+        "eighteen": 18,
+        "nineteen": 19,
+        "twenty": 20,
+        "thirty": 30,
+        "forty": 40,
+        "fourty": 40,
+        "fifty": 50,
+        "sixty": 60,
+        "seventy": 70,
+        "eighty": 80,
+        "ninety": 90,
+        "hundred": 100,
+        "thousand": 1000,
+        "lakh": 100000,
+    }
+
+    # Hindi/Hinglish + Devanagari 1..99 and multipliers
+    hi_entries: dict[int, tuple[str, ...]] = {
+        0: ("shunya", "शून्य"),
+        1: ("ek", "एक"),
+        2: ("do", "दो"),
+        3: ("teen", "तीन"),
+        4: ("char", "chaar", "चार"),
+        5: ("paanch", "panch", "पांच", "पाँच"),
+        6: ("chhe", "chhah", "che", "छह", "छे"),
+        7: ("saat", "sat", "सात"),
+        8: ("aath", "ath", "आठ"),
+        9: ("nau", "नौ"),
+        10: ("das", "दस"),
+        11: ("gyarah", "ग्यारह"),
+        12: ("barah", "baarah", "बारह"),
+        13: ("terah", "तेरह"),
+        14: ("chaudah", "चौदह"),
+        15: ("pandrah", "पंद्रह", "पन्द्रह"),
+        16: ("solah", "सोलह"),
+        17: ("satrah", "सत्रह"),
+        18: ("atharah", "attharah", "अठारह", "अट्ठारह"),
+        19: ("unnis", "उन्नीस"),
+        20: ("bees", "bis", "बीस"),
+        21: ("ikkis", "इक्कीस"),
+        22: ("bais", "baais", "बाईस"),
+        23: ("teis", "तेईस"),
+        24: ("chaubis", "चौबीस"),
+        25: ("pachis", "pachchis", "पच्चीस"),
+        26: ("chhabbis", "छब्बीस"),
+        27: ("sattais", "सत्ताईस"),
+        28: ("atthais", "अट्ठाईस"),
+        29: ("untis", "उनतीस"),
+        30: ("tees", "tis", "तीस"),
+        31: ("iktis", "इकतीस"),
+        32: ("battis", "बत्तीस"),
+        33: ("taintis", "तैंतीस"),
+        34: ("chautis", "chauntis", "चौंतीस"),
+        35: ("paintis", "paintees", "पैंतीस", "पैतीस"),
+        36: ("chhattis", "छत्तीस"),
+        37: ("saintis", "सैंतीस"),
+        38: ("adtis", "artis", "अड़तीस"),
+        39: ("untalis", "उनतालीस"),
+        40: ("chalis", "chaalis", "चालीस"),
+        41: ("iktalis", "इकतालीस"),
+        42: ("bayalis", "बयालीस"),
+        43: ("taintalis", "तैंतालीस"),
+        44: ("chauwalis", "चवालीस"),
+        45: ("paintalis", "पैंतालीस"),
+        46: ("chhiyalis", "छियालीस"),
+        47: ("saintalis", "सैंतालीस"),
+        48: ("adtalis", "अड़तालीस"),
+        49: ("unchas", "उनचास"),
+        50: ("pachas", "pachaas", "पचास"),
+        51: ("ikyawan", "इक्यावन"),
+        52: ("bawan", "बावन"),
+        53: ("tirpan", "तिरेपन"),
+        54: ("chauwan", "चौवन"),
+        55: ("pachpan", "पचपन"),
+        56: ("chhappan", "छप्पन"),
+        57: ("sattawan", "सत्तावन"),
+        58: ("atthawan", "अट्ठावन"),
+        59: ("unsath", "उनसठ"),
+        60: ("saath", "sath", "साठ"),
+        61: ("iksath", "इकसठ"),
+        62: ("basath", "बासठ"),
+        63: ("tirsath", "तिरसठ"),
+        64: ("chausath", "चौंसठ"),
+        65: ("painsath", "painsat", "पैंसठ"),
+        66: ("chhiyasath", "छियासठ"),
+        67: ("sadsath", "sarsath", "सड़सठ"),
+        68: ("adsath", "अड़सठ"),
+        69: ("unhattar", "उनहत्तर"),
+        70: ("sattar", "सत्तर"),
+        71: ("ikhattar", "इकहत्तर"),
+        72: ("bahattar", "बहत्तर"),
+        73: ("tihattar", "तिहत्तर"),
+        74: ("chauhattar", "चौहत्तर"),
+        75: ("pachhattar", "पचहत्तर"),
+        76: ("chihattar", "छहत्तर"),
+        77: ("sathattar", "सतहत्तर"),
+        78: ("athhattar", "अठहत्तर"),
+        79: ("unasi", "उनासी"),
+        80: ("assi", "अस्सी"),
+        81: ("ikyasi", "इक्यासी"),
+        82: ("bayasi", "बयासी"),
+        83: ("tirasi", "तिरासी"),
+        84: ("chaurasi", "चौरासी"),
+        85: ("pachasi", "पचासी"),
+        86: ("chhiyasi", "छियासी"),
+        87: ("sattasi", "सत्तासी"),
+        88: ("atthasi", "अट्ठासी"),
+        89: ("nawasi", "नवासी"),
+        90: ("nabbe", "नब्बे"),
+        91: ("ikyanwe", "इक्यानवे"),
+        92: ("banwe", "बानवे"),
+        93: ("tiranwe", "तिरानवे"),
+        94: ("chauranwe", "चौरानवे"),
+        95: ("pachanwe", "पचानवे"),
+        96: ("chhiyanwe", "छियानवे"),
+        97: ("sattanwe", "सत्तानवे"),
+        98: ("atthanwe", "अट्ठानवे"),
+        99: ("ninyanwe", "निन्यानवे"),
+        100: ("sau", "सौ"),
+        1000: ("hazaar", "hazar", "हज़ार", "हजार"),
+        100000: ("lakh", "लाख"),
+    }
+    for val, forms in hi_entries.items():
+        for form in forms:
+            words[form] = val
+
+    # Tamil & Tanglish base numbers + compositional 21..99
+    ta_entries: dict[int, tuple[str, ...]] = {
+        0: ("poojiyam", "பூஜ்யம்"),
+        1: ("onru", "onnu", "ஒன்று", "ஒண்ணு"),
+        2: ("irandu", "rendu", "இரண்டு", "ரெண்டு"),
+        3: ("moondru", "moonu", "மூன்று", "மூணு"),
+        4: ("naangu", "naalu", "நான்கு", "நாலு"),
+        5: ("ainthu", "anju", "ஐந்து", "அஞ்சு"),
+        6: ("aaru", "ஆறு"),
+        7: ("ezhu", "yelu", "ஏழு"),
+        8: ("ettu", "எட்டு"),
+        9: ("onbathu", "ombathu", "ஒன்பது"),
+        10: ("pathu", "பத்து"),
+        11: ("pathinonru", "padhinonru", "பதினொன்று", "பதினொண்ணு"),
+        12: ("pannirendu", "pannendu", "பன்னிரண்டு", "பன்னெண்டு"),
+        13: ("pathinmoondru", "pathimoonu", "பதிமூன்று", "பதிமூணு"),
+        14: ("pathinaangu", "pathinalu", "பதிநான்கு", "பதினாலு"),
+        15: ("pathinainthu", "pathinanju", "பதினைந்து", "பதினஞ்சு"),
+        16: ("pathinaaru", "பதினாறு"),
+        17: ("pathinezhu", "பதினேழு"),
+        18: ("pathinettu", "பதினெட்டு"),
+        19: ("pathonbathu", "பத்தொன்பது"),
+        20: ("irupathu", "iruvathu", "இருபது"),
+        30: ("muppathu", "முப்பது"),
+        40: ("narpathu", "naapathu", "நாற்பது"),
+        50: ("aimpathu", "ambathu", "ஐம்பது"),
+        60: ("arupathu", "aruvathu", "அறுபது"),
+        70: ("ezhupathu", "eluvathu", "எழுபது"),
+        80: ("enpathu", "embathu", "எண்பது"),
+        90: ("thonnooru", "தொண்ணூறு"),
+        100: ("nooru", "noorru", "noothi", "நூறு", "நூற்று", "நூத்தி"),
+        200: ("irunooru", "irunoorru", "இருநூறு", "இருநூற்று"),
+        300: ("munnooru", "munnoorru", "முன்னூறு", "முன்னூற்று"),
+        400: ("naanooru", "naanoorru", "நானூறு", "நானூற்று"),
+        500: ("ainnooru", "ainnoorru", "ஐந்நூறு", "ஐந்நூற்று"),
+        600: ("aranooru", "aranoorru", "அறுநூறு", "அறுநூற்று"),
+        700: ("ezhunooru", "ezhunoorru", "எழுநூறு", "எழுநூற்று"),
+        800: ("ennooru", "ennoorru", "எண்ணூறு", "எண்ணூற்று"),
+        900: ("thollayiram", "thollayirathu", "தொள்ளாயிரம்", "தொள்ளாயிரத்து"),
+        1000: ("aayiram", "aayirathu", "ஆயிரம்", "ஆயிரத்து"),
+        2000: ("rendayiram", "irandayiram", "ரெண்டாயிரம்", "இரண்டாயிரம்"),
+    }
+    for val, forms in ta_entries.items():
+        for form in forms:
+            words[form] = val
+
+    # Joined Tamil script & Tanglish compounds for 21..99 (e.g. முப்பத்தைந்து -> 35)
+    ta_script_tens: dict[int, tuple[str, ...]] = {
+        20: ("இருபத்த", "இருபத்தி", "இருபத்து"),
+        30: ("முப்பத்த", "முப்பத்தி", "முப்பத்து"),
+        40: ("நாற்பத்த", "நாற்பத்தி", "நாற்பத்து"),
+        50: ("ஐம்பத்த", "ஐம்பத்தி", "ஐம்பத்து"),
+        60: ("அறுபத்த", "அறுபத்தி", "அறுபத்து"),
+        70: ("எழுபத்த", "எழுபத்தி", "எழுபத்து"),
+        80: ("எண்பத்த", "எண்பத்தி", "எண்பத்து"),
+        90: ("தொண்ணூற்ற", "தொண்ணூற்றி", "தொண்ணூற்று"),
+    }
+    ta_script_units_joined: dict[int, tuple[str, ...]] = {
+        1: ("ொன்று", "ொண்ணு", "ஒன்று", "ஒண்ணு"),
+        2: ("ிரண்டு", "ெண்டு", "இரண்டு", "ரெண்டு"),
+        3: ("ுன்று", "ூன்று", "மூன்று", "மூணு"),
+        4: ("ிநான்கு", "நான்கு", "நாலு"),
+        5: ("ைந்து", "ஞ்சு", "ஐந்து", "அஞ்சு"),
+        6: ("ாறு", "ஆறு"),
+        7: ("ேழு", "ஏழு"),
+        8: ("ெட்டு", "எட்டு"),
+        9: ("ொன்பது", "ஒன்பது"),
+    }
+    for ten_val, ten_stems in ta_script_tens.items():
+        for stem in ten_stems:
+            for unit_val, u_suffixes in ta_script_units_joined.items():
+                for suf in u_suffixes:
+                    # Vowel-initial Tamil suffixes attach cleanly only to virama-elided stem
+                    if suf[0] in ("ொ", "ி", "ு", "ூ", "ை", "ா", "ே", "ெ"):
+                        if stem.endswith(("த்த", "ற்ற")):
+                            words[stem[:-1] + "த்"[:-1] + suf] = ten_val + unit_val
+                            words[stem + suf] = ten_val + unit_val
+                    else:
+                        words[stem + suf] = ten_val + unit_val
+
+    # Explicit common Tamil script elided compounds for 100% reliability
+    explicit_ta_compounds: dict[str, int] = {
+        "இருபத்தொன்று": 21,
+        "இருபத்திரண்டு": 22,
+        "இருபத்துமூன்று": 23,
+        "இருபத்திநான்கு": 24,
+        "இருபத்தைந்து": 25,
+        "இருபத்தாறு": 26,
+        "இருபத்தேழு": 27,
+        "இருபத்தெட்டு": 28,
+        "இருபத்தொன்பது": 29,
+        "முப்பத்தொன்று": 31,
+        "முப்பத்திரண்டு": 32,
+        "முப்பத்துமூன்று": 33,
+        "முப்பத்திநான்கு": 34,
+        "முப்பத்தைந்து": 35,
+        "முப்பத்தாறு": 36,
+        "முப்பத்தேழு": 37,
+        "முப்பத்தெட்டு": 38,
+        "முப்பத்தொன்பது": 39,
+        "நாற்பத்தொன்று": 41,
+        "நாற்பத்திரண்டு": 42,
+        "நாற்பத்துமூன்று": 43,
+        "நாற்பத்திநான்கு": 44,
+        "நாற்பத்தைந்து": 45,
+        "நாற்பத்தாறு": 46,
+        "நாற்பத்தேழு": 47,
+        "நாற்பத்தெட்டு": 48,
+        "நாற்பத்தொன்பது": 49,
+        "ஐம்பத்தொன்று": 51,
+        "ஐம்பத்திரண்டு": 52,
+        "ஐம்பத்துமூன்று": 53,
+        "ஐம்பத்திநான்கு": 54,
+        "ஐம்பத்தைந்து": 55,
+        "ஐம்பத்தாறு": 56,
+        "ஐம்பத்தேழு": 57,
+        "ஐம்பத்தெட்டு": 58,
+        "ஐம்பத்தொன்பது": 59,
+        "அறுபத்தொன்று": 61,
+        "அறுபத்திரண்டு": 62,
+        "அறுபத்துமூன்று": 63,
+        "அறுபத்திநான்கு": 64,
+        "அறுபத்தைந்து": 65,
+        "அறுபத்தாறு": 66,
+        "அறுபத்தேழு": 67,
+        "அறுபத்தெட்டு": 68,
+        "அறுபத்தொன்பது": 69,
+        "எழுபத்தொன்று": 71,
+        "எழுபத்திரண்டு": 72,
+        "எழுபத்துமூன்று": 73,
+        "எழுபத்திநான்கு": 74,
+        "எழுபத்தைந்து": 75,
+        "எழுபத்தாறு": 76,
+        "எழுபத்தேழு": 77,
+        "எழுபத்தெட்டு": 78,
+        "எழுபத்தொன்பது": 79,
+        "எண்பத்தொன்று": 81,
+        "எண்பத்திரண்டு": 82,
+        "எண்பத்துமூன்று": 83,
+        "எண்பத்திநான்கு": 84,
+        "எண்பத்தைந்து": 85,
+        "எண்பத்தாறு": 86,
+        "எண்பத்தேழு": 87,
+        "எண்பத்தெட்டு": 88,
+        "எண்பத்தொன்பது": 89,
+        "தொண்ணூற்றொன்று": 91,
+        "தொண்ணூற்றிரண்டு": 92,
+        "தொண்ணூற்றுமூன்று": 93,
+        "தொண்ணூற்றிநான்கு": 94,
+        "தொண்ணூற்றைந்து": 95,
+        "தொண்ணூற்றாறு": 96,
+        "தொண்ணூற்றேழு": 97,
+        "தொண்ணூற்றெட்டு": 98,
+        "தொண்ணூற்றொன்பது": 99,
+        "நூற்றைம்பது": 150,
+    }
+    words.update(explicit_ta_compounds)
+
+    tanglish_tens: dict[int, tuple[str, ...]] = {
+        20: ("irupath", "irupathi", "irupathu", "iruvath", "iruvathi"),
+        30: ("muppath", "muppathi", "muppathu"),
+        40: ("narpath", "narpathi", "narpathu", "naapath", "naapathi"),
+        50: ("aimpath", "aimpathi", "aimpathu", "ambath", "ambathi"),
+        60: ("arupath", "arupathi", "arupathu", "aruvath", "aruvathi"),
+        70: ("ezhupath", "ezhupathi", "ezhupathu", "elupath", "elupathi"),
+        80: ("enpath", "enpathi", "enpathu", "embath", "embathi"),
+        90: ("thonnoor", "thonnooru", "thonnoothi"),
+    }
+    tanglish_units: dict[int, tuple[str, ...]] = {
+        1: ("onru", "onnu"),
+        2: ("irandu", "rendu"),
+        3: ("moondru", "moonu"),
+        4: ("naangu", "naalu"),
+        5: ("ainthu", "anju"),
+        6: ("aaru",),
+        7: ("ezhu", "yelu"),
+        8: ("ettu",),
+        9: ("onbathu", "ombathu"),
+    }
+    for ten_val, stems in tanglish_tens.items():
+        for stem in stems:
+            for unit_val, u_forms in tanglish_units.items():
+                for uf in u_forms:
+                    words[stem + uf] = ten_val + unit_val
+
+    return words
+
+
+_NUMBER_WORDS: dict[str, int] = _build_number_word_map()
+_MULTIPLIER_WORDS: frozenset[str] = frozenset(
+    {
+        "sau",
+        "सौ",
+        "hundred",
+        "nooru",
+        "noorru",
+        "noothi",
+        "நூறு",
+        "நூற்று",
+        "நூத்தி",
+        "hazaar",
+        "hazar",
+        "हज़ार",
+        "हजार",
+        "thousand",
+        "aayiram",
+        "aayirathu",
+        "ஆயிரம்",
+        "ஆயிரத்து",
+        "lakh",
+        "लाख",
+    }
+)
+_DO_NEXT_UNITS: frozenset[str] = _MULTIPLIER_WORDS | frozenset(
+    {
+        "jodi",
+        "jode",
+        "pair",
+        "pairs",
+        "piece",
+        "pieces",
+        "pcs",
+        "pc",
+        "nag",
+        "dozen",
+        "dozens",
+        "darjan",
+        "bundle",
+        "bundles",
+        "rupaye",
+        "rupaya",
+        "rupee",
+        "rupees",
+        "rs",
+        "rubai",
+        "ghanta",
+        "ghante",
+        "hour",
+        "hours",
+        "minute",
+        "minutes",
+        "min",
+        "din",
+        "day",
+        "days",
+        "जोड़ी",
+        "जोड़े",
+        "पीस",
+        "नग",
+        "रुपये",
+        "रुपया",
+        "घंटे",
+        "घंटा",
+        "मिनट",
+    }
+)
+_DO_PREV_BLOCKERS: frozenset[str] = frozenset(
+    {
+        "de",
+        "kar",
+        "bata",
+        "save",
+        "confirm",
+        "likh",
+        "bhej",
+        "rakh",
+        "chhod",
+        "daal",
+        "what",
+        "how",
+        "when",
+        "where",
+        "why",
+        "you",
+        "i",
+        "we",
+        "they",
+        "to",
+    }
+)
+_ONE_NEXT_UNITS: frozenset[str] = _MULTIPLIER_WORDS | frozenset(
+    {
+        "rupaye",
+        "rupaya",
+        "rupee",
+        "rupees",
+        "rs",
+        "rubai",
+        "ghanta",
+        "ghante",
+        "hour",
+        "hours",
+        "minute",
+        "minutes",
+        "रुपये",
+        "रुपया",
+        "घंटे",
+        "घंटा",
+        "मिनट",
+    }
+)
+
+
+def _split_token_affixes(token: str) -> tuple[str, str, str]:
+    """Separate leading/trailing punctuation from a whitespace-delimited token."""
+    m = re.match(r'^([₹(\[{"\'“‘]*)(.*?)([,.;:!?)\]}"\'”’]*)$', token)
+    if m is None:
+        return "", token, ""
+    return m.group(1), m.group(2), m.group(3)
+
+
+def _expand_hyphenated_numbers(tokens: list[str]) -> list[str]:
+    """Expand hyphenated compound number words such as `thirty-five` into `thirty`, `five`."""
+    expanded: list[str] = []
+    for tok in tokens:
+        lead, core, trail = _split_token_affixes(tok)
+        if "-" in core and not any(ch.isdigit() for ch in core):
+            parts = [p for p in core.split("-") if p]
+            if len(parts) >= 2 and all(p.lower() in _NUMBER_WORDS for p in parts):
+                for idx, part in enumerate(parts):
+                    p_lead = lead if idx == 0 else ""
+                    p_trail = trail if idx == len(parts) - 1 else ""
+                    expanded.append(f"{p_lead}{part}{p_trail}")
+                continue
+        expanded.append(tok)
+    return expanded
+
+
+def _is_contextual_number_word(
+    core_low: str,
+    prev_core: str | None,
+    next_core: str | None,
+    current_acc: int,
+    has_active: bool,
+) -> bool:
+    """Guard ambiguous tokens `do`, `ek`, `एक`, `one` against non-numeric grammar uses."""
+    if core_low not in _NUMBER_WORDS:
+        return False
+    if core_low == "do":
+        if prev_core in _DO_PREV_BLOCKERS:
+            return False
+        return next_core in _DO_NEXT_UNITS
+    if core_low in {"ek", "एक", "one"}:
+        if has_active and (current_acc % 100) in {20, 30, 40, 50, 60, 70, 80, 90}:
+            return True
+        if next_core in _ONE_NEXT_UNITS:
+            return prev_core not in {"per", "prati", "each"}
+        return False
+    return True
+
+
+def _normalize_utterance(text: str) -> str:
+    """Normalize Devanagari/Tamil digits and spoken number words across EN/HI/TA to ASCII digits."""
+    if not text:
+        return ""
+    digit_norm = text.translate(_DIGIT_TRANSLATION)
+    # Normalize space around ₹ when glued to a spoken word (e.g. `₹eighteen` -> `₹18` handled via prefix)
+    raw_tokens = digit_norm.strip().split()
+    tokens = _expand_hyphenated_numbers(raw_tokens)
+
+    parsed_tokens: list[tuple[str, str, str, str]] = []
+    for tok in tokens:
+        lead, core, trail = _split_token_affixes(tok)
+        parsed_tokens.append((lead, core, trail, core.lower()))
+
+    out: list[str] = []
+    has_active = False
+    acc_total = 0
+    acc_current = 0
+    span_lead = ""
+    span_trail = ""
+
+    def _flush_span() -> None:
+        nonlocal has_active, acc_total, acc_current, span_lead, span_trail
+        if has_active:
+            out.append(f"{span_lead}{acc_total + acc_current}{span_trail}")
+            has_active = False
+            acc_total = 0
+            acc_current = 0
+            span_lead = ""
+            span_trail = ""
+
+    idx = 0
+    n = len(parsed_tokens)
+    while idx < n:
+        lead, core, trail, core_low = parsed_tokens[idx]
+        prev_core = parsed_tokens[idx - 1][3] if idx > 0 else None
+        next_core = parsed_tokens[idx + 1][3] if idx + 1 < n else None
+
+        # Handle English `"and"` inside compound numbers (`one hundred and twenty`)
+        if (
+            has_active
+            and core_low == "and"
+            and not lead
+            and not trail
+            and idx + 1 < n
+            and _is_contextual_number_word(
+                next_core or "", core_low, parsed_tokens[idx + 2][3] if idx + 2 < n else None, acc_current, True
+            )
+            and _NUMBER_WORDS[next_core or ""] < 100
+        ):
+            idx += 1
+            continue
+
+        # Handle Hindi `"dedh sau"` (150) / `"dhai sau"` (250)
+        if not has_active and core_low in {"dedh", "dhai", "डेढ़", "ढाई"} and next_core in {"sau", "सौ"}:
+            val = 150 if core_low in {"dedh", "डेढ़"} else 250
+            next_trail = parsed_tokens[idx + 1][2]
+            out.append(f"{lead}{val}{next_trail}")
+            idx += 2
+            continue
+
+        # Handle plain ASCII integer (<100) immediately followed by multiplier word (`5 hazaar`)
+        if (
+            not has_active
+            and core.isdigit()
+            and not trail
+            and 1 <= int(core) <= 99
+            and next_core in _MULTIPLIER_WORDS
+        ):
+            has_active = True
+            acc_total = 0
+            acc_current = int(core)
+            span_lead = lead
+            span_trail = ""
+            idx += 1
+            continue
+
+        if _is_contextual_number_word(core_low, prev_core, next_core, acc_current, has_active):
+            val = _NUMBER_WORDS[core_low]
+            if not has_active:
+                has_active = True
+                acc_total = 0
+                acc_current = 0
+                span_lead = lead
+                span_trail = ""
+
+            if val < 100:
+                if acc_current % 100 == 0 or (
+                    acc_current % 100 in {20, 30, 40, 50, 60, 70, 80, 90} and 1 <= val <= 9
+                ):
+                    acc_current += val
+                else:
+                    _flush_span()
+                    has_active = True
+                    acc_current = val
+                    span_lead = lead
+            elif val in {200, 300, 400, 500, 600, 700, 800, 900}:
+                if acc_current == 0:
+                    acc_current = val
+                else:
+                    _flush_span()
+                    has_active = True
+                    acc_current = val
+                    span_lead = lead
+            elif val == 100:
+                if acc_current == 0:
+                    acc_current = 100
+                elif 1 <= acc_current <= 99:
+                    acc_current *= 100
+                else:
+                    _flush_span()
+                    has_active = True
+                    acc_current = 100
+                    span_lead = lead
+            elif val == 2000:
+                if acc_current > 0:
+                    _flush_span()
+                    has_active = True
+                    span_lead = lead
+                acc_total += 2000
+            elif val in {1000, 100000}:
+                mult = acc_current if acc_current > 0 else 1
+                acc_total += mult * val
+                acc_current = 0
+
+            if trail:
+                span_trail = trail
+                _flush_span()
+            idx += 1
+            continue
+
+        _flush_span()
+        out.append(f"{lead}{core}{trail}")
+        idx += 1
+
+    _flush_span()
+    return " ".join(out)
+
+
+# ---------------------------------------------------------------------------
+# Multilingual Keyword Canonicalization (Devanagari & Tamil -> Uniform Tokens)
+# ---------------------------------------------------------------------------
+
+_SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
+    sorted(
+        (
+            # Hindi multi-word phrases first
+            ("के हिसाब से", "hisab se"),
+            ("हिसाब से", "hisab se"),
+            ("आने वाला कल", "tomorrow"),
+            ("बीता कल", "yesterday"),
+            ("पिछले कल", "yesterday"),
+            ("अब तक", "ab tak"),
+            ("ठीक है", "theek hai"),
+            ("सही है", "sahi hai"),
+            ("सेव करो", "save karo"),
+            ("मत सेव करो", "mat save karo"),
+            ("बंद करो", "band karo"),
+            ("कैंसिल करो", "cancel karo"),
+            ("वापस किया", "wapas diya"),
+            ("वापस दिए", "wapas diya"),
+            ("वापस दिया", "wapas diya"),
+            ("दे दी", "de di"),
+            ("दे दिए", "de di"),
+            ("हो गई", "ho gayi"),
+            ("हो गया", "ho gayi"),
+            ("हिसाब नहीं", "unaccounted"),
+            # Hindi single words
+            ("जोड़ियाँ", "jodi"),
+            ("जोड़ियां", "jodi"),
+            ("जोड़ी", "jodi"),
+            ("जोड़े", "jodi"),
+            ("जोडी", "jodi"),
+            ("जोडे", "jodi"),
+            ("पीसेस", "pieces"),
+            ("पीस", "piece"),
+            ("नग", "nag"),
+            ("दर्जन", "dozen"),
+            ("बंडल", "bundle"),
+            ("रुपये", "rupaye"),
+            ("रुपए", "rupaye"),
+            ("रुपया", "rupaye"),
+            ("पैसे", "paisa"),
+            ("पैसा", "paisa"),
+            ("प्रति", "prati"),
+            ("कुल", "kul"),
+            ("नहीं", "nahi"),
+            ("हाँ", "haan"),
+            ("हां", "haan"),
+            ("छोड़ो", "chhodo"),
+            ("हटाओ", "hatao"),
+            ("रुको", "ruko"),
+            ("आज", "aaj"),
+            ("कल", "kal"),
+            ("सोमवार", "somwar"),
+            ("मंगलवार", "mangalwar"),
+            ("बुधवार", "budhwar"),
+            ("गुरुवार", "guruwar"),
+            ("शुक्रवार", "shukrawar"),
+            ("शनिवार", "shaniwar"),
+            ("रविवार", "ravivar"),
+            ("घंटों", "ghante"),
+            ("घंटे", "ghante"),
+            ("घंटा", "ghanta"),
+            ("मिनट", "minute"),
+            ("सिलाई", "silai"),
+            ("सिलने", "silai"),
+            ("कढ़ाई", "kadhai"),
+            ("कढाई", "kadhai"),
+            ("पैकिंग", "packing"),
+            ("बीडिंग", "beading"),
+            ("मोती", "beading"),
+            ("काम", "kaam"),
+            ("मिली", "mili"),
+            ("मिला", "mila"),
+            ("मिले", "mile"),
+            ("ऑर्डर", "order"),
+            ("ठेकेदार", "thekedar"),
+            ("कंपलीट", "complete"),
+            ("पूरा", "complete"),
+            ("तैयार", "taiyar"),
+            ("बनाई", "banayi"),
+            ("बनाया", "banayi"),
+            ("किया", "kiya"),
+            ("और", "aur"),
+            ("बाकी", "baaki"),
+            ("बाक़ी", "baaki"),
+            ("धागे", "dhage"),
+            ("धागा", "dhaga"),
+            ("सुई", "sui"),
+            ("खर्चा", "kharcha"),
+            ("खर्च", "kharch"),
+            ("हुए", "hue"),
+            ("एडवांस", "advance"),
+            ("अडवांस", "advance"),
+            ("पेशगी", "advance"),
+            ("पेमेंट", "payment"),
+            ("फाइनल", "final"),
+            ("रिफंड", "refund"),
+            ("वापस", "wapas"),
+            ("डिलीवरी", "delivered"),
+            ("भेजी", "delivered"),
+            ("स्वीकृत", "accepted"),
+            ("एक्सेप्ट", "accepted"),
+            ("सही", "sahi"),
+            ("पास", "pass"),
+            ("सुधार", "sudhar"),
+            ("रीवर्क", "rework"),
+            ("करेक्शन", "correction"),
+            ("रिजेक्ट", "reject"),
+            ("खराब", "kharab"),
+            ("कम", "kam"),
+            ("कितना", "kitna"),
+            ("कमाया", "kamaya"),
+            ("कमाई", "kamayi"),
+            ("बकाया", "baaki"),
+            ("लेना", "lena"),
+            ("महीने", "mahine"),
+            ("नया", "new"),
+            ("नई", "new"),
+            ("शायद", "shayed"),
+            ("अच्छा", "accha"),
+            ("मौसम", "mausam"),
+            ("बारिश", "baarish"),
+            ("दर", "rate"),
+            ("बदल", "badal"),
+            # Tamil multi-word phrases first
+            ("மணி நேரம்", "hours"),
+            ("கணக்கு இல்லை", "unaccounted"),
+            ("மணி வேலை", "beading"),
+            ("நூல் செலவு", "nool selavu"),
+            ("நூலுக்கு செலவு", "nool selavu"),
+            ("கன்ஃபர்ம் பண்ணு", "confirm pannu"),
+            ("சேவ் பண்ணு", "save pannu"),
+            # Tamil single words
+            ("ஜோடிகள்", "jodi"),
+            ("ஜோடிக்கு", "jodi"),
+            ("ஜோடி", "jodi"),
+            ("பீஸ்கள்", "pieces"),
+            ("பீஸ்", "piece"),
+            ("உருப்படி", "piece"),
+            ("டஜன்", "dozen"),
+            ("பண்டல்", "bundle"),
+            ("ரூபாய்க்கு", "rubai"),
+            ("ரூபாய்", "rubai"),
+            ("ரூபா", "rubai"),
+            ("ரூ", "rubai"),
+            ("ஒரு", "oru"),
+            ("வீதம்", "per"),
+            ("விகிதம்", "per"),
+            ("மொத்தம்", "motham"),
+            ("இல்லை", "illa"),
+            ("இல்ல", "illa"),
+            ("ஆமாம்", "aamam"),
+            ("ஆமா", "aamam"),
+            ("சரி", "sari"),
+            ("கன்ஃபர்ம்", "confirm"),
+            ("சேவ்", "save"),
+            ("பண்ணு", "pannu"),
+            ("வேண்டாம்", "vendam"),
+            ("ரத்து", "cancel"),
+            ("நிறுத்து", "niruthu"),
+            ("இன்று", "indru"),
+            ("இன்னைக்கு", "indru"),
+            ("நாளைக்கு", "naalai"),
+            ("நாளை", "naalai"),
+            ("நேத்து", "nethu"),
+            ("நேற்று", "nethu"),
+            ("திங்கள்", "monday"),
+            ("செவ்வாய்", "tuesday"),
+            ("புதன்", "wednesday"),
+            ("வியாழன்", "thursday"),
+            ("வெள்ளி", "friday"),
+            ("சனி", "saturday"),
+            ("ஞாயிறு", "sunday"),
+            ("மணி", "hour"),
+            ("நிமிடம்", "minute"),
+            ("நிமிஷம்", "minute"),
+            ("தையல்", "thaiyal"),
+            ("தைக்க", "thaiyal"),
+            ("எம்பிராய்டரி", "embroidery"),
+            ("பேக்கிங்", "packing"),
+            ("பீடிங்", "beading"),
+            ("வேலை", "velai"),
+            ("ஆர்டர்", "order"),
+            ("கிடைத்தது", "vandhadhu"),
+            ("கிடைச்சது", "vandhadhu"),
+            ("வந்தது", "vandhadhu"),
+            ("வந்திருக்கு", "vandhadhu"),
+            ("முடித்தேன்", "mudichiten"),
+            ("முடிச்சிட்டேன்", "mudichiten"),
+            ("முடிந்தது", "mudichiten"),
+            ("முடிச்சேன்", "mudichiten"),
+            ("தயார்", "mudichiten"),
+            ("கொடுத்தேன்", "koduthen"),
+            ("கொடுத்தாச்சு", "koduthen"),
+            ("அனுப்பினேன்", "koduthen"),
+            ("டெலிவரி", "delivered"),
+            ("வாங்கினேன்", "vaanginen"),
+            ("வாங்கியாச்சு", "vaanginen"),
+            ("பெற்றேன்", "vaanginen"),
+            ("செலவானது", "selavu"),
+            ("செலவாச்சு", "selavu"),
+            ("செலவு", "selavu"),
+            ("நூலுக்கு", "nool"),
+            ("நூல்", "nool"),
+            ("ஊசி", "needle"),
+            ("பாக்கி", "baaki"),
+            ("மீதி", "meethi"),
+            ("மேலும்", "more"),
+            ("இன்னும்", "more"),
+            ("அட்வான்ஸ்", "advance"),
+            ("முன்பணம்", "advance"),
+            ("பேமெண்ட்", "payment"),
+            ("பணம்", "payment"),
+            ("திருப்பி", "refund"),
+            ("ஓகே", "ok"),
+            ("பாஸ்", "pass"),
+            ("ஏற்றுக்கொண்டது", "accepted"),
+            ("அக்செப்ட்", "accepted"),
+            ("திருத்தம்", "thirutham"),
+            ("ரீவர்க்", "rework"),
+            ("ரிஜெக்ட்", "reject"),
+            ("நிராகரிப்பு", "reject"),
+            ("பழுது", "reject"),
+            ("குறைவு", "unaccounted"),
+            ("காணவில்லை", "unaccounted"),
+            ("எவ்வளவு", "evvalavu"),
+            ("சம்பாதித்தேன்", "earnings"),
+            ("வருமானம்", "earnings"),
+            ("கணக்கு", "summary"),
+            ("சம்மரி", "summary"),
+            ("மாதம்", "month"),
+            ("மாசம்", "month"),
+            ("புதிய", "new"),
+            ("புது", "new"),
+            ("மற்றும்", "and"),
+            ("மழை", "mazhai"),
+            ("வெயில்", "weather"),
+            ("தெரியல", "theriyala"),
+            ("பரவாயில்லை", "paravala"),
+        ),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    )
+)
+
+_SCRIPT_CANONICAL_DICT: dict[str, str] = dict(_SCRIPT_CANONICAL_MAP)
+_SCRIPT_CANONICAL_RE = re.compile(
+    _BOUNDARY_LEFT
+    + "("
+    + "|".join(re.escape(src) for src, _ in _SCRIPT_CANONICAL_MAP)
+    + ")"
+    + _BOUNDARY_RIGHT
+)
+
+# ---------------------------------------------------------------------------
+# Intent / Slot Patterns
+# ---------------------------------------------------------------------------
+
+_UNIT_KEYS_PATTERN = "|".join(sorted(UNIT_SYNONYMS.keys(), key=len, reverse=True))
+_UNIT_TOKEN_RE = re.compile(rf"\b({_UNIT_KEYS_PATTERN})\b", re.IGNORECASE)
+
+_WEEKDAY_PATTERN = re.compile(
+    r"\b("
+    r"monday|mon|somwar|somvaar|"
+    r"tuesday|tue|tues|mangalwar|mangalvaar|"
+    r"wednesday|wed|budhwar|budhvaar|"
+    r"thursday|thu|thur|thurs|guruwar|guruvaar|brihaspatiwar|virwar|"
+    r"friday|fri|shukrawar|shukravaar|"
+    r"saturday|sat|shaniwar|shanivaar|"
+    r"sunday|sun|ravivar|ravivaar|itwar|itvaar"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_SELF_CORRECTION_PAIR_RE = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)\s*(?:nahi|nahin|na|not|illa|illai|wrong|galat|instead|badal)\s*,?\s*"
+    r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)"
+    r"(?:\s*([A-Za-z]+))?",
+    re.IGNORECASE,
+)
+_SELF_CORRECTION_HEAD_RE = re.compile(
+    r"^(?:nahi|nahin|na|no|not|illa|illai|wrong|galat|change\s+to|make\s+it|badlo)\s*,?\s*"
+    r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)"
+    r"(?:\s*([A-Za-z]+))?",
+    re.IGNORECASE,
+)
+
+_CONFIRM_PHRASES: frozenset[str] = frozenset(
+    {
+        "yes",
+        "yes confirm",
+        "yes save",
+        "confirm",
+        "confirm it",
+        "confirm karo",
+        "confirm pannu",
+        "save",
+        "save it",
+        "save karo",
+        "save pannu",
+        "haan",
+        "ha",
+        "haan ji",
+        "haanji",
+        "haan sahi hai",
+        "sahi hai",
+        "haan save karo",
+        "haan confirm",
+        "haan confirm karo",
+        "aamam",
+        "aama",
+        "aamam confirm",
+        "aamam save pannu",
+        "aamam confirm pannu",
+    }
+)
+_CANCEL_PHRASES: frozenset[str] = frozenset(
+    {
+        "cancel",
+        "cancel karo",
+        "cancel pannu",
+        "no",
+        "nahi",
+        "nahin",
+        "mat save karo",
+        "band karo",
+        "chhodo",
+        "hatao",
+        "ruko",
+        "stop",
+        "abort",
+        "discard",
+        "dont save",
+        "don't save",
+        "vendam",
+        "vendaam",
+        "niruthu",
+        "rattu",
+        "illa vendam",
+    }
+)
+_UNCERTAIN_ASSENT_PHRASES: frozenset[str] = frozenset(
+    {
+        "theek hai",
+        "thik hai",
+        "ok",
+        "okay",
+        "hmm",
+        "hm",
+        "hmmm",
+        "accha",
+        "achha",
+        "acha",
+        "maybe",
+        "shayed",
+        "shayad",
+        "pata nahi",
+        "dekh lo",
+        "sari",
+        "theriyala",
+        "paravala",
+        "paravaillai",
+        "dont know",
+        "don't know",
+        "not sure",
+    }
+)
+
+_CURRENCY_CUES: tuple[str, ...] = (
+    "₹",
+    "rs",
+    "inr",
+    "rupaye",
+    "rupaya",
+    "rupees",
+    "rupee",
+    "rubai",
+    "rate",
+    "per",
+    "prati",
+)
+_NON_CONTRACTOR_WORDS: frozenset[str] = frozenset(
+    {
+        "aaj",
+        "kal",
+        "parso",
+        "ab",
+        "kab",
+        "jab",
+        "tab",
+        "today",
+        "tomorrow",
+        "yesterday",
+        "indru",
+        "naalai",
+        "nethu",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+        "somwar",
+        "mangalwar",
+        "budhwar",
+        "guruwar",
+        "shukrawar",
+        "shaniwar",
+        "ravivar",
+        "rupaye",
+        "rupees",
+        "rubai",
+        "paisa",
+        "hisab",
+        "kaam",
+        "silai",
+        "beading",
+        "stitching",
+        "packing",
+        "embroidery",
+        "jodi",
+        "pair",
+        "pairs",
+        "piece",
+        "pieces",
+        "new",
+        "order",
+        "total",
+        "unse",
+        "mujhe",
+        "mere",
+    }
+)
+
+_OFF_TOPIC_TOKENS: tuple[str, ...] = (
+    "weather",
+    "mausam",
+    "baarish",
+    "rain",
+    "mazhai",
+    "temperature",
+    "cricket",
+    "song",
+    "gaana",
+    "paattu",
+    "joke",
+    "news",
+)
+
+
+def _to_canonical_matching_text(normalized_text: str) -> str:
+    """Replace Devanagari and Tamil keywords with canonical ASCII tokens for matching."""
+    if not normalized_text:
+        return ""
+    return _SCRIPT_CANONICAL_RE.sub(
+        lambda m: _SCRIPT_CANONICAL_DICT[m.group(1)],
+        normalized_text,
+    )
+
+
+def _localized_text(
+    locale: str, en_text: str, hi_text: str, ta_text: str | None = None
+) -> LocalizedTextDTO:
+    """Return a LocalizedTextDTO keeping the requested reply locale stable (`ADR-011`)."""
+    low = locale.lower()
+    if low.startswith("hi"):
+        text = hi_text
+    elif low.startswith("ta"):
+        text = ta_text or en_text
+    else:
+        text = en_text
+    return LocalizedTextDTO(locale=locale, text=text, speech_text=text)
+
+
+def _parse_int_token(token: str) -> int:
+    """Parse an integer token within MAX_QUANTITY, raising 422 on decimals or out-of-range."""
+    from app.services.ledger import _validation_error
+
+    cleaned = token.replace(",", "").strip()
+    if "." in cleaned:
+        raise _validation_error(
+            f"Quantity '{token}' must be a whole integer.",
+            field="transcript",
+            subcode="NON_INTEGER_QUANTITY",
+        )
+    value = int(cleaned)
+    if value < 1 or value > MAX_QUANTITY:
+        raise _validation_error(
+            f"Quantity '{value}' must be between 1 and {MAX_QUANTITY}.",
+            field="transcript",
+            subcode="OUT_OF_RANGE_QUANTITY",
+        )
+    return value
+
+
+def _parse_paise_token(token: str) -> int:
+    """Parse a rupee string token into integer paise via Decimal, raising 422 on invalid."""
+    from app.services.ledger import _validation_error
+
+    try:
+        return parse_rupees_to_paise(token)
+    except ValueError as exc:
+        raise _validation_error(
+            str(exc),
+            field="transcript",
+            subcode="INVALID_RUPEE_AMOUNT",
+        ) from exc
+
+
+def _extract_unit(text: str) -> str | None:
+    """Extract canonical piecework unit from canonicalized text."""
+    match = _UNIT_TOKEN_RE.search(text)
+    if match is None:
+        return None
+    return UNIT_SYNONYMS[match.group(1).lower()]
+
+
+def _extract_work_type(text: str) -> str:
+    """Infer concise canonical work type across EN/HI/TA keywords."""
+    lowered = text.lower()
+    if any(tok in lowered for tok in ("silai", "silne", "stitch", "stitching", "thaiyal")):
+        return "stitching"
+    if any(tok in lowered for tok in ("embroidery", "kadhai", "kadhayi")):
+        return "embroidery"
+    if any(tok in lowered for tok in ("packing", "pack")):
+        return "packing"
+    if any(tok in lowered for tok in ("beading", "moti", "bead")):
+        return "beading"
+    return "piecework"
+
+
+def _strip_command_punct(text: str) -> str:
+    """Collapse whitespace and trim sentence punctuation for exact command matching."""
+    cleaned = re.sub(r"[,.;:!?।]+", " ", text.lower())
+    return " ".join(cleaned.split())
+
+
+def _extract_contractor_alias(text: str) -> str | None:
+    """Extract contractor alias from EN/HI/TA patterns while rejecting temporal/unit words."""
+    patterns = (
+        r"\b(?:from|contractor|thekedar)\s+([A-Za-z][A-Za-z0-9_ -]{0,40}?)(?=\s*(?:,|at|@|for|due|on|se|ka|ki|ke|ko|\d|$))",
+        r"\b([A-Za-z][A-Za-z0-9_-]{1,30})\s+(?:se|kitta|ke\s+order)\b",
+    )
+    for pat in patterns:
+        match = re.search(pat, text, re.IGNORECASE)
+        if match is not None:
+            candidate = match.group(1).strip(" ,.-")
+            if candidate and candidate.lower() not in _NON_CONTRACTOR_WORDS:
+                return candidate
+    return None
+
+
+def _resolve_target_order(
+    conn: Any,
+    req: VoiceParseRequest,
+    active_orders: list[dict[str, Any]],
+    canonical_text: str,
+    original_text: str,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """Resolve target active order by explicit ID, contractor alias, work type, or single active."""
+    from app.services.ledger import _fetch_order
+
+    if req.active_order_id is not None:
+        return _fetch_order(conn, req.workspace_id, req.active_order_id), []
+    if not active_orders:
+        return None, []
+    if len(active_orders) == 1:
+        return active_orders[0], []
+
+    combined_low = f"{original_text} {canonical_text}".lower()
+    by_contractor = [
+        o
+        for o in active_orders
+        if o.get("contractor_alias_snap")
+        and re.search(
+            rf"\b{re.escape(str(o['contractor_alias_snap']).strip().lower())}\b",
+            combined_low,
+        )
+    ]
+    inferred_work_type = _extract_work_type(canonical_text)
+    has_explicit_work_type = inferred_work_type != "piecework"
+
+    pool = by_contractor if by_contractor else active_orders
+    if len(pool) == 1:
+        return pool[0], []
+
+    if has_explicit_work_type:
+        by_work = [o for o in pool if str(o["work_type"]).lower() == inferred_work_type]
+        if len(by_work) == 1:
+            return by_work[0], []
+        if by_work:
+            return None, by_work
+
+    return None, pool
+
+
+def _resolve_delivery_date(
+    canonical_text: str, today_ist: date, locale: str
+) -> tuple[str | None, list[str], LocalizedTextDTO | None]:
+    """Resolve due date in IST or return localized `kal` ambiguity prompt with exact YYYY-MM-DD."""
+    weekday_match = _WEEKDAY_PATTERN.search(canonical_text)
+    if weekday_match is not None:
+        return resolve_weekday_ist(weekday_match.group(1), today_ist).isoformat(), [], None
+
+    lowered = canonical_text.lower()
+    if re.search(r"\b(aaj|today|indru)\b", lowered):
+        return today_ist.isoformat(), [], None
+    if re.search(r"\b(tomorrow|naalai)\b", lowered):
+        return (today_ist + timedelta(days=1)).isoformat(), [], None
+    if re.search(r"\b(yesterday|nethu)\b", lowered):
+        return (today_ist - timedelta(days=1)).isoformat(), [], None
+    if re.search(r"\bkal\b", lowered):
+        yesterday_str = (today_ist - timedelta(days=1)).isoformat()
+        tomorrow_str = (today_ist + timedelta(days=1)).isoformat()
+        prompt = _localized_text(
+            locale,
+            f"Did 'kal' mean yesterday ({yesterday_str}) or tomorrow ({tomorrow_str})?",
+            f"'कल' से आपका मतलब बीता हुआ कल ({yesterday_str}) है या आने वाला कल ({tomorrow_str})?",
+            f"நீங்கள் குறிப்பிட்ட தேதி நேற்றா ({yesterday_str}) அல்லது நாளையா ({tomorrow_str})?",
+        )
+        return None, ["delivery_due_date_ist"], prompt
+    return None, [], None
+
+
+def _build_create_order_summary(
+    quantity: int,
+    unit_rate_paise: int,
+    unit: str,
+    payment_due_date_ist: str | None,
+    today_ist: date,
+) -> OrderReconciliationSummary:
+    """Compute synthetic OrderReconciliationSummary for an unconfirmed order draft."""
+    from app.services.ledger import _build_order_summary_dto
+
+    synthetic_order = {
+        "assigned_qty": quantity,
+        "agreed_rate_paise": unit_rate_paise,
+        "unit": unit,
+        "status": "active",
+        "payment_due_date_ist": payment_due_date_ist,
+    }
+    sum_dict, _ = compute_order_reconciliation(synthetic_order, [], today_ist)
+    preview_summary, _ = _build_order_summary_dto(synthetic_order, sum_dict, [])
+    return preview_summary
+
+
+def _handle_draft_followup_or_correction(
+    conn: Any,
+    req: VoiceParseRequest,
+    canonical_text: str,
+    today_ist: date,
+) -> VoiceParseResponse | None:
+    """Handle `correct_draft` (F11 slot replacement) or pending clarification replies."""
+    from app.services.ledger import (
+        _fetch_order,
+        _fetch_order_events,
+        _preview_projected_summary,
+        _validation_error,
+    )
+
+    current_draft = req.current_draft
+    if not current_draft or not isinstance(current_draft.get("operations"), list):
+        return None
+    raw_ops = current_draft["operations"]
+    if not raw_ops:
+        return None
+
+    locale = req.locale
+    draft_ops = [dict(op) for op in raw_ops if isinstance(op, dict)]
+    if not draft_ops:
+        return None
+
+    # 1. Explicit self-correction (`100 nahi, 120 jodi`, `Nahi, 800`, `18 nahi, 20 rupaye`, `illa 120`)
+    pair_m = _SELF_CORRECTION_PAIR_RE.search(canonical_text)
+    head_m = _SELF_CORRECTION_HEAD_RE.search(canonical_text) if pair_m is None else None
+    corr_match = pair_m or head_m
+
+    if corr_match is not None:
+        if pair_m is not None:
+            old_raw: str | None = pair_m.group(1)
+            new_raw = pair_m.group(2)
+            tail_word = (pair_m.group(3) or "").lower()
+        else:
+            assert head_m is not None
+            old_raw = None
+            new_raw = head_m.group(1)
+            tail_word = (head_m.group(2) or "").lower()
+
+        matched_slice = corr_match.group(0).lower()
+        has_currency_cue = tail_word in _CURRENCY_CUES or any(
+            cue in matched_slice for cue in ("₹", "rs", "inr", "rupaye", "rupees", "rubai", "rate")
+        )
+        has_unit_cue = tail_word in UNIT_SYNONYMS
+
+        target_idx = 0
+        if len(draft_ops) > 1:
+            if has_currency_cue:
+                for i, op in enumerate(draft_ops):
+                    if op.get("kind") in {
+                        "expense_recorded",
+                        "payment_received",
+                        "payment_refunded",
+                    }:
+                        target_idx = i
+                        break
+            elif has_unit_cue:
+                for i, op in enumerate(draft_ops):
+                    if op.get("kind") in {"progress_added", "order_created", "delivery_classified"}:
+                        target_idx = i
+                        break
+
+        target_op = dict(draft_ops[target_idx])
+        kind = target_op.get("kind")
+
+        if kind == "order_created":
+            old_int = int(old_raw.replace(",", "")) if old_raw and "." not in old_raw else None
+            old_paise = _parse_paise_token(old_raw) if old_raw else None
+            target_rate = False
+            if has_currency_cue:
+                target_rate = True
+            elif has_unit_cue:
+                target_rate = False
+            elif old_paise is not None and target_op.get("unit_rate_paise") == old_paise:
+                target_rate = True
+            elif old_int is not None and target_op.get("quantity") == old_int:
+                target_rate = False
+            elif target_op.get("quantity") is not None and target_op.get("unit_rate_paise") is None:
+                target_rate = True
+
+            if target_rate:
+                new_rate = _parse_paise_token(new_raw)
+                if new_rate > MAX_RATE_PAISE:
+                    raise _validation_error(
+                        f"Unit rate exceeds maximum {MAX_RATE_PAISE} paise.",
+                        field="transcript",
+                        subcode="OUT_OF_RANGE_RATE",
+                    )
+                target_op["unit_rate_paise"] = new_rate
+            else:
+                target_op["quantity"] = _parse_int_token(new_raw)
+        elif kind == "progress_added":
+            target_op["quantity"] = _parse_int_token(new_raw)
+        elif kind in {"payment_received", "payment_refunded", "expense_recorded", "discrepancy_noted"}:
+            target_op["amount_paise"] = _parse_paise_token(new_raw)
+        elif kind == "delivery_classified":
+            new_qty = _parse_int_token(new_raw)
+            lowered_corr = canonical_text.lower()
+            if any(t in lowered_corr for t in ("rework", "sudhar", "correction", "thirutham")):
+                target_op["rework_qty"] = new_qty
+            elif any(t in lowered_corr for t in ("accept", "accepted", "ok", "pass", "sahi")):
+                target_op["accepted_qty"] = new_qty
+            elif any(t in lowered_corr for t in ("reject", "rejected", "kharab")):
+                target_op["rejected_qty"] = new_qty
+            else:
+                target_op["delivered_qty"] = new_qty
+            rem = (
+                int(target_op.get("delivered_qty", 0))
+                - int(target_op.get("accepted_qty", 0))
+                - int(target_op.get("rework_qty", 0))
+                - int(target_op.get("rejected_qty", 0))
+            )
+            if rem < 0:
+                return VoiceParseResponse(
+                    intent="clarify",
+                    locale=locale,
+                    resolved_order_id=req.active_order_id,
+                    operations=draft_ops,
+                    uncertain_fields=["delivery_quantities"],
+                    clarification_prompt=_localized_text(
+                        locale,
+                        "Accepted + rework + rejected exceeds delivered quantity. Please verify the counts.",
+                        "स्वीकृत + सुधार + रिजेक्ट कुल डिलीवर संख्या से ज़्यादा है। कृपया संख्या जाँचें।",
+                        "ஏற்றுக்கொண்ட + திருத்தம் + நிராகரிக்கப்பட்ட எண்ணிக்கை டெலிவரியை விட அதிகம். தயவுசெய்து சரிபார்க்கவும்.",
+                    ),
+                    requires_confirmation=True,
+                )
+            target_op["unaccounted_qty"] = rem
+        elif kind == "work_time_recorded":
+            if tail_word in {"hour", "hours", "hr", "hrs", "ghanta", "ghante"}:
+                target_op["duration_minutes"] = _parse_int_token(new_raw) * 60
+            else:
+                target_op["duration_minutes"] = _parse_int_token(new_raw)
+
+        draft_ops[target_idx] = target_op
+        projected_summary: OrderReconciliationSummary | dict[str, Any] | None = None
+        expected_version: int | None = None
+
+        if kind == "order_created" and target_op.get("quantity") and target_op.get("unit_rate_paise"):
+            qty = int(target_op["quantity"])
+            rate = int(target_op["unit_rate_paise"])
+            if qty * rate > MAX_ORDER_TOTAL_PAISE:
+                raise _validation_error(
+                    f"Order expected total exceeds maximum {MAX_ORDER_TOTAL_PAISE} paise.",
+                    field="transcript",
+                    subcode="ORDER_TOTAL_EXCEEDS_MAX",
+                )
+            projected_summary = _build_create_order_summary(
+                qty,
+                rate,
+                str(target_op.get("unit") or "piece"),
+                target_op.get("payment_due_date_ist"),
+                today_ist,
+            )
+        elif req.active_order_id is not None:
+            order_dict = _fetch_order(conn, req.workspace_id, req.active_order_id)
+            expected_version = int(order_dict["version"])
+            eff_events = _fetch_order_events(conn, str(order_dict["id"]), effective_only=True)
+            validated_ops = [
+                OrderCreatedOp.model_validate(op)
+                if op.get("kind") == "order_created"
+                else _validate_non_create_op_dict(op)
+                for op in draft_ops
+            ]
+            if all(op is not None for op in validated_ops):
+                projected_summary, _, _ = _preview_projected_summary(
+                    order_dict,
+                    eff_events,
+                    validated_ops,  # type: ignore[arg-type]
+                    ClockWrapper(today_ist),
+                )
+
+        return VoiceParseResponse(
+            intent="correct_draft",
+            locale=locale,
+            resolved_order_id=req.active_order_id,
+            expected_order_version=expected_version,
+            operations=draft_ops,
+            projected_summary=projected_summary,
+            requires_confirmation=True,
+        )
+
+    # 2. Clarification follow-up for pending `"kal"` date or incomplete `order_created`
+    ctx = req.conversation_context or {}
+    pending_field = ctx.get("pending_clarification_field")
+    first_op = dict(draft_ops[0])
+    lowered = canonical_text.lower()
+
+    if first_op.get("kind") == "order_created" and (
+        pending_field == "delivery_due_date_ist"
+        or re.fullmatch(r"\s*(?:yesterday|tomorrow|nethu|naalai|today|aaj|indru)\s*", lowered)
+    ):
+        resolved_date, _, _ = _resolve_delivery_date(canonical_text, today_ist, locale)
+        if resolved_date is not None:
+            first_op["delivery_due_date_ist"] = resolved_date
+            draft_ops[0] = first_op
+            if first_op.get("quantity") and first_op.get("unit_rate_paise"):
+                qty = int(first_op["quantity"])
+                rate = int(first_op["unit_rate_paise"])
+                missing: list[str] = []
+                if first_op.get("payment_due_date_ist") is None:
+                    missing.append("payment_due_date_ist")
+                if first_op.get("contractor_alias") is None:
+                    missing.append("contractor_alias")
+                return VoiceParseResponse(
+                    intent="create_order",
+                    locale=locale,
+                    operations=[OrderCreatedOp.model_validate(first_op)],
+                    projected_summary=_build_create_order_summary(
+                        qty,
+                        rate,
+                        str(first_op.get("unit") or "piece"),
+                        first_op.get("payment_due_date_ist"),
+                        today_ist,
+                    ),
+                    missing_fields=missing,
+                    requires_confirmation=True,
+                )
+
+    if first_op.get("kind") == "order_created" and first_op.get("unit_rate_paise") is None:
+        rate_only = re.search(
+            r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rs\.?|rubai)?\s*"
+            r"(?:prati|per|/|each|oru|ek)?\s*(?:" + _UNIT_KEYS_PATTERN + r")?",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if rate_only and first_op.get("quantity") and not _UNIT_TOKEN_RE.match(canonical_text.strip()):
+            qty = int(first_op["quantity"])
+            candidate_paise = _parse_paise_token(rate_only.group(1))
+            if any(tok in lowered for tok in ("total", "kul", "motham")) and candidate_paise % qty == 0:
+                unit_rate = candidate_paise // qty
+            elif any(tok in lowered for tok in ("prati", "per", "rate", "each", "oru", "ek", "@")):
+                unit_rate = candidate_paise
+            elif candidate_paise <= MAX_RATE_PAISE and candidate_paise < qty * 100:
+                unit_rate = candidate_paise
+            else:
+                unit_rate = None
+
+            if unit_rate is not None and 1 <= unit_rate <= MAX_RATE_PAISE:
+                first_op["unit_rate_paise"] = unit_rate
+                missing = []
+                if first_op.get("payment_due_date_ist") is None:
+                    missing.append("payment_due_date_ist")
+                if first_op.get("contractor_alias") is None:
+                    missing.append("contractor_alias")
+                return VoiceParseResponse(
+                    intent="create_order",
+                    locale=locale,
+                    operations=[OrderCreatedOp.model_validate(first_op)],
+                    projected_summary=_build_create_order_summary(
+                        qty,
+                        unit_rate,
+                        str(first_op.get("unit") or "piece"),
+                        first_op.get("payment_due_date_ist"),
+                        today_ist,
+                    ),
+                    missing_fields=missing,
+                    requires_confirmation=True,
+                )
+
+    return None
+
+
+class ClockWrapper:
+    """Lightweight Clock adapter wrapping a resolved IST date for draft projection previews."""
+
+    def __init__(self, today_ist: date) -> None:
+        self._today_ist = today_ist
+
+    def now_utc(self) -> Any:
+        from datetime import datetime, timezone
+
+        return datetime(
+            self._today_ist.year,
+            self._today_ist.month,
+            self._today_ist.day,
+            6,
+            30,
+            tzinfo=timezone.utc,
+        )
+
+    def today_ist(self) -> date:
+        return self._today_ist
+
+
+def _validate_non_create_op_dict(op_dict: dict[str, Any]) -> ConfirmedOperation | None:
+    """Validate a serialized non-create operation dictionary against Pydantic union."""
+    from pydantic import TypeAdapter
+
+    adapter = TypeAdapter(ConfirmedOperation)
+    try:
+        return adapter.validate_python(op_dict)
+    except Exception:
+        return None
+
+
+def _parse_order_created_op(
+    canonical_text: str,
+    original_text: str,
+    today_ist: date,
+    locale: str,
+) -> tuple[
+    OrderCreatedOp | dict[str, Any] | None,
+    list[str],
+    list[str],
+    LocalizedTextDTO | None,
+]:
+    """Parse an order creation utterance into OrderCreatedOp (or partial dict) + clarification."""
+    from app.services.ledger import _validation_error
+
+    lowered = canonical_text.lower()
+
+    # 1. Extract quantity paired with a piecework unit (never matching `per pair` / `oru jodi`)
+    qty_match = re.search(
+        rf"(?<!\d\.)(?<!per\s)(?<!prati\s)(?<!oru\s)(?<!ek\s)"
+        rf"(\d[\d,]*(?:\.\d+)?)\s*({_UNIT_KEYS_PATTERN})\b",
+        canonical_text,
+        re.IGNORECASE,
+    )
+    quantity = _parse_int_token(qty_match.group(1)) if qty_match else None
+    unit = UNIT_SYNONYMS[qty_match.group(2).lower()] if qty_match else (_extract_unit(canonical_text) or "piece")
+
+    # 2. Extract explicit per-unit rate
+    rate_match = re.search(
+        rf"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*"
+        rf"(?:rupaye|rupees|rupee|rs\.?|rubai)?\s*(?:prati|per|/|each|ek|oru)\s*({_UNIT_KEYS_PATTERN})\b",
+        canonical_text,
+        re.IGNORECASE,
+    )
+    if rate_match is None:
+        rate_match = re.search(
+            r"(?:@|(?<!\w)at(?!\w)\s*(?!\d+\s*(?:am|pm|ghante|hours?|minutes?))|rate\s*(?:is|hai)?)\s*"
+            r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)",
+            canonical_text,
+            re.IGNORECASE,
+        )
+    if rate_match is None:
+        rate_match = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\s*"
+            r"(?:ke\s*hisab(?:\s*se)?|ke\s*bhaav(?:\s*se)?|rate(?:\s*se)?)",
+            canonical_text,
+            re.IGNORECASE,
+        )
+    if rate_match is None:
+        rate_match = re.search(
+            rf"(?:prati|per)\s*(?:{_UNIT_KEYS_PATTERN})\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)",
+            canonical_text,
+            re.IGNORECASE,
+        )
+
+    # 3. Extract explicit order total (`for total 1800`, `kul 1800`, `motham 1800`)
+    total_match = re.search(
+        r"(?:for\s*)?(?:total|kul|motham)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)?|"
+        r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)?\s*(?:total|kul|motham)\b",
+        canonical_text,
+        re.IGNORECASE,
+    )
+
+    unit_rate_paise: int | None = None
+    uncertain: list[str] = []
+    clarify_prompt: LocalizedTextDTO | None = None
+
+    if rate_match is not None:
+        unit_rate_paise = _parse_paise_token(rate_match.group(1))
+    elif total_match is not None:
+        raw_total = total_match.group(1) or total_match.group(2)
+        total_paise = _parse_paise_token(raw_total)
+        if quantity is not None:
+            if total_paise % quantity == 0:
+                computed_rate = total_paise // quantity
+                if 1 <= computed_rate <= MAX_RATE_PAISE:
+                    unit_rate_paise = computed_rate
+                else:
+                    uncertain.append("unit_rate_paise")
+                    clarify_prompt = _localized_text(
+                        locale,
+                        f"Computed rate from total {format_inr_paise(total_paise)} is out of bounds. Please state the rate per {unit}.",
+                        f"कुल {format_inr_paise(total_paise)} से निकली दर सीमा से बाहर है। कृपया प्रति {unit} दर बताएँ।",
+                        f"மொத்த தொகை {format_inr_paise(total_paise)}-லிருந்து கணக்கிட்ட விலை வரம்பிற்கு மேல் உள்ளது. ஒரு {unit} விலையைச் சொல்லவும்.",
+                    )
+            else:
+                uncertain.append("unit_rate_paise")
+                clarify_prompt = _localized_text(
+                    locale,
+                    f"Total {format_inr_paise(total_paise)} does not divide evenly across {quantity} {unit}s into exact paise. Please specify the per-{unit} rate.",
+                    f"कुल {format_inr_paise(total_paise)} राशि {quantity} {unit} में बराबर पैसों में नहीं बँटती। कृपया प्रति {unit} दर बताएँ।",
+                    f"மொத்த தொகை {format_inr_paise(total_paise)} என்பது {quantity} {unit}-க்கு சரியாகப் பிரிக்க முடியாது. ஒரு {unit} விலையைச் சொல்லவும்.",
+                )
+    else:
+        # Check for ambiguous unlabelled rupee amount (`100 jodi, 1800 rupaye` vs `100 jodi 18 rupaye`)
+        ambig_match = re.search(
+            r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if ambig_match is not None:
+            raw_amt = ambig_match.group(1) or ambig_match.group(2)
+            ambig_paise = _parse_paise_token(raw_amt)
+            # If amount looks like a batch total (>= qty * Re 1 or > MAX_RATE_PAISE), ask narrowly!
+            if quantity is not None and quantity >= 2 and (ambig_paise >= quantity * 100 or ambig_paise > MAX_RATE_PAISE):
+                uncertain.append("unit_rate_paise")
+                total_str = format_inr_paise(ambig_paise)
+                if ambig_paise % quantity == 0:
+                    per_str = format_inr_paise(ambig_paise // quantity)
+                    clarify_prompt = _localized_text(
+                        locale,
+                        f"Was {total_str} the total for {quantity} {unit}s ({per_str} per {unit}), or something else?",
+                        f"क्या {quantity} {unit} के लिए कुल {total_str} ({per_str} प्रति {unit}) तय हुए, या दर कुछ और है?",
+                        f"{quantity} {unit}-க்கு மொத்தம் {total_str} (ஒரு {unit} {per_str}) எனவா, அல்லது வேறு விலையா?",
+                    )
+                else:
+                    clarify_prompt = _localized_text(
+                        locale,
+                        f"You mentioned {total_str} for {quantity} {unit}s. Please clarify the exact rate per {unit}.",
+                        f"आपने {quantity} {unit} के लिए {total_str} बताया। कृपया प्रति {unit} सही दर स्पष्ट करें।",
+                        f"{quantity} {unit}-க்கு {total_str} என்று கூறினீர்கள். ஒரு {unit} விலையைத் தெளிவுபடுத்தவும்.",
+                    )
+            elif ambig_paise <= MAX_RATE_PAISE:
+                unit_rate_paise = ambig_paise
+
+    work_type = _extract_work_type(canonical_text)
+    contractor_alias = _extract_contractor_alias(original_text) or _extract_contractor_alias(canonical_text)
+
+    # Unknown payment due date explicit cues stay None (`ADR-005`)
+    payment_due_date_ist: str | None = None
+    delivery_due_date_ist, date_uncertain, kal_prompt = _resolve_delivery_date(
+        canonical_text, today_ist, locale
+    )
+    uncertain.extend(date_uncertain)
+    if clarify_prompt is None and kal_prompt is not None:
+        clarify_prompt = kal_prompt
+
+    missing_fields: list[str] = []
+    if quantity is None:
+        missing_fields.append("quantity")
+    if unit_rate_paise is None and "unit_rate_paise" not in uncertain:
+        missing_fields.append("unit_rate_paise")
+    if payment_due_date_ist is None and not any(
+        tok in lowered for tok in ("jab paise", "when paid", "kaasu varum")
+    ):
+        missing_fields.append("payment_due_date_ist")
+    else:
+        missing_fields.append("payment_due_date_ist")
+    if contractor_alias is None:
+        missing_fields.append("contractor_alias")
+
+    if quantity is None or unit_rate_paise is None:
+        partial_draft: dict[str, Any] = {
+            "kind": "order_created",
+            "work_type": work_type,
+            "unit": unit,
+            "quantity": quantity,
+            "unit_rate_paise": unit_rate_paise,
+            "contractor_alias": contractor_alias,
+            "delivery_due_date_ist": delivery_due_date_ist,
+            "payment_due_date_ist": payment_due_date_ist,
+        }
+        if clarify_prompt is None:
+            if quantity is not None and unit_rate_paise is None:
+                clarify_prompt = _localized_text(
+                    locale,
+                    f"Heard {quantity} {unit}s ({work_type}). What is the rate per {unit}?",
+                    f"{quantity} {unit} ({work_type}) समझ आया। कृपया प्रति {unit} दर बताएँ।",
+                    f"{quantity} {unit} ({work_type}) பதிவானது. ஒரு {unit}-க்கான விலை என்ன?",
+                )
+            elif unit_rate_paise is not None and quantity is None:
+                clarify_prompt = _localized_text(
+                    locale,
+                    f"Heard rate {format_inr_paise(unit_rate_paise)} per {unit}. How many {unit}s is the order for?",
+                    f"दर {format_inr_paise(unit_rate_paise)} प्रति {unit} समझ आई। कुल कितने {unit} का ऑर्डर है?",
+                    f"ஒரு {unit} விலை {format_inr_paise(unit_rate_paise)} எனப் பதிவானது. மொத்தம் எத்தனை {unit}?",
+                )
+            else:
+                clarify_prompt = _localized_text(
+                    locale,
+                    "Please provide the piece quantity and rate per unit for the new order.",
+                    "कृपया नए ऑर्डर की मात्रा और प्रति पीस दर स्पष्ट बताएँ।",
+                    "புதிய ஆர்டருக்கான எண்ணிக்கை மற்றும் ஒரு யூனிட் விலையைத் தெளிவாகக் கூறவும்.",
+                )
+        return partial_draft, missing_fields, uncertain, clarify_prompt
+
+    if unit_rate_paise > MAX_RATE_PAISE:
+        raise _validation_error(
+            f"Unit rate exceeds maximum {MAX_RATE_PAISE} paise.",
+            field="transcript",
+            subcode="OUT_OF_RANGE_RATE",
+        )
+    if quantity * unit_rate_paise > MAX_ORDER_TOTAL_PAISE:
+        raise _validation_error(
+            f"Order expected total exceeds maximum {MAX_ORDER_TOTAL_PAISE} paise.",
+            field="transcript",
+            subcode="ORDER_TOTAL_EXCEEDS_MAX",
+        )
+
+    op = OrderCreatedOp(
+        contractor_alias=contractor_alias,
+        work_type=work_type,
+        unit=unit,
+        quantity=quantity,
+        unit_rate_paise=unit_rate_paise,
+        delivery_due_date_ist=delivery_due_date_ist,
+        payment_due_date_ist=payment_due_date_ist,
+    )
+    return op, missing_fields, uncertain, clarify_prompt
+
+
+def _parse_existing_order_ops(
+    canonical_text: str,
+    original_text: str,
+    locale: str,
+) -> tuple[str, list[ConfirmedOperation], list[str], list[str], LocalizedTextDTO | None]:
+    """Parse existing-order operations across EN/HI/TA including atomic bundles."""
+    lowered = canonical_text.lower()
+    operations: list[ConfirmedOperation] = []
+    missing_fields: list[str] = []
+    uncertain_fields: list[str] = []
+    clarify_prompt: LocalizedTextDTO | None = None
+
+    # 1. Refund
+    if any(
+        tok in lowered
+        for tok in ("refund", "wapas kiye", "wapas diya", "return kiya", "paise wapas", "tiruppi")
+    ):
+        amt_match = re.search(
+            r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)?",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if amt_match:
+            return (
+                "record_refund",
+                [PaymentRefundedOp(amount_paise=_parse_paise_token(amt_match.group(1)))],
+                [],
+                [],
+                None,
+            )
+        return (
+            "clarify",
+            [],
+            ["amount_paise"],
+            [],
+            _localized_text(
+                locale,
+                "How many rupees were refunded?",
+                "कितने रुपये वापस किए गए?",
+                "எத்தனை ரூபாய் திருப்பி கொடுக்கப்பட்டது?",
+            ),
+        )
+
+    # 2. Delivery classification (`record_delivery`)
+    delivery_cues = (
+        "accept",
+        "accepted",
+        "delivered",
+        "de di",
+        "de diye",
+        "delivery",
+        "rework",
+        "wapas mili",
+        "koduthen",
+        "anuppinen",
+        "thirutham",
+        "sudhar",
+    )
+    if any(tok in lowered for tok in delivery_cues):
+        deliv_m = re.search(
+            rf"(\d[\d,]*(?:\.\d+)?)\s*(?:{_UNIT_KEYS_PATTERN})?\s*(?:de\s*di|de\s*diye|delivered|bheji|sent|koduthen|anuppinen)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if deliv_m is None:
+            deliv_m = re.search(
+                r"(?:delivered|delivery)\s*:?\s*(\d[\d,]*(?:\.\d+)?)",
+                canonical_text,
+                re.IGNORECASE,
+            )
+
+        acc_m = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:accept(?:ed)?|pass|sahi|ok)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if acc_m is None:
+            acc_m = re.search(r"accept(?:ed)?\s*(\d[\d,]*(?:\.\d+)?)", canonical_text, re.IGNORECASE)
+
+        rew_m = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rework|correction|sudhar|thirutham)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if rew_m is None:
+            rew_m = re.search(
+                r"(?:rework|correction|sudhar|thirutham)\s*(\d[\d,]*(?:\.\d+)?)",
+                canonical_text,
+                re.IGNORECASE,
+            )
+
+        rej_m = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:reject(?:ed)?|kharab|cancel)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if rej_m is None:
+            rej_m = re.search(r"reject(?:ed)?\s*(\d[\d,]*(?:\.\d+)?)", canonical_text, re.IGNORECASE)
+
+        unacc_m = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:unaccounted|missing|kam)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if unacc_m is None:
+            unacc_m = re.search(
+                r"(?:unaccounted|missing)\s*(\d[\d,]*(?:\.\d+)?)",
+                canonical_text,
+                re.IGNORECASE,
+            )
+
+        if deliv_m and acc_m:
+            delivered_qty = _parse_int_token(deliv_m.group(1))
+            accepted_qty = _parse_int_token(acc_m.group(1))
+            rework_qty = _parse_int_token(rew_m.group(1)) if rew_m else 0
+            rejected_qty = _parse_int_token(rej_m.group(1)) if rej_m else 0
+            remainder = delivered_qty - accepted_qty - rework_qty - rejected_qty
+
+            if remainder < 0:
+                return (
+                    "clarify",
+                    [],
+                    [],
+                    ["delivery_quantities"],
+                    _localized_text(
+                        locale,
+                        (
+                            f"Accepted ({accepted_qty}) + rework ({rework_qty}) + rejected ({rejected_qty}) "
+                            f"exceeds delivered ({delivered_qty}). Please check the counts."
+                        ),
+                        (
+                            f"स्वीकृत ({accepted_qty}) + सुधार ({rework_qty}) + रिजेक्ट ({rejected_qty}) "
+                            f"कुल डिलीवर ({delivered_qty}) से ज़्यादा है। कृपया संख्या दोबारा बताएँ।"
+                        ),
+                        (
+                            f"ஏற்றுக்கொண்டது ({accepted_qty}) + திருத்தம் ({rework_qty}) + நிராகரிப்பு ({rejected_qty}) "
+                            f"டெலிவரியை ({delivered_qty}) விட அதிகம். எண்ணிக்கையைச் சரிபார்க்கவும்."
+                        ),
+                    ),
+                )
+            if unacc_m is not None:
+                explicit_unacc = _parse_int_token(unacc_m.group(1))
+                if explicit_unacc != remainder:
+                    return (
+                        "clarify",
+                        [],
+                        [],
+                        ["delivery_quantities"],
+                        _localized_text(
+                            locale,
+                            (
+                                f"Counts ({accepted_qty} accepted + {rework_qty} rework + {rejected_qty} rejected + "
+                                f"{explicit_unacc} unaccounted) do not add up to delivered ({delivered_qty})."
+                            ),
+                            (
+                                f"संख्या ({accepted_qty} सही + {rework_qty} सुधार + {rejected_qty} रिजेक्ट + "
+                                f"{explicit_unacc} कम) कुल डिलीवर ({delivered_qty}) से मेल नहीं खाती।"
+                            ),
+                            (
+                                f"எண்ணிக்கைகள் ({accepted_qty} ஓகே + {rework_qty} திருத்தம் + {rejected_qty} நிராகரிப்பு + "
+                                f"{explicit_unacc} குறைவு) மொத்த டெலிவரி ({delivered_qty}) உடன் பொருந்தவில்லை."
+                            ),
+                        ),
+                    )
+            return (
+                "record_delivery",
+                [
+                    DeliveryClassifiedOp(
+                        delivered_qty=delivered_qty,
+                        accepted_qty=accepted_qty,
+                        rework_qty=rework_qty,
+                        rejected_qty=rejected_qty,
+                        unaccounted_qty=remainder,
+                    )
+                ],
+                [],
+                [],
+                None,
+            )
+
+        if deliv_m and not acc_m:
+            return (
+                "clarify",
+                [],
+                ["accepted_qty"],
+                [],
+                _localized_text(
+                    locale,
+                    "How many pieces were accepted, rework, or rejected out of the delivered batch?",
+                    "डिलीवर किए गए काम में कितने पीस सही (स्वीकृत), सुधार या रिजेक्ट हुए?",
+                    "டெலிவரி செய்ததில் எத்தனை ஓகே, திருத்தம் அல்லது நிராகரிப்பு ஆனது?",
+                ),
+            )
+        if acc_m and not deliv_m:
+            return (
+                "clarify",
+                [],
+                ["delivered_qty"],
+                [],
+                _localized_text(
+                    locale,
+                    "How many total pieces were delivered in this batch?",
+                    "कुल कितने पीस/जोड़ी डिलीवर किए गए थे?",
+                    "மொத்தம் எத்தனை பீஸ்/ஜோடி டெலிவரி செய்யப்பட்டது?",
+                ),
+            )
+
+    # 3. Progress and/or Expense (supports atomic `bundle`)
+    progress_op: ProgressAddedOp | None = None
+    expense_op: ExpenseRecordedOp | None = None
+
+    progress_cues = (
+        "complete",
+        "completed",
+        "bana",
+        "banayi",
+        "taiyar",
+        "tayyar",
+        "ho gayi",
+        "mudichiten",
+        "finished",
+        "done",
+        "ready",
+        "kaam kiya",
+    )
+    if any(tok in lowered for tok in progress_cues):
+        prog_match = re.search(
+            rf"(\d[\d,]*(?:\.\d+)?)\s*(?:{_UNIT_KEYS_PATTERN})?\s*(?:bhi\s*)?"
+            r"(?:complete|completed|ho\s*gayi|taiyar|tayyar|banayi|mudichiten|finished|done|ready|kaam\s*kiya)",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if prog_match is None:
+            prog_match = re.search(
+                r"(?:completed?|taiyar|tayyar|mudichiten|finished)\s*(\d[\d,]*(?:\.\d+)?)",
+                canonical_text,
+                re.IGNORECASE,
+            )
+        if prog_match is None:
+            prog_match = re.search(
+                rf"(\d[\d,]*(?:\.\d+)?)\s*(?:{_UNIT_KEYS_PATTERN})\b",
+                canonical_text,
+                re.IGNORECASE,
+            )
+        if prog_match:
+            qty = _parse_int_token(prog_match.group(1))
+            is_cumulative = any(
+                re.search(rf"\b{re.escape(cue)}\b", lowered)
+                for cue in ("total", "so far", "ab tak", "kul", "motham", "till now", "overall")
+            )
+            is_delta = any(
+                re.search(rf"\b{re.escape(cue)}\b", lowered)
+                for cue in ("aaj", "today", "baaki", "remaining", "aur", "more", "bhi", "indru", "meethi")
+            )
+            if (not is_cumulative and not is_delta) or (is_cumulative and is_delta):
+                uncertain_fields.append("progress_mode")
+                clarify_prompt = _localized_text(
+                    locale,
+                    f"Are {qty} newly completed today or your total completed so far?",
+                    f"क्या {qty} आज का नया काम है या अब तक का कुल पूरा काम है?",
+                    f"{qty} என்பது இன்று முடித்ததா அல்லது இதுவரை முடித்த மொத்த எண்ணிக்கையா?",
+                )
+            progress_op = ProgressAddedOp(
+                mode="cumulative_snapshot" if (is_cumulative and not is_delta) else "delta",
+                quantity=qty,
+            )
+
+    expense_cues = (
+        "kharch",
+        "kharcha",
+        "spent",
+        "expense",
+        "cost",
+        "dhaga",
+        "dhage",
+        "thread",
+        "needle",
+        "needles",
+        "sui",
+        "nool",
+        "selavu",
+        "travel",
+        "auto",
+        "fare",
+        "kiraya",
+    )
+    if any(tok in lowered for tok in expense_cues):
+        # Match amount tied to currency or expense keywords (never stealing progress quantity)
+        exp_specific = re.search(
+            r"(?:spent|kharch(?:a)?\s*(?:hue|kiya)?|selavu|for\s*thread|dhage\s*(?:par|ke\s*liye)|nool)\D{0,15}(\d[\d,]*(?:\.\d+)?)|"
+            r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|"
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        raw_exp: str | None = None
+        if exp_specific:
+            raw_exp = exp_specific.group(1) or exp_specific.group(2) or exp_specific.group(3)
+        elif progress_op is None:
+            fallback_exp = re.search(r"(\d[\d,]*(?:\.\d+)?)", canonical_text)
+            if fallback_exp:
+                raw_exp = fallback_exp.group(1)
+
+        if raw_exp:
+            if any(t in lowered for t in ("dhag", "thread", "nool")):
+                exp_note: str | None = "dhaga/thread"
+            elif any(t in lowered for t in ("sui", "needle")):
+                exp_note = "needles"
+            elif any(t in lowered for t in ("travel", "auto", "fare", "kiraya")):
+                exp_note = "travel"
+            else:
+                exp_note = None
+            expense_op = ExpenseRecordedOp(
+                amount_paise=_parse_paise_token(raw_exp),
+                note=exp_note,
+            )
+        elif progress_op is None:
+            return (
+                "clarify",
+                [],
+                ["amount_paise"],
+                [],
+                _localized_text(
+                    locale,
+                    "How many rupees were spent on this expense?",
+                    "इस खर्च में कितने रुपये लगे?",
+                    "இந்தச் செலவு எத்தனை ரூபாய்?",
+                ),
+            )
+
+    if progress_op is not None and expense_op is not None:
+        operations.extend([progress_op, expense_op])
+        return "bundle", operations, [], uncertain_fields, clarify_prompt
+    if progress_op is not None:
+        return "update_progress", [progress_op], [], uncertain_fields, clarify_prompt
+    if expense_op is not None:
+        return "record_expense", [expense_op], [], [], None
+
+    # 4. Payment received (`record_payment`) — guard against `"payment pending"` without received verb
+    payment_cues = (
+        "advance",
+        "peshgi",
+        "munpanam",
+        "mile",
+        "mila",
+        "mili",
+        "received",
+        "paid",
+        "vaanginen",
+        "vandhadhu",
+        "payment",
+    )
+    has_pending_only = (
+        any(tok in lowered for tok in ("pending", "baaki"))
+        and not any(tok in lowered for tok in ("mile", "mila", "mili", "received", "paid", "vaanginen", "vandhadhu"))
+    )
+    if any(tok in lowered for tok in payment_cues) and not has_pending_only:
+        amt_match = re.search(
+            r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|"
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        if amt_match is None:
+            amt_match = re.search(
+                r"(?:advance|payment|received|paid|mile|mila|mili|vaanginen)\D{0,10}(\d[\d,]*(?:\.\d+)?)|"
+                r"(\d[\d,]*(?:\.\d+)?)\D{0,10}(?:advance|payment|received|paid|mile|mila|mili|vaanginen)",
+                canonical_text,
+                re.IGNORECASE,
+            )
+        if amt_match:
+            raw_amt = amt_match.group(1) or amt_match.group(2)
+            if "advance" in lowered or "peshgi" in lowered or "munpanam" in lowered:
+                payment_kind = "advance"
+            elif any(tok in lowered for tok in ("final", "poora", "full")):
+                payment_kind = "final"
+            else:
+                payment_kind = "partial"
+            return (
+                "record_payment",
+                [
+                    PaymentReceivedOp(
+                        amount_paise=_parse_paise_token(raw_amt),
+                        payment_kind=payment_kind,  # type: ignore[arg-type]
+                    )
+                ],
+                [],
+                [],
+                None,
+            )
+        return (
+            "clarify",
+            [],
+            ["amount_paise"],
+            [],
+            _localized_text(
+                locale,
+                "How many rupees did you receive?",
+                "आपको कितने रुपये मिले?",
+                "உங்களுக்கு எத்தனை ரூபாய் கிடைத்தது?",
+            ),
+        )
+
+    # 5. Work time recorded
+    if any(
+        tok in lowered
+        for tok in ("hour", "hours", "hr", "hrs", "ghanta", "ghante", "minute", "minutes", "min", "mins")
+    ):
+        hr_m = re.search(
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:hours?|hrs?|ghanta|ghante)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        min_m = re.search(
+            r"(\d[\d,]*)\s*(?:minutes?|mins?|min)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        mins = 0
+        if hr_m:
+            hours_dec = Decimal(hr_m.group(1).replace(",", ""))
+            mins += int((hours_dec * 60).to_integral_value())
+        if min_m:
+            mins += _parse_int_token(min_m.group(1))
+        if mins >= 1:
+            return "record_work_time", [WorkTimeRecordedOp(duration_minutes=mins)], [], [], None
+
+    # 6. Discrepancy noted
+    if any(
+        tok in lowered
+        for tok in (
+            "discrepancy",
+            "cut",
+            "kaat",
+            "shortfall",
+            "kam diye",
+            "kam diya",
+            "kam lag",
+            "fark",
+            "farak",
+            "mismatch",
+        )
+    ):
+        amt_m = re.search(
+            r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|"
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)?",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        amt = None
+        if amt_m:
+            raw_disc = amt_m.group(1) or amt_m.group(2)
+            if raw_disc:
+                amt = _parse_paise_token(raw_disc)
+        return (
+            "note_discrepancy",
+            [DiscrepancyNotedOp(amount_paise=amt, note=original_text.strip())],
+            [],
+            [],
+            None,
+        )
+
+    return (
+        "clarify",
+        [],
+        missing_fields,
+        [],
+        _localized_text(
+            locale,
+            "Could not understand the work or payment details. Please rephrase or use touch entry.",
+            "काम या पैसे की जानकारी स्पष्ट समझ नहीं आई। कृपया दोबारा बोलें या टच फॉर्म का उपयोग करें।",
+            "வேலை அல்லது பண விவரம் தெளிவாகப் புரியவில்லை. தயவுசெய்து மீண்டும் சொல்லவும் அல்லது டச் படிவத்தைப் பயன்படுத்தவும்.",
+        ),
+    )
+
+
+def _format_summary_answer(
+    locale: str, ws_summary: Any
+) -> LocalizedTextDTO:
+    """Format server workspace period summary strictly in the requested locale."""
+    ps = ws_summary.period_summary
+    outstanding = ws_summary.as_of_standing.total_outstanding_paise
+
+    if ps.effective_hourly_paise is not None:
+        hourly_en = f"Effective hourly: {format_inr_paise(ps.effective_hourly_paise)}/hr."
+        hourly_hi = f"प्रति घंटा कमाई: {format_inr_paise(ps.effective_hourly_paise)}/घंटा।"
+        hourly_ta = f"மணி நேர வருமானம்: {format_inr_paise(ps.effective_hourly_paise)}/மணி."
+    else:
+        hourly_en = "Working hours not recorded."
+        hourly_hi = "काम के घंटे दर्ज नहीं हैं।"
+        hourly_ta = "வேலை நேரம் பதிவு செய்யப்படவில்லை."
+
+    en_text = (
+        f"Accepted gross: {format_inr_paise(ps.accepted_gross_paise)}, "
+        f"Expenses: {format_inr_paise(ps.expenses_paise)}, "
+        f"Net earned: {format_inr_paise(ps.net_earned_paise)}, "
+        f"Net cash: {format_inr_paise(ps.net_cash_paise)}. "
+        f"Total outstanding: {format_inr_paise(outstanding)}. {hourly_en}"
+    )
+    hi_text = (
+        f"स्वीकृत काम: {format_inr_paise(ps.accepted_gross_paise)}, "
+        f"खर्च: {format_inr_paise(ps.expenses_paise)}, "
+        f"शुद्ध कमाई: {format_inr_paise(ps.net_earned_paise)}, "
+        f"शुद्ध नकद: {format_inr_paise(ps.net_cash_paise)}। "
+        f"कुल बकाया: {format_inr_paise(outstanding)}। {hourly_hi}"
+    )
+    ta_text = (
+        f"ஏற்றுக்கொண்ட வேலை: {format_inr_paise(ps.accepted_gross_paise)}, "
+        f"செலவு: {format_inr_paise(ps.expenses_paise)}, "
+        f"நிகர வருமானம்: {format_inr_paise(ps.net_earned_paise)}, "
+        f"நிகர பணம்: {format_inr_paise(ps.net_cash_paise)}. "
+        f"மொத்த பாக்கி: {format_inr_paise(outstanding)}. {hourly_ta}"
+    )
+    return _localized_text(locale, en_text, hi_text, ta_text)
+
+
+def _format_balance_answer(locale: str, summary_dto: OrderReconciliationSummary) -> LocalizedTextDTO:
+    """Format server order balance reconciliation strictly in the requested locale."""
+    en_text = (
+        f"According to your records: accepted gross {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"received {format_inr_paise(summary_dto.net_received_paise)}, "
+        f"outstanding balance {format_inr_paise(summary_dto.outstanding_paise)}."
+    )
+    hi_text = (
+        f"आपके रिकॉर्ड के अनुसार: स्वीकृत काम {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"प्राप्त {format_inr_paise(summary_dto.net_received_paise)}, "
+        f"बकाया {format_inr_paise(summary_dto.outstanding_paise)}।"
+    )
+    ta_text = (
+        f"உங்கள் பதிவின்படி: ஏற்றுக்கொண்ட வேலை {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"பெற்ற தொகை {format_inr_paise(summary_dto.net_received_paise)}, "
+        f"பாக்கி தொகை {format_inr_paise(summary_dto.outstanding_paise)}."
+    )
+    return _localized_text(locale, en_text, hi_text, ta_text)
+
+
+def parse_voice_draft(
+    db_path: str | Path,
+    req: VoiceParseRequest,
+    clock: Clock,
+) -> VoiceParseResponse:
+    """Parse an EN/HI/TA transcript into a non-mutating draft or live ledger query answer."""
+    from app.services.ledger import (
+        _build_candidate_orders,
+        _build_order_summary_dto,
+        _compute_workspace_summary_with_conn,
+        _fetch_order_events,
+        _load_active_orders,
+        _preview_projected_summary,
+        _require_workspace,
+    )
+
+    original_text = req.transcript.strip()
+    locale = req.locale
+    normalized_text = _normalize_utterance(original_text)
+    canonical_text = _to_canonical_matching_text(normalized_text)
+    cmd_text = _strip_command_punct(canonical_text)
+
+    conn = get_connection(db_path)
+    try:
+        _require_workspace(conn, req.workspace_id)
+        today_ist = clock.today_ist()
+        active_orders = _load_active_orders(conn, req.workspace_id)
+
+        # 1. Explicit cancel / confirm / strict uncertainty-safe assent
+        if not cmd_text or cmd_text in _UNCERTAIN_ASSENT_PHRASES:
+            preserved_ops = (
+                list(req.current_draft.get("operations", []))
+                if isinstance(req.current_draft, dict)
+                and isinstance(req.current_draft.get("operations"), list)
+                else []
+            )
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                resolved_order_id=req.active_order_id,
+                operations=preserved_ops,
+                clarification_prompt=_localized_text(
+                    locale,
+                    "Please say 'Yes, confirm' or tap Confirm to save.",
+                    "कृपया पक्का करने के लिए 'हाँ, सेव करो' बोलें या Confirm दबाएँ।",
+                    "சேமிக்க 'ஆமாம், கன்ஃபர்ம்' எனச் சொல்லவும் அல்லது Confirm தட்டவும்.",
+                ),
+                requires_confirmation=True,
+            )
+
+        if cmd_text in _CANCEL_PHRASES:
+            return VoiceParseResponse(
+                intent="cancel",
+                locale=locale,
+                resolved_order_id=req.active_order_id,
+                requires_confirmation=False,
+            )
+
+        if cmd_text in _CONFIRM_PHRASES:
+            return VoiceParseResponse(
+                intent="confirm",
+                locale=locale,
+                resolved_order_id=req.active_order_id,
+                requires_confirmation=False,
+            )
+
+        # 2. Active draft self-correction (F11) or pending clarification follow-up
+        draft_followup = _handle_draft_followup_or_correction(
+            conn, req, canonical_text, today_ist
+        )
+        if draft_followup is not None:
+            return draft_followup
+
+        # Collapse mid-sentence self-correction when no prior draft is open (`100 nahi, 120 jodi`)
+        work_text = _SELF_CORRECTION_PAIR_RE.sub(
+            lambda m: f"{m.group(2)}{(' ' + m.group(3)) if m.group(3) else ''}",
+            canonical_text,
+        )
+        lowered = work_text.lower()
+
+        # 3. Unsupported explicit split-rate / rate amendment
+        if any(
+            tok in lowered
+            for tok in (
+                "rate change",
+                "new rate",
+                "alag rate",
+                "rate badal",
+                "change rate",
+                "split rate",
+                "different rate",
+                "puthu rate",
+            )
+        ):
+            return VoiceParseResponse(
+                intent="unsupported",
+                locale=locale,
+                clarification_prompt=_localized_text(
+                    locale,
+                    "Mid-order rate splits are not supported; please create a new batch order for a new rate.",
+                    "चलते ऑर्डर में दर बदलना समर्थित नहीं है; नई दर के लिए नया ऑर्डर बनाएँ।",
+                    "நடப்பில் உள்ள ஆர்டரில் விலையை மாற்ற முடியாது; புதிய விலைக்கு புதிய ஆர்டர் உருவாக்கவும்.",
+                ),
+                requires_confirmation=False,
+            )
+
+        # 4. Query summary (`query_summary`)
+        if any(
+            phrase in lowered
+            for phrase in (
+                "kitna kamaya",
+                "kamayi",
+                "kamai",
+                "how much did i earn",
+                "how much earned",
+                "total earnings",
+                "earnings",
+                "summary",
+                "mera hisab",
+            )
+        ):
+            if any(re.search(rf"\b{t}\b", lowered) for t in ("aaj", "today", "indru")):
+                period = "today"
+            elif any(re.search(rf"\b{t}\b", lowered) for t in ("mahine", "mahina", "month")):
+                period = "this_month"
+            else:
+                period = "all"
+            ws_summary = _compute_workspace_summary_with_conn(
+                conn, req.workspace_id, period, None, None, clock
+            )
+            return VoiceParseResponse(
+                intent="query_summary",
+                locale=locale,
+                query_answer=QueryAnswerDTO(
+                    query_kind="query_summary",
+                    localized_text=_format_summary_answer(locale, ws_summary),
+                    workspace_summary=ws_summary,
+                ),
+                requires_confirmation=False,
+            )
+
+        # 5. Query balance (`query_balance`) — never misclassify `baaki 65 jodi complete`
+        balance_phrases = (
+            "paisa baaki",
+            "kitna baaki",
+            "baaki evvalavu",
+            "evvalavu baaki",
+            "evvalavu paaki",
+            "paaki ullathu",
+            "baaki ullathu",
+            "balance",
+            "kitna lena",
+            "how much due",
+            "how much pending",
+            "baaki paisa",
+            "kaasu baaki",
+            "kaasu paaki",
+        )
+        is_balance_query = (
+            any(phrase in lowered for phrase in balance_phrases)
+            or (
+                ("baaki" in lowered or "paaki" in lowered)
+                and "pending" not in lowered
+                and not _UNIT_TOKEN_RE.search(lowered)
+                and not any(tok in lowered for tok in ("complete", "ho gayi", "mudichiten", "taiyar"))
+            )
+            or (
+                "pending" in lowered
+                and not any(
+                    tok in lowered
+                    for tok in ("complete", "completed", "ho gayi", "mudichiten", "taiyar", "banayi")
+                )
+            )
+        )
+        if is_balance_query and not any(
+            tok in lowered for tok in ("complete", "completed", "ho gayi", "mudichiten")
+        ):
+            target_order, candidates = _resolve_target_order(
+                conn, req, active_orders, work_text, original_text
+            )
+            if target_order is None:
+                if candidates:
+                    return VoiceParseResponse(
+                        intent="clarify",
+                        locale=locale,
+                        candidate_orders=_build_candidate_orders(candidates),
+                        missing_fields=["order_id"],
+                        clarification_prompt=_localized_text(
+                            locale,
+                            "Multiple active orders exist. Which order do you want to check?",
+                            "एक से ज़्यादा चालू ऑर्डर हैं। आप किस ऑर्डर का हिसाब देखना चाहते हैं?",
+                            "ஒன்றுக்கு மேற்பட்ட ஆர்டர்கள் உள்ளன. எந்த ஆர்டரின் கணக்கைப் பார்க்க வேண்டும்?",
+                        ),
+                        requires_confirmation=False,
+                    )
+                return VoiceParseResponse(
+                    intent="clarify",
+                    locale=locale,
+                    missing_fields=["order_id"],
+                    clarification_prompt=_localized_text(
+                        locale,
+                        "No active order found in this passbook yet.",
+                        "इस पासबुक में अभी कोई चालू ऑर्डर नहीं है।",
+                        "இந்த பாஸ்புக்கில் இன்னும் செயலில் உள்ள ஆர்டர் இல்லை.",
+                    ),
+                    requires_confirmation=False,
+                )
+
+            eff_events = _fetch_order_events(conn, str(target_order["id"]), effective_only=True)
+            summary_dict, flag_dicts = compute_order_reconciliation(
+                target_order, eff_events, today_ist
+            )
+            summary_dto, flag_dtos = _build_order_summary_dto(
+                target_order, summary_dict, flag_dicts
+            )
+            return VoiceParseResponse(
+                intent="query_balance",
+                locale=locale,
+                resolved_order_id=str(target_order["id"]),
+                expected_order_version=int(target_order["version"]),
+                query_answer=QueryAnswerDTO(
+                    query_kind="query_balance",
+                    order_id=str(target_order["id"]),
+                    localized_text=_format_balance_answer(locale, summary_dto),
+                    order_summary=summary_dto,
+                    flags=flag_dtos,
+                ),
+                requires_confirmation=False,
+            )
+
+        # 6. Order creation detection (`create_order`)
+        is_existing_action = any(
+            tok in lowered
+            for tok in (
+                "complete",
+                "completed",
+                "taiyar",
+                "mudichiten",
+                "delivered",
+                "de di",
+                "de diye",
+                "koduthen",
+                "accepted",
+                "rework",
+                "sudhar",
+                "thirutham",
+                "kharch",
+                "kharcha",
+                "spent",
+                "expense",
+                "selavu",
+                "dhaga",
+                "dhage",
+                "nool",
+                "refund",
+                "wapas diya",
+                "wapas kiye",
+                "advance",
+                "payment",
+            )
+        )
+        has_create_cue = (
+            any(
+                tok in lowered
+                for tok in (
+                    "new order",
+                    "puthu order",
+                    "order",
+                    "kaam mila",
+                    "kaam mili",
+                    "velai vandhadhu",
+                    "mili",
+                    "mila",
+                    "prati",
+                    "per pair",
+                    "per piece",
+                    "per dozen",
+                    "per bundle",
+                    "oru jodi",
+                    "ek jodi",
+                    "for total",
+                    "kul ",
+                    "motham ",
+                )
+            )
+            or (
+                _UNIT_TOKEN_RE.search(lowered) is not None
+                and (
+                    any(tok in lowered for tok in ("rupaye", "rupees", "rs", "₹", "rubai", "@", "total"))
+                    or _extract_work_type(work_text) != "piecework"
+                )
+            )
+        )
+        if has_create_cue and not is_existing_action:
+            parsed_op, missing_fields, uncertain_fields, clarify_prompt = _parse_order_created_op(
+                work_text, original_text, today_ist, locale
+            )
+            if isinstance(parsed_op, dict):
+                return VoiceParseResponse(
+                    intent="clarify",
+                    locale=locale,
+                    operations=[parsed_op],
+                    missing_fields=missing_fields,
+                    uncertain_fields=uncertain_fields,
+                    clarification_prompt=clarify_prompt,
+                    requires_confirmation=True,
+                )
+            assert isinstance(parsed_op, OrderCreatedOp)
+            preview_summary = _build_create_order_summary(
+                parsed_op.quantity,
+                parsed_op.unit_rate_paise,
+                parsed_op.unit,
+                parsed_op.payment_due_date_ist,
+                today_ist,
+            )
+            return VoiceParseResponse(
+                intent="clarify" if uncertain_fields else "create_order",
+                locale=locale,
+                resolved_order_id=None,
+                expected_order_version=None,
+                operations=[parsed_op],
+                projected_summary=preview_summary,
+                missing_fields=missing_fields,
+                uncertain_fields=uncertain_fields,
+                clarification_prompt=clarify_prompt,
+                requires_confirmation=True,
+            )
+
+        # 7. Off-topic / non-passbook chat check before generic clarify
+        if any(tok in lowered for tok in _OFF_TOPIC_TOKENS) and not re.search(r"\d", work_text):
+            return VoiceParseResponse(
+                intent="unsupported",
+                locale=locale,
+                clarification_prompt=_localized_text(
+                    locale,
+                    "This passbook only records piecework orders, progress, deliveries, payments, and expenses.",
+                    "यह पासबुक केवल काम के ऑर्डर, प्रगति, डिलीवरी, भुगतान और खर्च दर्ज करती है।",
+                    "இந்த பாஸ்புக் வேலை ஆர்டர், முன்னேற்றம், டெலிவரி, பணம் மற்றும் செலவுகளை மட்டுமே பதிவு செய்யும்.",
+                ),
+                requires_confirmation=False,
+            )
+
+        # 8. Existing-order operations (supports atomic bundles)
+        intent, operations, missing_fields, uncertain_fields, clarify_prompt = _parse_existing_order_ops(
+            work_text, original_text, locale
+        )
+        if not operations:
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                missing_fields=missing_fields,
+                uncertain_fields=uncertain_fields,
+                clarification_prompt=clarify_prompt,
+                requires_confirmation=True,
+            )
+
+        # Resolve target active order (`F14` preserves extracted `operations` when ambiguous)
+        target_order, candidates = _resolve_target_order(
+            conn, req, active_orders, work_text, original_text
+        )
+        if target_order is None:
+            if candidates:
+                return VoiceParseResponse(
+                    intent="clarify",
+                    locale=locale,
+                    resolved_order_id=None,
+                    expected_order_version=None,
+                    candidate_orders=_build_candidate_orders(candidates),
+                    operations=operations,
+                    missing_fields=["order_id"],
+                    clarification_prompt=_localized_text(
+                        locale,
+                        "Multiple active orders match. Please choose which order to update.",
+                        "एक से ज़्यादा चालू ऑर्डर हैं। कृपया चुनें कि किस ऑर्डर में जोड़ना है।",
+                        "ஒன்றுக்கு மேற்பட்ட செயலில் உள்ள ஆர்டர்கள் உள்ளன. எந்த ஆர்டரைப் புதுப்பிக்க வேண்டும் எனத் தேர்ந்தெடுக்கவும்.",
+                    ),
+                    requires_confirmation=True,
+                )
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                operations=operations,
+                missing_fields=["order_id"],
+                clarification_prompt=_localized_text(
+                    locale,
+                    "No active order exists yet. Please create an order first.",
+                    "अभी कोई चालू ऑर्डर नहीं है। कृपया पहले नया ऑर्डर बनाएँ।",
+                    "இன்னும் செயலில் உள்ள ஆர்டர் இல்லை. முதலில் புதிய ஆர்டர் உருவாக்கவும்.",
+                ),
+                requires_confirmation=True,
+            )
+
+        # Guard explicit unit mismatch without silent conversion (`ADR-004`)
+        spoken_unit = _extract_unit(work_text)
+        order_unit = str(target_order["unit"])
+        if spoken_unit is not None and spoken_unit != order_unit:
+            return VoiceParseResponse(
+                intent="unsupported",
+                locale=locale,
+                resolved_order_id=str(target_order["id"]),
+                expected_order_version=int(target_order["version"]),
+                operations=operations,
+                clarification_prompt=_localized_text(
+                    locale,
+                    (
+                        f"Unit mismatch: order uses '{order_unit}' but utterance used "
+                        f"'{spoken_unit}'. Automatic conversion is disabled."
+                    ),
+                    (
+                        f"इकाई अलग है: ऑर्डर '{order_unit}' में है, आपने '{spoken_unit}' बोला। "
+                        "अपने आप बदलाव नहीं किया जाएगा।"
+                    ),
+                    (
+                        f"அலகு பொருந்தவில்லை: ஆர்டர் '{order_unit}'-இல் உள்ளது, ஆனால் நீங்கள் '{spoken_unit}' என்றீர்கள். "
+                        "தானியங்கி மாற்றம் செய்யப்படாது."
+                    ),
+                ),
+                requires_confirmation=False,
+            )
+
+        eff_events = _fetch_order_events(conn, str(target_order["id"]), effective_only=True)
+        if uncertain_fields:
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                resolved_order_id=str(target_order["id"]),
+                expected_order_version=int(target_order["version"]),
+                operations=operations,
+                uncertain_fields=uncertain_fields,
+                clarification_prompt=clarify_prompt
+                or _localized_text(
+                    locale,
+                    "Please clarify whether this is today's delta or cumulative total.",
+                    "कृपया स्पष्ट करें कि यह आज का काम है या अब तक का कुल काम।",
+                    "இது இன்று செய்த வேலையா அல்லது இதுவரை செய்த மொத்த வேலையா எனத் தெளிவுபடுத்தவும்.",
+                ),
+                requires_confirmation=True,
+            )
+
+        projected_summary, warnings, unsupported_msg = _preview_projected_summary(
+            target_order, eff_events, operations, clock
+        )
+        if unsupported_msg is not None:
+            return VoiceParseResponse(
+                intent="unsupported",
+                locale=locale,
+                resolved_order_id=str(target_order["id"]),
+                expected_order_version=int(target_order["version"]),
+                operations=operations,
+                warnings=warnings,
+                clarification_prompt=_localized_text(
+                    locale,
+                    unsupported_msg,
+                    "इस ऑर्डर में डिलीवरी पहले से दर्ज है; नया डिलीवरी इवेंट जोड़ने के बजाय सुधार (correct) फ्लो का उपयोग करें।",
+                    "இந்த ஆர்டரில் ஏற்கனவே டெலிவரி பதிவு செய்யப்பட்டுள்ளது; திருத்தம் (correct) வழியைப் பயன்படுத்தவும்.",
+                ),
+                requires_confirmation=False,
+            )
+
+        return VoiceParseResponse(
+            intent=intent,  # type: ignore[arg-type]
+            locale=locale,
+            resolved_order_id=str(target_order["id"]),
+            expected_order_version=int(target_order["version"]),
+            operations=operations,
+            projected_summary=projected_summary,
+            warnings=warnings,
+            requires_confirmation=True,
+        )
+    finally:
+        conn.close()
+
+
+__all__ = [
+    "_normalize_utterance",
+    "parse_voice_draft",
+]

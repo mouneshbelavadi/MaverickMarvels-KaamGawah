@@ -492,6 +492,7 @@ export function App() {
             onSwitchBatch={() => setIsBatchSwitcherOpen(true)}
             lastSavedBanner={lastSavedBanner}
             onDismissSavedBanner={() => setLastSavedBanner(null)}
+            onDraftSaved={handleDraftSaved}
           />
         );
       case "work":

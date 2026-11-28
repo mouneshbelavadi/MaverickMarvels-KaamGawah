@@ -26,7 +26,9 @@ import {
   ShieldIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
+import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
 import { StatusBanner } from "../components/StatusBanner";
+import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   formatUnitLabel,
   formatWorkTypeLabel,
@@ -1593,6 +1595,12 @@ export function WorkPassbookScreen({
                   </div>
                 ) : null}
               </div>
+
+              <SpeechReadbackBar
+                text={`${formatWorkTypeLabel(detailOrder.work_type, locale)}: ${copy.earnings.zone1Confirmed.acceptedEarned} ${formatInrFromPaise(detailSummary.accepted_gross_paise)}, ${copy.earnings.zone1Confirmed.received} ${formatInrFromPaise(detailSummary.net_received_paise)}, ${copy.earnings.zone1Confirmed.outstanding} ${formatInrFromPaise(detailSummary.outstanding_paise)}.`}
+                locale={locale}
+                buttonLabel={getVoiceCopy(locale).readBalanceBtn}
+              />
             </div>
 
             {/* Expenses & Net Context */}

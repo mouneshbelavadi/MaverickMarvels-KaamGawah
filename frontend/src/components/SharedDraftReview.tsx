@@ -29,6 +29,7 @@ import {
   type ValidationSubcodeKey,
   type WorkTypeKey,
 } from "../i18n/passbookCopy";
+import { getVoiceCopy } from "../i18n/voiceCopy";
 import type { SupportedLocale } from "../i18n/strings";
 import {
   formatInrFromPaise,
@@ -42,6 +43,7 @@ import {
   PassbookIcon,
   ShieldIcon,
 } from "./Icons";
+import { SpeechReadbackBar } from "./SpeechReadbackBar";
 import { StatusBanner } from "./StatusBanner";
 
 /** Supported workflow presets handled by `SharedDraftReview`. */
@@ -2537,8 +2539,33 @@ export function SharedDraftReview({
     }
   }
 
+  function buildReviewSpeechSummary(ops: ConfirmedOperation[]): string {
+    const parts = ops.map((op) => {
+      switch (op.kind) {
+        case "order_created":
+          return `${copy.eventKinds.order_created}: ${op.quantity} ${formatUnitLabel(op.unit, locale)}, ${formatInrFromPaise(op.unit_rate_paise)}`;
+        case "progress_added":
+          return `${copy.eventKinds.progress_added}: ${op.quantity}`;
+        case "delivery_classified":
+          return `${copy.eventKinds.delivery_classified}: ${op.delivered_qty}, ${copy.workPassbook.buckets.accepted.title} ${op.accepted_qty}, ${copy.workPassbook.buckets.rework.title} ${op.rework_qty ?? 0}, ${copy.workPassbook.buckets.rejected.title} ${op.rejected_qty ?? 0}, ${copy.workPassbook.buckets.unaccounted.title} ${op.unaccounted_qty ?? 0}`;
+        case "payment_received":
+          return `${copy.eventKinds.payment_received}: ${formatInrFromPaise(op.amount_paise)}`;
+        case "payment_refunded":
+          return `${copy.eventKinds.payment_refunded}: ${formatInrFromPaise(op.amount_paise)}`;
+        case "expense_recorded":
+          return `${copy.eventKinds.expense_recorded}: ${formatInrFromPaise(op.amount_paise)}`;
+        case "work_time_recorded":
+          return `${copy.eventKinds.work_time_recorded}: ${op.duration_minutes}`;
+        case "discrepancy_noted":
+          return `${copy.eventKinds.discrepancy_noted}: ${op.amount_paise ? formatInrFromPaise(op.amount_paise) : ""} ${op.note}`;
+      }
+    });
+    return parts.join(". ");
+  }
+
   function renderReviewBody() {
     const ops = reviewedOperations ?? [];
+    const voiceCopy = getVoiceCopy(locale);
     return (
       <div className="kg-modal-body">
         {effectivePreset !== "create_order" && selectedOrder ? (
@@ -2573,6 +2600,12 @@ export function SharedDraftReview({
           <ul className="kg-review-list">
             {ops.map((op, index) => renderOperationSummaryItems(op, index))}
           </ul>
+
+          <SpeechReadbackBar
+            text={buildReviewSpeechSummary(ops)}
+            locale={locale}
+            buttonLabel={voiceCopy.readSummaryBtn}
+          />
         </div>
       </div>
     );

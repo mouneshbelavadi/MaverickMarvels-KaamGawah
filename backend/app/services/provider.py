@@ -10,7 +10,7 @@ from app.config import AppSettings
 from app.schemas import CapabilitiesFeatures, CapabilitiesResponse
 
 UI_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN")
-PARSER_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN")
+PARSER_LOCALES: tuple[str, ...] = ("en-IN", "hi-IN", "ta-IN")
 SUPPORTED_UNITS: tuple[str, ...] = ("pair", "piece", "dozen", "bundle")
 CLIENT_SPEECH_NOTE = "Browser Web Speech availability is detected client-side"
 

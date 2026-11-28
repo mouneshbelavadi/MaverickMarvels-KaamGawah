@@ -1711,3 +1711,89 @@ svg {
     flex: 1 1 100%;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Phase 4 Voice Capture, State Machine & User-Triggered Audio Controls       */
+/* -------------------------------------------------------------------------- */
+
+.kg-voice-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-4);
+  padding: var(--kg-space-5);
+  background-color: var(--kg-surface);
+  border: 2px solid var(--kg-primary);
+  border-radius: var(--kg-radius-lg);
+  box-shadow: var(--kg-shadow-card);
+}
+
+.kg-voice-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kg-space-2);
+}
+
+.kg-recording-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--kg-danger-border);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kg-recording-dot--active {
+    animation: kg-pulse-dot 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes kg-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.kg-voice-transcript-box {
+  padding: var(--kg-space-3);
+  background-color: var(--kg-surface-muted);
+  border: 1.5px solid var(--kg-border-strong);
+  border-radius: var(--kg-radius-sm);
+  font-size: var(--kg-text-body);
+  overflow-wrap: anywhere;
+}
+
+.kg-tts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kg-space-2);
+}
+
+.kg-voice-fallback-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+  padding: var(--kg-space-4);
+  background-color: var(--kg-caution-bg);
+  border: 2px solid var(--kg-caution-border);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-voice-query-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+  padding: var(--kg-space-4);
+  background-color: var(--kg-badge-info-bg);
+  border: 2px solid var(--kg-primary);
+  border-radius: var(--kg-radius-md);
+}

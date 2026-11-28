@@ -75,6 +75,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
 
             # Step 2 review screen -> Confirm & Save
             dialog.get_by_role("button", name="Confirm & Save").click()
+            dialog.wait_for(state="hidden", timeout=5000)
             page.locator(".kg-saved-banner").wait_for(state="visible", timeout=5000)
 
             # Step 2: Atomic bundle (+35 completed + Rs 40 thread expense)
@@ -87,6 +88,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             dialog.get_by_label("Expense item note", exact=False).fill("thread")
             dialog.locator('button[type="submit"]').click()
             dialog.get_by_role("button", name="Confirm & Save").click()
+            dialog.wait_for(state="hidden", timeout=5000)
             page.locator(".kg-saved-banner").wait_for(state="visible", timeout=5000)
 
             # Navigate to Work tab for steps 3, 4, and 7
@@ -99,6 +101,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             dialog.get_by_label("Completed quantity", exact=False).fill("65")
             dialog.locator('button[type="submit"]').click()
             dialog.get_by_role("button", name="Confirm & Save").click()
+            dialog.wait_for(state="hidden", timeout=5000)
             page.locator(".kg-saved-banner").wait_for(state="visible", timeout=5000)
 
             # Step 4: Delivery classification 80 / 15 / 0 / 5
@@ -111,6 +114,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             dialog.get_by_label("Unaccounted quantity", exact=False).fill("5")
             dialog.locator('button[type="submit"]').click()
             dialog.get_by_role("button", name="Confirm & Save").click()
+            dialog.wait_for(state="hidden", timeout=5000)
             page.locator(".kg-saved-banner").wait_for(state="visible", timeout=5000)
 
             # Verify 4-way piece reconciliation buckets on Work detail (condition-based wait)
@@ -125,6 +129,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             dialog.get_by_label("Amount", exact=False).fill("1000")
             dialog.locator('button[type="submit"]').click()
             dialog.get_by_role("button", name="Confirm & Save").click()
+            dialog.wait_for(state="hidden", timeout=5000)
             page.locator(".kg-saved-banner").wait_for(state="visible", timeout=5000)
 
             page.screenshot(path=str(screenshot_dir / "work-passbook-desktop.png"), full_page=True)

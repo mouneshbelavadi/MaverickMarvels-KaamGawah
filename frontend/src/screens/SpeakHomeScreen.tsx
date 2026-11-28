@@ -7,15 +7,17 @@ import {
   type ConfirmedOperation,
   type DemoResetResponse,
   type HealthResponse,
+  type OrderHeader,
+  type OrderReconciliationSummary,
   type OrderWithSummary,
   type VoiceParseResponse,
+  type WarningDTO,
 } from "../api/client";
 import { buildWorkOrderPath, navigateTo, ROUTE_PATHS } from "../app/router";
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
   LanguageIcon,
-  MicIcon,
   PassbookIcon,
   RupeeWalletIcon,
   SettingsIcon,
@@ -23,6 +25,7 @@ import {
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
 import { StatusBanner } from "../components/StatusBanner";
+import { VoiceCapturePanel } from "../components/VoiceCapturePanel";
 import {
   formatUnitLabel,
   formatWorkTypeLabel,
@@ -55,6 +58,12 @@ export interface SpeakHomeScreenProps {
   onSwitchBatch: () => void;
   lastSavedBanner: string | null;
   onDismissSavedBanner: () => void;
+  onDraftSaved?: (result: {
+    order: OrderHeader;
+    summary: OrderReconciliationSummary;
+    warnings: WarningDTO[];
+    message: string;
+  }) => void;
 }
 
 interface SpeakHomeLocalCopy {
@@ -280,10 +289,9 @@ export function SpeakHomeScreen({
   onSwitchBatch,
   lastSavedBanner,
   onDismissSavedBanner,
+  onDraftSaved,
 }: SpeakHomeScreenProps) {
   const greetingHeadingId = useId();
-  const micHeadingId = useId();
-  const micNoteId = useId();
   const quickActionsHeadingId = useId();
   const quickActionsHintId = useId();
   const batchCardHeadingId = useId();
@@ -529,40 +537,19 @@ export function SpeakHomeScreen({
 
       <div className="kg-section kg-desktop-split">
         <div className="kg-section">
-          <section className="kg-speak-hero" aria-labelledby={micHeadingId}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "var(--kg-space-2)",
-              }}
-            >
-              <span className="kg-pill kg-pill--caution">
-                <AlertTriangleIcon size={20} />
-                <span>{strings.unavailable.phaseBadgePrefix}</span>
-              </span>
-            </div>
+          <VoiceCapturePanel
+            locale={locale}
+            orders={orders}
+            activeOrder={activeOrder}
+            onOpenDraft={onOpenDraft}
+            onDraftSaved={onDraftSaved}
+          />
 
-            <h2 id={micHeadingId}>{passbookCopy.speakHome.heroMicHeading}</h2>
-            <p id={micNoteId} className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-              {passbookCopy.speakHome.heroMicDisabledNotice}
-            </p>
-
-            <button
-              type="button"
-              className="kg-btn kg-btn--speak"
-              disabled
-              aria-describedby={micNoteId}
-            >
-              <MicIcon size={24} />
-              <span>{passbookCopy.speakHome.heroMicButtonLabel}</span>
-            </button>
-
+          <section className="kg-speak-hero" aria-labelledby={quickActionsHeadingId}>
             <div className="kg-section" aria-labelledby={quickActionsHeadingId}>
-              <h3 id={quickActionsHeadingId}>
+              <h2 id={quickActionsHeadingId}>
                 {passbookCopy.speakHome.quickActionsHeading}
-              </h3>
+              </h2>
 
               {orderDependentDisabled ? (
                 <p id={quickActionsHintId} className="kg-field-hint">

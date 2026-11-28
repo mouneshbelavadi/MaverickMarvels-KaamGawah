@@ -14,7 +14,9 @@ import {
   SettingsIcon,
   ShieldIcon,
 } from "../components/Icons";
+import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
 import { StatusBanner } from "../components/StatusBanner";
+import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   formatUnitLabel,
   formatWorkTypeLabel,
@@ -541,6 +543,12 @@ export function EarningsScreen({
                 </div>
               ) : null}
             </div>
+
+            <SpeechReadbackBar
+              text={`${copy.earnings.zone1Confirmed.acceptedEarned} ${formatInrFromPaise(periodSummary.accepted_gross_paise)}, ${copy.earnings.zone1Confirmed.received} ${formatInrFromPaise(periodSummary.net_received_paise)}, ${copy.earnings.zone1Confirmed.outstanding} ${formatInrFromPaise(standing.total_outstanding_paise)}, ${copy.earnings.zone2CostsNet.netEarned} ${formatInrFromPaise(periodSummary.net_earned_paise)}, ${copy.earnings.zone2CostsNet.netCash} ${formatInrFromPaise(periodSummary.net_cash_paise)}.`}
+              locale={locale}
+              buttonLabel={getVoiceCopy(locale).readSummaryBtn}
+            />
           </>
         ) : (
           <p className="kg-field-hint">{localCopy.summaryUnavailableNote}</p>
