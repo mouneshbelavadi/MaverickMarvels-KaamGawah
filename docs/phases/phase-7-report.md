@@ -23,7 +23,7 @@
 - **Frontend build & re-captured screenshots (`App.tsx` flexbox fix):** `cd frontend && npm run typecheck && npm run build` (`PASS`, `335ms`, `44` modules, `0` chunk warnings) + `python tests/capture_submission_assets.py` (`PASS`).
 - **PDF export, text extraction & visual PNG review:** `python tests/build_submission_pdf.py` (`PASS`: `7` pages, `1,139–2,499` extracted chars/page, `0` `U+FFFD` glyphs, all required citations/numbers/tokens verified) + all rendered PNG pages inspected visually (`slide_1`..`slide_7` clean, Slide 5 overflow & Slide 3/Mobile crop issues fixed & re-verified).
 - **Independent subagent audit (`submission-auditor`):** Verified factual fidelity, zero fabricated claims/URLs, honest `NOT RUN`/`INCOMPLETE`/`PENDING` labels, exact `170s` script math, LOC accuracy, and flagged Slide 5 overflow & wrapped hyphen `\ufffd` extraction (both fixed & re-verified afterwards).
-- **Note on App-Code Test Re-Run:** Note that `frontend/src/app/App.tsx` received a 1-line `flexDirection: "row"` flex-direction fix during Phase 7 screenshot polish; `npm run typecheck && npm run build` passed after that edit — re-run full `pytest` & `smoke_e2e` + `phase6_qa_e2e` cleanly right before committing to maintain post-final-edit test parity!
+- **Post-edit App Regression Verification (`App.tsx` flex-direction tweak):** Re-ran `cd frontend && npm run typecheck && npm run build` (`PASS`), `python -m pytest backend/tests -v` (`59 passed, 0 failed`), `python tests/smoke_e2e.py` (`PASS`), `python tests/phase6_qa_e2e.py` (`PASS`), and clean-clone `279d19f` Docker judge rehearsal (`PASS` in `M8`).
 
 ---
 

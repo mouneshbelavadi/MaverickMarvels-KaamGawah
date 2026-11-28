@@ -19,7 +19,7 @@
 | Scope Area | Status | What Is Included / Excluded |
 |---|---|---|
 | **Core Passbook UI & Touch Workflow (`P0`)** | **Implemented** | 4-tab responsive passbook (`Speak`, `Work`, `Earnings`, `Settings`), reusable reviewed draft card (`SharedDraftReview`), `en-IN`, unreviewed `hi-IN` (Devanagari + Hinglish), and provisional `ta-IN` (Tamil + Tanglish) UI copy. |
-| **Authoritative Paise Ledger & Invariants (`P0`)** | **Implemented** | Integer-paise Python reconciliation, atomic `progress + expense` bundles, `BEGIN IMMEDIATE` transactions, SHA-256 `idempotency_key` deduplication, optimistic `expected_version`, 4-way delivery split, IST (`Asia/Kolkata`) due dates, neutral `"according to your records"` flags, superseding corrections (`F01–F14`, `F16–F17`). |
+| **Authoritative Paise Ledger & Invariants (`P0`)** | **Implemented** | Integer-paise Python reconciliation, atomic `progress + expense` bundles, `BEGIN IMMEDIATE` transactions, SHA-256 `idempotency_key` deduplication, optimistic `expected_order_version`, 4-way delivery split, IST (`Asia/Kolkata`) due dates, neutral `"according to your records"` flags, superseding corrections (`F01–F14`, `F16–F17`). |
 | **Voice Capture, Parser & Resilience (`P0`)** | **Implemented** | Capability-checked browser `SpeechRecognition` + user-triggered `SpeechSynthesis` (`0` autoplay), deterministic multilingual parser (`en-IN`, `hi-IN`, provisional `ta-IN`), `"kal"` / hedged-number / `F14` multi-order clarification, `"100 nahi, 120 jodi"` self-correction, static-shell PWA (`sw.js`), consented IndexedDB audio queue (`pendingQueue.ts`). |
 | **Selected Secondary Controls (`P1`)** | **Implemented** | Worker-reported receipt preview with expenses excluded by default + Copy / `.txt` Download / Native Share recovery (`F18` / `P1-02`), scoped order/event deletion & synthetic demo reset (`P1-04`), optional work-hours logging (`P1-05`). |
 | **Second Delivery / Rework Resubmission (`F15`)** | **Omitted (`NOT APPLICABLE`)** | Intentionally omitted from MVP (`ADR-008`; `rework_resubmission_lifecycle: false` in `/api/capabilities`). Users are guided to correct the existing single delivery classification event (`F11`). |
@@ -56,9 +56,9 @@ Open **`http://localhost:3000`** in Chromium / Chrome / Edge.
 All financial arithmetic (order potential, accepted gross earned, supply expense deduction, net earned, cash received, net cash after supplies, outstanding, overpaid advance/credit, and `Asia/Kolkata` overdue status) is computed deterministically in Python integer paise (`backend/app/services/reconciliation.py`).
 
 - `GET /api/health` (local SQLite read/write readiness probe) & `GET /api/capabilities` (keyless capability booleans, zero secrets)
-- `GET/DELETE /api/orders`, `GET /api/orders/{id}`, `GET /api/orders/{id}/receipt`
+- `GET /api/orders`, `GET/DELETE /api/orders/{id}`, `GET /api/orders/{id}/receipt`
 - `POST /api/events/confirm`, `POST /api/events/{id}/correct`, `DELETE /api/events/{id}`
-- `GET /api/summary` (`all`, `today`, `week`, `month` in `Asia/Kolkata`), `POST /api/demo/reset`
+- `GET /api/summary` (`all`, `today`, `this_month`, `custom` with `from_date_ist`/`to_date_ist` in `Asia/Kolkata`), `POST /api/demo/reset`
 - `POST /api/voice/parse`, `POST /api/voice/transcribe` (`503 PROVIDER_UNAVAILABLE` in default keyless mode)
 - Unmatched `/api/*` paths return normalized JSON errors (`{ error: { code, message, details, retryable, request_id } }`); SPA routes serve `index.html`; missing `/assets/*` files return strict JSON `404`.
 
@@ -86,7 +86,7 @@ All financial arithmetic (order potential, accepted gross earned, supply expense
 
 All numbers below use the synthetic **Lakshmi** footwear piecework demo scenario (`ws_demo_default`, `is_demo = 1`):
 
-1. **Create Work Batch (`Speak` or `Work`):** Create a batch for **`100` pairs** @ **`₹18`/pair** (Contractor: `Ramesh`) -> expected order potential **`₹1,800`** (pre-confirm cancel / `Escape` writes `0` rows).
+1. **Create Work Batch (`Speak` or `Work`):** Create a batch for **`100` pairs** @ **`₹18`/pair** (Contractor: `Ramesh` — or seeded `/api/demo/reset` alias `"Ramesh (Sample)"`) -> expected order potential **`₹1,800`** (pre-confirm cancel / `Escape` writes `0` rows).
 2. **Atomic Progress + Expense Bundle:** Log **`+35` completed pairs** + **`₹40` thread expense** -> commits atomically (`35/100` complete, `65` remaining); pre-acceptance `Earnings` shows **`-₹40`** net earned.
 3. **Finish Batch Progress:** Log remaining **`+65` completed pairs** -> cumulative **`100/100`** complete.
 4. **4-Way Delivery Inspection Split:** Record **`100` delivered** = **`80` accepted** + **`15` rework** + **`0` rejected** + **`5` unaccounted** -> confirmed accepted gross **`₹1,440`**, alongside conditional rework (**`₹270`**) and conditional unaccounted (**`₹90`**) kept strictly outside confirmed payable earnings.
