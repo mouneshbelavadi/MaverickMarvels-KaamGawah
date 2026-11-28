@@ -57,6 +57,7 @@ export interface AuthAndChatCopy {
     savingPreferencesBtn: string;
     savedPreferencesMsg: string;
     signOutBtn: string;
+    logoutShortBtn: string;
     switchAccountBtn: string;
     helpHeading: string;
     dataHeading: string;
@@ -133,6 +134,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "Saving...",
       savedPreferencesMsg: "Preferences saved!",
       signOutBtn: "Sign Out / Switch Person",
+      logoutShortBtn: "Log Out",
       switchAccountBtn: "Switch Account",
       helpHeading: "Voice Help",
       dataHeading: "Sample & Test Data",
@@ -207,6 +209,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "सेव हो रहा है...",
       savedPreferencesMsg: "पसंद सेव हो गई!",
       signOutBtn: "लॉग आउट / व्यक्ति बदलें",
+      logoutShortBtn: "लॉग आउट",
       switchAccountBtn: "खाता बदलें",
       helpHeading: "बोलती मदद",
       dataHeading: "सैंपल और डेटा रीसेट",
@@ -281,6 +284,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "சேமிக்கிறது...",
       savedPreferencesMsg: "சேமிக்கப்பட்டது!",
       signOutBtn: "வெளியேறு / நபர் மாற்று",
+      logoutShortBtn: "வெளியேறு",
       switchAccountBtn: "கணக்கு மாற்று",
       helpHeading: "குரல் உதவி",
       dataHeading: "மாதிரி & தரவு நீக்கம்",
@@ -350,6 +354,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "సేవ్ అవుతోంది...",
       savedPreferencesMsg: "సేవ్ చేయబడింది!",
       signOutBtn: "సైన్ అవుట్ / వ్యక్తి మార్చండి",
+      logoutShortBtn: "లాగ్ అవుట్",
       switchAccountBtn: "ఖాతా మార్చండి",
       helpHeading: "వాయిస్ సహాయం",
       dataHeading: "నమూనా & డేటా",
@@ -419,6 +424,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
       savedPreferencesMsg: "ಉಳಿಸಲಾಗಿದೆ!",
       signOutBtn: "ಸೈನ್ ಔಟ್ / ವ್ಯಕ್ತಿ ಬದಲಾಯಿಸಿ",
+      logoutShortBtn: "ಲಾಗ್ ಔಟ್",
       switchAccountBtn: "ಖಾತೆ ಬದಲಾಯಿಸಿ",
       helpHeading: "ಧ್ವನಿ ಸಹಾಯ",
       dataHeading: "ಮಾದರಿ & ಡೇಟಾ",
@@ -488,6 +494,7 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       savingPreferencesBtn: "സേവ് ചെയ്യുന്നു...",
       savedPreferencesMsg: "സേവ് ചെയ്തു!",
       signOutBtn: "സൈൻ ഔട്ട് / വ്യക്തിയെ മാറ്റുക",
+      logoutShortBtn: "ലോഗ് ഔട്ട്",
       switchAccountBtn: "അക്കൗണ്ട് മാറ്റുക",
       helpHeading: "വോയ്‌സ് സഹായം",
       dataHeading: "സാമ്പിളും ഡാറ്റയും",

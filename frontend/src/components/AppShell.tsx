@@ -14,8 +14,10 @@ import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from "../i18n/strings";
+import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
 import {
   LanguageIcon,
+  LogOutIcon,
   MicIcon,
   PassbookIcon,
   RupeeWalletIcon,
@@ -40,6 +42,8 @@ export interface AppShellProps {
   onSwitchBatch?: () => void;
   /** Signed-in worker display name shown calmly in header. */
   workerName?: string | null;
+  /** Logs the current worker out cleanly and returns to the Login screen. */
+  onLogout?: () => Promise<void> | void;
   /** Hides fixed mobile bottom nav while an overlay modal is open so controls stay unobscured. */
   isModalOpen?: boolean;
   /** Active screen content rendered inside `<main id="main-content">`. */
@@ -94,11 +98,13 @@ export function AppShell({
   activeBatchLabel = null,
   onSwitchBatch,
   workerName = null,
+  onLogout,
   isModalOpen = false,
   children,
 }: AppShellProps) {
   const langSelectId = useId();
   const strings = getStrings(locale);
+  const logoutLabel = getAuthAndChatCopy(locale).simpleSettings.logoutShortBtn;
   const trimmedBatchLabel =
     activeBatchLabel && activeBatchLabel.trim().length > 0
       ? activeBatchLabel.trim()
@@ -194,6 +200,16 @@ export function AppShell({
         <nav aria-label={strings.nav.ariaLabel}>{renderNavList("rail")}</nav>
 
         <div className="kg-rail-footer">
+          {onLogout ? (
+            <button
+              type="button"
+              className="kg-btn kg-btn--secondary kg-btn--full"
+              onClick={() => void onLogout()}
+            >
+              <LogOutIcon size={18} />
+              <span>{logoutLabel}</span>
+            </button>
+          ) : null}
           <span className="kg-pill kg-pill--worker">
             <ShieldIcon size={20} />
             <span>{strings.brand.workerOwnedBadge}</span>
@@ -240,6 +256,17 @@ export function AppShell({
                   ))}
                 </select>
               </div>
+
+              {onLogout ? (
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() => void onLogout()}
+                >
+                  <LogOutIcon size={18} />
+                  <span>{logoutLabel}</span>
+                </button>
+              ) : null}
             </div>
           </div>
 

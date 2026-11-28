@@ -703,6 +703,7 @@ export function App() {
         activeBatchLabel={activeBatchLabel}
         onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
         workerName={authSession?.active_profile?.name ?? null}
+        onLogout={handleLogout}
         isModalOpen={draftSession !== null || isBatchSwitcherOpen}
       >
         <div role="status" aria-live="polite" aria-atomic="true">

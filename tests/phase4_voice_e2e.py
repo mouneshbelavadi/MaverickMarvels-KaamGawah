@@ -115,8 +115,8 @@ _MOCK_SPEECH_INIT_SCRIPT = """
       speak(utt) {
         window.__kgSpeechMock.speakCount += 1;
         window.__kgSpeechMock.spokenTexts.push({ text: utt.text, lang: utt.lang });
-        if (utt.onstart) setTimeout(() => utt.onstart(new Event("start")), 5);
-        if (utt.onend) setTimeout(() => utt.onend(new Event("end")), 40);
+        if (utt.onstart) setTimeout(() => { if (typeof utt.onstart === "function") utt.onstart(new Event("start")); }, 5);
+        if (utt.onend) setTimeout(() => { if (typeof utt.onend === "function") utt.onend(new Event("end")); }, 40);
       }
     }
   });

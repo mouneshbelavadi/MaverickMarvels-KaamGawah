@@ -122,6 +122,17 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 assert "Active Language Coverage" not in settings_text, "Language disclaimer should not appear in simplified Settings"
                 assert "Your Profile" in settings_text
 
+                # Verify global Log Out button is visible right in the header & signs out cleanly
+                if label == "desktop-1280":
+                    page.get_by_role("button", name="Log Out").first.click()
+                    page.get_by_role("button", name="Try Sample Account (Lakshmi)").wait_for(state="visible", timeout=5000)
+                    if page.get_by_role("button", name="Lakshmi").count() > 0:
+                        page.get_by_role("button", name="Lakshmi").first.click()
+                    else:
+                        page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+                        page.get_by_role("button", name="Start My Passbook").click()
+                    page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
+
                 # Verify minimum 48px tap targets on visible nav links
                 nav_heights = page.evaluate(
                     """() => Array.from(document.querySelectorAll('nav a'))
