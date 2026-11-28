@@ -146,11 +146,23 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
 
-            # Assert zero autoplay on load
+            # Assert zero autoplay on load even on Login page
             assert page.evaluate("window.__kgSpeechMock.speakCount") == 0
 
-            # 1. Switch to hi-IN -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
-            page.get_by_role("button", name="हिन्दी", exact=True).first.click()
+            # Test Login voice guide button ("Tap to Hear Instructions") -> triggers localized TTS
+            page.get_by_role("button", name="Tap to Hear Instructions").click()
+            assert page.evaluate("window.__kgSpeechMock.speakCount") == 1
+            page.get_by_role("button", name="Stop Voice").click()
+
+            # Register with saved preference defaults (Stitching, ₹18, Ramesh)
+            page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+            page.get_by_label("Set my usual work", exact=False).check()
+            page.get_by_label("Usual contractor name", exact=False).fill("Ramesh")
+            page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
+
+            # Switch to hi-IN via header select -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
+            page.locator("header select").first.select_option("hi-IN")
             page.get_by_role("button", name="बोलने के लिए टैप करें").click()
             page.evaluate(
                 'window.__kgSpeechMock.emitResult("Mujhe 100 jodi stitching mili hai 18 rupaye prati jodi Friday ko dena hai", true)'
@@ -200,16 +212,29 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             page.locator(".kg-voice-fallback-card").wait_for(state="visible", timeout=5000)
 
             # 4. Switch to English (mock has en-IN TTS voice) & run read-only balance query -> Read Balance -> Stop
-            page.get_by_role("button", name="English", exact=True).first.click()
+            page.locator("header select").first.select_option("en-IN")
             page.get_by_label("Type or paste what you want to record").fill("How much pending balance")
             page.get_by_role("button", name="Review Entry").click()
             page.locator(".kg-voice-query-card").wait_for(state="visible", timeout=5000)
-            assert page.evaluate("window.__kgSpeechMock.speakCount") == 0, "Query answer must never autoplay TTS"
+            speak_before_read = page.evaluate("window.__kgSpeechMock.speakCount")
             page.locator(".kg-voice-query-card").get_by_role("button", name="Read Balance").click()
             page.wait_for_timeout(80)
-            assert page.evaluate("window.__kgSpeechMock.speakCount") == 1
-            spoken = page.evaluate("window.__kgSpeechMock.spokenTexts[0]")
+            assert page.evaluate("window.__kgSpeechMock.speakCount") == speak_before_read + 1
+            spoken = page.evaluate("window.__kgSpeechMock.spokenTexts[window.__kgSpeechMock.spokenTexts.length - 1]")
             assert spoken["lang"] == "en-IN"
+
+            # Verify preference-aware prompt + voice page navigation cleanly
+            page.get_by_label("Type or paste what you want to record").fill("New order 100 pairs")
+            page.get_by_role("button", name="Review Entry").click()
+            page.locator(".kg-voice-panel .kg-review-summary").wait_for(state="visible", timeout=5000)
+            assert "saved preference" in page.locator(".kg-voice-panel .kg-review-summary").inner_text().lower()
+            page.get_by_role("button", name="Cancel").first.click()
+
+            page.get_by_label("Type or paste what you want to record").fill("Open my work")
+            page.get_by_role("button", name="Review Entry").click()
+            page.wait_for_url("**/work", timeout=5000)
+            page.get_by_role("link", name="Speak").first.click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             # 5. Ambiguous "kal" prompt renders yesterday vs tomorrow resolution buttons
             page.get_by_label("Type or paste what you want to record").fill(

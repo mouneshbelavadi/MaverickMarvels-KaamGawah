@@ -1,4 +1,5 @@
 import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "react";
+import type { PrimaryTab } from "../app/router";
 import {
   confirmEvents,
   createClientIdempotencyKey,
@@ -12,12 +13,13 @@ import {
   type VoiceParseResponse,
   type WarningDTO,
 } from "../api/client";
+import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
 import {
   formatUnitLabel,
   formatWorkTypeLabel,
   getPassbookCopy,
 } from "../i18n/passbookCopy";
-import { getStrings, type SupportedLocale } from "../i18n/strings";
+import { getStrings, isSupportedLocale, type SupportedLocale } from "../i18n/strings";
 import { getResilienceCopy } from "../i18n/resilienceCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import { formatInrFromPaise, formatIstDateLabel } from "../utils/format";
@@ -27,6 +29,7 @@ import {
   type VoiceRuntimeCapabilities,
 } from "../voice/capabilities";
 import {
+  speakLocalizedText,
   startBrowserRecognitionSession,
   stopAllSpeechSynthesis,
   type SpeechCaptureController,
@@ -41,7 +44,7 @@ import {
   CheckCircleIcon,
   InfoIcon,
   MicIcon,
-  ShieldIcon,
+  VolumeIcon,
 } from "./Icons";
 import type { DraftFlowPreset, DraftSessionInput } from "./SharedDraftReview";
 import { SpeechReadbackBar } from "./SpeechReadbackBar";
@@ -131,12 +134,20 @@ export interface VoiceCapturePanelProps {
   orders: readonly OrderWithSummary[];
   activeOrder: OrderWithSummary | null;
   onOpenDraft: (session: DraftSessionInput) => void;
+  onNavigateTab?: (tab: PrimaryTab) => void;
+  onLocaleChange?: (nextLocale: SupportedLocale) => void;
   onDraftSaved?: (result: {
     order: OrderHeader;
     summary: OrderReconciliationSummary;
     warnings: WarningDTO[];
     message: string;
   }) => void;
+}
+
+interface ChatTurn {
+  id: string;
+  sender: "user" | "assistant";
+  text: string;
 }
 
 /**
@@ -151,6 +162,8 @@ export function VoiceCapturePanel({
   orders,
   activeOrder,
   onOpenDraft,
+  onNavigateTab,
+  onLocaleChange,
   onDraftSaved,
 }: VoiceCapturePanelProps) {
   const headingId = useId();
@@ -160,6 +173,7 @@ export function VoiceCapturePanel({
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
   const voiceCopy = getVoiceCopy(locale);
+  const chatCopy = getAuthAndChatCopy(locale).chat;
 
   const [voiceState, dispatch] = useReducer(
     voiceReducer,
@@ -172,6 +186,7 @@ export function VoiceCapturePanel({
     createClientIdempotencyKey("voice"),
   );
   const [saveErrorBanner, setSaveErrorBanner] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatTurn[]>([]);
   const [capabilities, setCapabilities] = useState<VoiceRuntimeCapabilities>(() =>
     probeVoiceCapabilities(locale),
   );
@@ -338,6 +353,47 @@ export function VoiceCapturePanel({
     }
 
     const parsed = result.data;
+    const replyText =
+      parsed.clarification_prompt?.text ??
+      parsed.query_answer?.localized_text.text ??
+      null;
+
+    setChatMessages((prev) => {
+      const next: ChatTurn[] = [
+        ...prev,
+        { id: `u_${targetSessionId}_${Date.now()}`, sender: "user", text: trimmed },
+      ];
+      if (replyText) {
+        next.push({
+          id: `a_${targetSessionId}_${Date.now()}`,
+          sender: "assistant",
+          text: replyText,
+        });
+      }
+      return next.slice(-6);
+    });
+
+    if (parsed.intent === "navigate") {
+      dispatch({
+        type: "PARSE_RESOLVED",
+        sessionId: targetSessionId,
+        response: parsed,
+      });
+      if (parsed.target_locale && isSupportedLocale(parsed.target_locale)) {
+        onLocaleChange?.(parsed.target_locale);
+      }
+      const navTarget = parsed.navigation_target;
+      if (
+        navTarget === "speak" ||
+        navTarget === "work" ||
+        navTarget === "earnings" ||
+        navTarget === "settings"
+      ) {
+        onNavigateTab?.(navTarget);
+      }
+      return;
+    }
+
     // If the user spoke explicit confirmation while reviewing an open draft, commit THAT reviewed draft cleanly.
     if (
       parsed.intent === "confirm" &&
@@ -520,6 +576,72 @@ export function VoiceCapturePanel({
       .join(". ");
   }
 
+  function handleQuickReplyChip(chip: string): void {
+    const low = chip.toLowerCase();
+    if (
+      (low.includes("confirm") ||
+        low.includes("पक्का") ||
+        low.includes("உறுதி") ||
+        low.includes("నిర్ధార") ||
+        low.includes("ದೃಢ") ||
+        low.includes("സ്ഥിര")) &&
+      parsed &&
+      draftOps.length > 0
+    ) {
+      void executeVoiceConfirm(parsed, voiceState.transcript);
+      return;
+    }
+    if (
+      (low.includes("cancel") ||
+        low.includes("रद्द") ||
+        low.includes("ரத்து") ||
+        low.includes("రద్దు") ||
+        low.includes("ರದ್ದ") ||
+        low.includes("റദ്ദ"))
+    ) {
+      handleCancelVoice();
+      return;
+    }
+    if (
+      (low.includes("change") ||
+        low.includes("बदल") ||
+        low.includes("மாற்ற") ||
+        low.includes("మార్చ") ||
+        low.includes("ಬದಲ") ||
+        low.includes("മാറ്റ")) &&
+      parsed &&
+      draftOps.length > 0
+    ) {
+      onOpenDraft({
+        preset: intentToDraftPreset(parsed.intent, draftOps),
+        targetOrder: parsed.resolved_order_id
+          ? (orders.find((o) => o.order.id === parsed.resolved_order_id) ?? activeOrder)
+          : activeOrder,
+        prefillOperations: draftOps,
+        rawTranscript: voiceState.transcript,
+        saveTranscript: saveTranscriptOptIn,
+        startInReview: false,
+      });
+      return;
+    }
+    void parseTranscriptWithServer(chip);
+  }
+
+  function handleHearAppHelp(): void {
+    const nextMsg: ChatTurn = {
+      id: `help_${Date.now()}`,
+      sender: "assistant",
+      text: chatCopy.spokenAppHelp,
+    };
+    setChatMessages((prev) => [...prev, nextMsg].slice(-6));
+    speakLocalizedText({
+      text: chatCopy.spokenAppHelp,
+      locale,
+      muted: voiceState.isMuted,
+      onBeforeSpeak: () => stopMicCaptureOnly(),
+    });
+  }
+
   return (
     <section className="kg-voice-panel" aria-labelledby={headingId}>
       <div className="kg-voice-status-row">
@@ -529,16 +651,41 @@ export function VoiceCapturePanel({
           ) : null}
           <span>{voiceCopy.statusBadges[voiceState.status]}</span>
         </span>
-        <span className="kg-pill kg-pill--worker">
-          <ShieldIcon size={16} />
-          <span>{strings.brand.workerOwnedBadge}</span>
-        </span>
+        <button
+          type="button"
+          className="kg-btn kg-btn--secondary"
+          onClick={handleHearAppHelp}
+        >
+          <VolumeIcon size={18} />
+          <span>{chatCopy.hearAppHelpBtn}</span>
+        </button>
       </div>
 
       <h2 id={headingId}>{passbookCopy.speakHome.heroMicHeading}</h2>
       <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
         {micCapabilityHint}
       </p>
+
+      {/* Conversational Thread (You said / Passbook Helper reply) */}
+      {chatMessages.length > 0 ? (
+        <div className="kg-chat-thread" aria-live="polite">
+          {chatMessages.map((turn) => (
+            <div
+              key={turn.id}
+              className={
+                turn.sender === "user"
+                  ? "kg-chat-bubble kg-chat-bubble--user"
+                  : "kg-chat-bubble kg-chat-bubble--assistant"
+              }
+            >
+              <span className="kg-chat-sender">
+                {turn.sender === "user" ? chatCopy.youLabel : chatCopy.helperLabel}
+              </span>
+              <p>{turn.text}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {/* Primary Push-to-Talk & Stop/Cancel Controls */}
       <div className="kg-action-group">
@@ -621,6 +768,24 @@ export function VoiceCapturePanel({
           ) : null}
         </div>
       </form>
+
+      {/* Voice Shortcut Chips for first-time / non-literate users */}
+      <div className="kg-section" style={{ gap: "var(--kg-space-1)" }}>
+        <p className="kg-field-hint">{chatCopy.voiceHintChipsHeading}</p>
+        <div className="kg-filter-row">
+          {chatCopy.voiceHints.map((hint) => (
+            <button
+              key={hint}
+              type="button"
+              className="kg-filter-chip"
+              disabled={isBusy}
+              onClick={() => void parseTranscriptWithServer(hint)}
+            >
+              <span>{hint}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Error Recovery + 2-Failure Touch Escalation */}
       {voiceState.status === "error_recovery" && voiceState.errorMessage ? (
@@ -730,6 +895,21 @@ export function VoiceCapturePanel({
               </div>
             </div>
           ) : null}
+
+          {parsed.suggested_quick_replies && parsed.suggested_quick_replies.length > 0 ? (
+            <div className="kg-filter-row">
+              {parsed.suggested_quick_replies.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() => handleQuickReplyChip(chip)}
+                >
+                  <span>{chip}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </StatusBanner>
       ) : null}
 
@@ -744,10 +924,16 @@ export function VoiceCapturePanel({
           <div className="kg-section-header">
             <h3>{voiceCopy.statusBadges.reviewing_draft}</h3>
             <span className="kg-pill kg-pill--worker">
-              <ShieldIcon size={16} />
+              <CheckCircleIcon size={16} />
               <span>{passbookCopy.common.workerReportedBadge}</span>
             </span>
           </div>
+
+          {parsed.clarification_prompt?.text ? (
+            <p style={{ fontWeight: 700, color: "var(--kg-primary)" }}>
+              {parsed.clarification_prompt.text}
+            </p>
+          ) : null}
 
           <p className="kg-field-hint">{voiceCopy.spokenConfirmHint}</p>
 

@@ -19,7 +19,7 @@ def test_first_startup_initializes_schema_and_demo_workspace(
     """First boot applies migration v1 and seeds only `ws_demo_default` with 0 orders."""
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["schema_version"] == 1
+    assert health.json()["schema_version"] == 2
     assert db_path.is_file()
 
     conn = get_connection(db_path)
@@ -32,9 +32,11 @@ def test_first_startup_initializes_schema_and_demo_workspace(
         migrations = conn.execute(
             "SELECT version, name, applied_at_utc FROM schema_migrations ORDER BY version"
         ).fetchall()
-        assert len(migrations) == 1
+        assert len(migrations) == 2
         assert migrations[0]["version"] == 1
         assert migrations[0]["name"] == "001_initial_schema.sql"
+        assert migrations[1]["version"] == 2
+        assert migrations[1]["name"] == "002_worker_profiles.sql"
         assert str(migrations[0]["applied_at_utc"]).endswith("Z")
 
         workspaces = conn.execute(
@@ -123,13 +125,13 @@ def test_restart_and_reinit_preserve_existing_orders_and_workspace(
         conn.close()
 
     schema_version = initialize_database(db_path)
-    assert schema_version == 1
+    assert schema_version == 2
 
     restarted_app = app_factory()
     with TestClient(restarted_app) as restarted_client:
         health_resp = restarted_client.get("/api/health")
         assert health_resp.status_code == 200
-        assert health_resp.json()["schema_version"] == 1
+        assert health_resp.json()["schema_version"] == 2
 
     verify_conn = sqlite3.connect(db_path)
     verify_conn.row_factory = sqlite3.Row
@@ -137,7 +139,7 @@ def test_restart_and_reinit_preserve_existing_orders_and_workspace(
         migrations = verify_conn.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
         ).fetchall()
-        assert [row["version"] for row in migrations] == [1]
+        assert [row["version"] for row in migrations] == [1, 2]
 
         workspaces = verify_conn.execute(
             "SELECT id, is_demo, version FROM workspaces"

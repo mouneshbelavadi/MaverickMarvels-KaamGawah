@@ -1226,6 +1226,273 @@ def _localized_text(
     return LocalizedTextDTO(locale=locale, text=text, speech_text=text)
 
 
+def _localized_text_6(
+    locale: str,
+    *,
+    en: str,
+    hi: str,
+    ta: str,
+    te: str,
+    kn: str,
+    ml: str,
+) -> LocalizedTextDTO:
+    """Return localized reply text across all 6 supported Indian passbook languages."""
+    low = locale.lower()
+    if low.startswith("hi"):
+        text = hi
+    elif low.startswith("ta"):
+        text = ta
+    elif low.startswith("te"):
+        text = te
+    elif low.startswith("kn"):
+        text = kn
+    elif low.startswith("ml"):
+        text = ml
+    else:
+        text = en
+    return LocalizedTextDTO(locale=locale, text=text, speech_text=text)
+
+
+def _quick_confirm_chips(locale: str, *, include_rate_chips: bool = False) -> list[str]:
+    if include_rate_chips:
+        return ["₹10", "₹15", "₹18", "₹20", "₹25"]
+    low = locale.lower()
+    if low.startswith("hi"):
+        return ["हाँ, पक्का करें", "बदलें", "रद्द करें"]
+    if low.startswith("ta"):
+        return ["ஆம், உறுதி செய்", "மாற்று", "ரத்து"]
+    if low.startswith("te"):
+        return ["అవును, నిర్ధారించండి", "మార్చండి", "రద్దు"]
+    if low.startswith("kn"):
+        return ["ಹೌದು, ದೃಢೀಕರಿಸಿ", "ಬದಲಾಯಿಸಿ", "ರದ್ದುಮಾಡಿ"]
+    if low.startswith("ml"):
+        return ["അതെ, സ്ഥിരീകരിക്കുക", "മാറ്റുക", "റദ്ദാക്കുക"]
+    return ["Yes, confirm", "Change", "Cancel"]
+
+
+def _detect_navigation_command(
+    lowered: str, original_text: str, locale: str
+) -> VoiceParseResponse | None:
+    """Detect simple spoken page-navigation and language-switch commands."""
+    orig_low = original_text.lower()
+    # Explicit spoken language switch
+    lang_map: list[tuple[tuple[str, ...], str, dict[str, str]]] = [
+        (
+            ("switch to hindi", "hindi me", "hindi mein", "hindi karo", "bhasha hindi", "हिन्दी", "हिंदी"),
+            "hi-IN",
+            {
+                "en": "Switched language to Hindi. Tell me your work or tap any button.",
+                "hi": "भाषा हिन्दी चुन ली गई है। अब आप अपना काम बोल सकते हैं।",
+                "ta": "மொழி ஹிந்திக்கு மாற்றப்பட்டது.",
+                "te": "భాష హిందీకి మార్చబడింది.",
+                "kn": "ಭಾಷೆಯನ್ನು ಹಿಂದಿಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+                "ml": "ഭാഷ ഹിന്ദിയിലേക്ക് മാറ്റി.",
+            },
+        ),
+        (
+            ("switch to tamil", "tamil karo", "tamil la", "தமிழ்", "tamil"),
+            "ta-IN",
+            {
+                "en": "Switched language to Tamil.",
+                "hi": "भाषा तमिल चुन ली गई है।",
+                "ta": "மொழி தமிழுக்கு மாற்றப்பட்டது. இப்போது உங்கள் வேலையைச் சொல்லுங்கள்.",
+                "te": "భాష తమిళానికి మార్చబడింది.",
+                "kn": "ಭಾಷೆಯನ್ನು ತಮಿಳಿಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+                "ml": "ഭാഷ തമിഴിലേക്ക് മാറ്റി.",
+            },
+        ),
+        (
+            ("switch to telugu", "telugu lo", "telugu karo", "తెలుగు", "telugu"),
+            "te-IN",
+            {
+                "en": "Switched language to Telugu.",
+                "hi": "भाषा तेलुगु चुन ली गई है।",
+                "ta": "மொழி தெலுங்கிற்கு மாற்றப்பட்டது.",
+                "te": "భాష తెలుగుకు మార్చబడింది. ఇప్పుడు మీ పనిని చెప్పండి.",
+                "kn": "ಭಾಷೆಯನ್ನು ತೆಲುಗಿಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+                "ml": "ഭാഷ തെലുങ്കിലേക്ക് മാറ്റി.",
+            },
+        ),
+        (
+            ("switch to kannada", "kannada dalli", "kannada karo", "ಕನ್ನಡ", "kannada"),
+            "kn-IN",
+            {
+                "en": "Switched language to Kannada.",
+                "hi": "भाषा कन्नड़ चुन ली गई है।",
+                "ta": "மொழி கன்னடத்திற்கு மாற்றப்பட்டது.",
+                "te": "భాష కన్నడకు మార్చబడింది.",
+                "kn": "ಭಾಷೆಯನ್ನು ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗಿದೆ. ಈಗ ನಿಮ್ಮ ಕೆಲಸವನ್ನು ಹೇಳಿ.",
+                "ml": "ഭാഷ കന്നഡയിലേക്ക് മാറ്റി.",
+            },
+        ),
+        (
+            ("switch to malayalam", "malayalam", "മലയാളം"),
+            "ml-IN",
+            {
+                "en": "Switched language to Malayalam.",
+                "hi": "भाषा मलयालम चुन ली गई है।",
+                "ta": "மொழி மலையாளத்திற்கு மாற்றப்பட்டது.",
+                "te": "భాష మలయాళానికి మార్చబడింది.",
+                "kn": "ಭಾಷೆಯನ್ನು ಮಲಯಾಳಂಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+                "ml": "ഭാഷ മലയാളത്തിലേക്ക് മാറ്റി. ഇനി നിങ്ങളുടെ ജോലി പറയൂ.",
+            },
+        ),
+        (
+            ("switch to english", "english karo", "in english"),
+            "en-IN",
+            {
+                "en": "Switched language to English. Tell me what work you did today.",
+                "hi": "भाषा English चुन ली गई है।",
+                "ta": "ஆங்கிலத்திற்கு மாற்றப்பட்டது.",
+                "te": "ఇంగ్లీష్‌కు మార్చబడింది.",
+                "kn": "ಇಂಗ್ಲಿಷ್‌ಗೆ ಬದಲಾಯಿಸಲಾಗಿದೆ.",
+                "ml": "ഇംഗ്ലീഷിലേക്ക് മാറ്റി.",
+            },
+        ),
+    ]
+    if any(
+        cue in lowered or cue in orig_low
+        for cue in ("language", "bhasha", "bhashe", "mozhi", "switch to", "karo", "change to")
+    ) and not re.search(r"\d", original_text):
+        for keywords, target_loc, msgs in lang_map:
+            if any(k in lowered or k in orig_low for k in keywords):
+                return VoiceParseResponse(
+                    intent="navigate",
+                    locale=target_loc,
+                    target_locale=target_loc,
+                    clarification_prompt=_localized_text_6(target_loc, **msgs),
+                    requires_confirmation=False,
+                )
+
+    if re.search(r"\d", original_text):
+        return None
+
+    nav_rules: list[tuple[tuple[str, ...], str, dict[str, str]]] = [
+        (
+            (
+                "open work", "open my work", "show work", "show my work", "go to work",
+                "work page", "my work", "my batches", "show batches", "open batches",
+                "open passbook", "show passbook",
+                "kaam dikhao", "kaam dekho", "passbook kholo", "kaam page", "kaam kholo",
+                "काम का पेज", "काम दिखाओ", "काम देखो", "काम खोलो", "पासबुक खोलो",
+                "velai kaattu", "velai pakkam", "வேலை பக்கம்", "வேலை காட்டு", "பணி பக்கம்",
+                "pani chupinchu", "పని చూపించు", "పని తెరువు",
+                "kelasa torisu", "ಕೆಲಸ ತೋರಿಸಿ", "ಕೆಲಸ ತೆರೆಯಿರಿ",
+                "joli kanikku", "ജോലി കാണിക്കൂ", "വർക്ക് പാസ്ബുക്ക്",
+            ),
+            "work",
+            {
+                "en": "Opening your Work Passbook.",
+                "hi": "आपकी काम की पासबुक खोल रहे हैं।",
+                "ta": "உங்கள் வேலைப் பாஸ்புக்கைத் திறக்கிறேன்.",
+                "te": "మీ పని పాస్‌బుక్ తెరుస్తున్నాము.",
+                "kn": "ನಿಮ್ಮ ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್ ತೆರೆಯಲಾಗುತ್ತಿದೆ.",
+                "ml": "നിങ്ങളുടെ വർക്ക് പാസ്ബുക്ക് തുറക്കുന്നു.",
+            },
+        ),
+        (
+            (
+                "open earnings", "open my earnings", "show earnings", "show my earnings",
+                "go to earnings", "my earnings", "earnings page",
+                "show money", "show my money", "my income",
+                "kamai dikhao", "kamai dekho", "meri kamai", "paisa page", "hisab dikhao",
+                "मेरी कमाई दिखाओ", "कमाई दिखाओ", "कमाई देखो", "हिसाब दिखाओ", "पैसा दिखाओ",
+                "varumanam kaattu", "வருமானம் காட்டு", "வருமான பக்கம்",
+                "sampadana chupinchu", "నా సంపాదన చూపించు", "సంపాదన చూపించు",
+                "galike torisu", "ಗಳಿಕೆ ತೋರಿಸಿ", "ನನ್ನ ಗಳಿಕೆ",
+                "varumanam kanikku", "വരുമാനം കാണിക്കൂ", "എന്റെ വരുമാനം",
+            ),
+            "earnings",
+            {
+                "en": "Opening your Earnings page.",
+                "hi": "आपकी कमाई का पेज खोल रहे हैं।",
+                "ta": "உங்கள் வருமானப் பக்கத்தைத் திறக்கிறேன்.",
+                "te": "మీ సంపాదన పేజీని తెరుస్తున్నాము.",
+                "kn": "ನಿಮ್ಮ ಗಳಿಕೆ ಪುಟವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ.",
+                "ml": "നിങ്ങളുടെ വരുമാന പേജ് തുറക്കുന്നു.",
+            },
+        ),
+        (
+            (
+                "open settings", "open my settings", "show settings", "go to settings",
+                "settings kholo", "settings page",
+                "amaippu", "setings", "bhasha badlo", "profile page",
+                "सेटिंग्स खोलो", "सेटिंग्स", "भाषा बदलो",
+                "அமைப்புகள் திற", "அமைப்புகள்", "செட்டிங்ஸ்",
+                "సెట్టింగ్స్", "ಸೆಟ್ಟಿಂಗ್ಸ್", "ക്രമീകരണങ്ങൾ",
+            ),
+            "settings",
+            {
+                "en": "Opening Settings.",
+                "hi": "सेटिंग्स खोल रहे हैं।",
+                "ta": "அமைப்புகளைத் திறக்கிறேன்.",
+                "te": "సెట్టింగ్స్ తెరుస్తున్నాము.",
+                "kn": "ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಲಾಗುತ್ತಿದೆ.",
+                "ml": "ക്രമീകരണങ്ങൾ തുറക്കുന്നു.",
+            },
+        ),
+        (
+            (
+                "go home", "go to home", "open home", "open my home", "back home",
+                "open speak", "home jao", "wapas home", "speak page",
+                "होम पेज", "होम खोलो", "बोलो पेज",
+                "முகப்பு பக்கம்", "ஹோம்",
+                "హోమ్ పేజీ", "ముఖ్య పేజీ",
+                "ಮುಖಪುಟ", "ಹೋಮ್",
+                "ഹോം പേജ്",
+            ),
+            "speak",
+            {
+                "en": "Taking you to Speak home.",
+                "hi": "होम स्क्रीन पर ले जा रहे हैं।",
+                "ta": "முகப்புப் பக்கத்திற்குச் செல்கிறேன்.",
+                "te": "హోమ్ పేజీకి వెళ్తున్నాము.",
+                "kn": "ಮುಖಪುಟಕ್ಕೆ ಹೋಗಲಾಗುತ್ತಿದೆ.",
+                "ml": "ഹോം പേജിലേക്ക് പോകുന്നു.",
+            },
+        ),
+    ]
+    for keywords, target_tab, msgs in nav_rules:
+        if any(k in lowered or k in orig_low for k in keywords):
+            return VoiceParseResponse(
+                intent="navigate",
+                locale=locale,
+                navigation_target=target_tab,  # type: ignore[arg-type]
+                clarification_prompt=_localized_text_6(locale, **msgs),
+                requires_confirmation=False,
+            )
+    return None
+
+
+def _build_confirm_prompt(
+    locale: str,
+    summary_en: str,
+    summary_hi: str,
+    summary_ta: str,
+    *,
+    saved_pref_note: bool = False,
+) -> LocalizedTextDTO:
+    if saved_pref_note:
+        return _localized_text_6(
+            locale,
+            en=f"You mentioned {summary_en} (using your saved preference). May I confirm and save?",
+            hi=f"आपने {summary_hi} बताया (आपकी सेव पसंद के अनुसार)। क्या मैं इसे पक्का करूँ?",
+            ta=f"நீங்கள் {summary_ta} கூறினீர்கள் (உங்கள் சேமித்த விருப்பப்படி). உறுதி செய்யலாமா?",
+            te=f"మీరు {summary_en} చెప్పారు (మీ సేవ్ చేసిన ప్రాధాన్యత ప్రకారం). నిర్ధారించమంటారా?",
+            kn=f"ನೀವು {summary_en} ಹೇಳಿದ್ದೀರಿ (ನಿಮ್ಮ ಉಳಿಸಿದ ಆದ್ಯತೆಯ ಪ್ರಕಾರ). ದೃಢೀಕರಿಸಲೇ?",
+            ml=f"നിങ്ങൾ {summary_en} പറഞ്ഞു (സേവ് ചെയ്ത വിവരങ്ങൾ അനുസരിച്ച്). സ്ഥിരീകരിക്കട്ടെ?",
+        )
+    return _localized_text_6(
+        locale,
+        en=f"You mentioned {summary_en}. May I confirm and save?",
+        hi=f"आपने {summary_hi} बताया। क्या मैं इसे पक्का करूँ?",
+        ta=f"நீங்கள் {summary_ta} கூறினீர்கள். உறுதி செய்யலாமா?",
+        te=f"మీరు {summary_en} చెప్పారు. నిర్ధారించమంటారా?",
+        kn=f"ನೀವು {summary_en} ಹೇಳಿದ್ದೀರಿ. ದೃಢೀಕರಿಸಲೇ?",
+        ml=f"നിങ്ങൾ {summary_en} പറഞ്ഞു. സ്ഥിരീകരിക്കട്ടെ?",
+    )
+
+
 def _parse_int_token(token: str) -> int:
     """Parse an integer token within MAX_QUANTITY, raising 422 on decimals or out-of-range."""
     from app.services.ledger import _validation_error
@@ -1716,11 +1983,13 @@ def _parse_order_created_op(
     original_text: str,
     today_ist: date,
     locale: str,
+    active_profile: Any | None = None,
 ) -> tuple[
     OrderCreatedOp | dict[str, Any] | None,
     list[str],
     list[str],
     LocalizedTextDTO | None,
+    bool,
 ]:
     """Parse an order creation utterance into OrderCreatedOp (or partial dict) + clarification."""
     from app.services.ledger import _validation_error
@@ -1837,6 +2106,20 @@ def _parse_order_created_op(
 
     work_type = _extract_work_type(canonical_text)
     contractor_alias = _extract_contractor_alias(original_text) or _extract_contractor_alias(canonical_text)
+    preference_applied = False
+
+    if active_profile is not None:
+        if work_type == "piecework" and getattr(active_profile, "default_work_type", None):
+            work_type = str(active_profile.default_work_type)
+            preference_applied = True
+        if unit_rate_paise is None and "unit_rate_paise" not in uncertain and getattr(active_profile, "default_rate_paise", None):
+            unit_rate_paise = int(active_profile.default_rate_paise)
+            preference_applied = True
+        if contractor_alias is None and getattr(active_profile, "default_contractor", None):
+            contractor_alias = str(active_profile.default_contractor)
+            preference_applied = True
+        if qty_match is None and getattr(active_profile, "default_unit", None) and _extract_unit(canonical_text) is None:
+            unit = str(active_profile.default_unit)
 
     # Unknown payment due date explicit cues stay None (`ADR-005`)
     payment_due_date_ist: str | None = None
@@ -1874,27 +2157,33 @@ def _parse_order_created_op(
         }
         if clarify_prompt is None:
             if quantity is not None and unit_rate_paise is None:
-                clarify_prompt = _localized_text(
+                clarify_prompt = _localized_text_6(
                     locale,
-                    f"Heard {quantity} {unit}s ({work_type}). What is the rate per {unit}?",
-                    f"{quantity} {unit} ({work_type}) समझ आया। कृपया प्रति {unit} दर बताएँ।",
-                    f"{quantity} {unit} ({work_type}) பதிவானது. ஒரு {unit}-க்கான விலை என்ன?",
+                    en=f"You mentioned {quantity} {unit}s ({work_type}). What is the rate per {unit}?",
+                    hi=f"आपने {quantity} {unit} ({work_type}) बताया। प्रति {unit} दर कितनी है?",
+                    ta=f"{quantity} {unit} ({work_type}) கூறினீர்கள். ஒரு {unit} விலை எவ்வளவு?",
+                    te=f"మీరు {quantity} {unit}లు ({work_type}) చెప్పారు. ఒక్కో {unit} రేటు ఎంత?",
+                    kn=f"ನೀವು {quantity} {unit}ಗಳು ({work_type}) ಹೇಳಿದ್ದೀರಿ. ಪ್ರತಿ {unit} ದರ ಎಷ್ಟು?",
+                    ml=f"നിങ്ങൾ {quantity} {unit} ({work_type}) പറഞ്ഞു. ഒരു {unit} നിരക്ക് എത്രയാണ്?",
                 )
             elif unit_rate_paise is not None and quantity is None:
-                clarify_prompt = _localized_text(
+                clarify_prompt = _localized_text_6(
                     locale,
-                    f"Heard rate {format_inr_paise(unit_rate_paise)} per {unit}. How many {unit}s is the order for?",
-                    f"दर {format_inr_paise(unit_rate_paise)} प्रति {unit} समझ आई। कुल कितने {unit} का ऑर्डर है?",
-                    f"ஒரு {unit} விலை {format_inr_paise(unit_rate_paise)} எனப் பதிவானது. மொத்தம் எத்தனை {unit}?",
+                    en=f"You mentioned {format_inr_paise(unit_rate_paise)} per {unit}. How many {unit}s is the batch for?",
+                    hi=f"आपने {format_inr_paise(unit_rate_paise)} प्रति {unit} बताया। कुल कितने {unit} का काम है?",
+                    ta=f"ஒரு {unit} விலை {format_inr_paise(unit_rate_paise)} கூறினீர்கள். மொத்தம் எத்தனை {unit}?",
+                    te=f"ఒక్కో {unit} రేటు {format_inr_paise(unit_rate_paise)} చెప్పారు. మొత్తం ఎన్ని {unit}లు?",
+                    kn=f"ಪ್ರತಿ {unit} ದರ {format_inr_paise(unit_rate_paise)} ಹೇಳಿದ್ದೀರಿ. ಒಟ್ಟು ಎಷ್ಟು {unit}ಗಳು?",
+                    ml=f"ഒരു {unit} നിരക്ക് {format_inr_paise(unit_rate_paise)} പറഞ്ഞു. ആകെ എത്ര {unit} ഉണ്ട്?",
                 )
             else:
                 clarify_prompt = _localized_text(
                     locale,
-                    "Please provide the piece quantity and rate per unit for the new order.",
-                    "कृपया नए ऑर्डर की मात्रा और प्रति पीस दर स्पष्ट बताएँ।",
-                    "புதிய ஆர்டருக்கான எண்ணிக்கை மற்றும் ஒரு யூனிட் விலையைத் தெளிவாகக் கூறவும்.",
+                    "Please say the piece quantity and rate per unit for the new batch.",
+                    "कृपया नए काम की मात्रा और प्रति पीस दर बताएँ।",
+                    "புதிய வேலைக்கான எண்ணிக்கை மற்றும் விலையைக் கூறவும்.",
                 )
-        return partial_draft, missing_fields, uncertain, clarify_prompt
+        return partial_draft, missing_fields, uncertain, clarify_prompt, preference_applied
 
     if unit_rate_paise > MAX_RATE_PAISE:
         raise _validation_error(
@@ -1918,7 +2207,7 @@ def _parse_order_created_op(
         delivery_due_date_ist=delivery_due_date_ist,
         payment_due_date_ist=payment_due_date_ist,
     )
-    return op, missing_fields, uncertain, clarify_prompt
+    return op, missing_fields, uncertain, clarify_prompt, preference_applied
 
 
 def _parse_existing_order_ops(
@@ -2479,11 +2768,14 @@ def parse_voice_draft(
     canonical_text = _to_canonical_matching_text(normalized_text)
     cmd_text = _strip_command_punct(canonical_text)
 
+    from app.services.profiles import get_active_profile_with_conn
+
     conn = get_connection(db_path)
     try:
         _require_workspace(conn, req.workspace_id)
         today_ist = clock.today_ist()
         active_orders = _load_active_orders(conn, req.workspace_id)
+        active_profile = get_active_profile_with_conn(conn, req.workspace_id)
 
         # 1. Explicit cancel / confirm / strict uncertainty-safe assent
         if not cmd_text or cmd_text in _UNCERTAIN_ASSENT_PHRASES:
@@ -2536,6 +2828,10 @@ def parse_voice_draft(
             canonical_text,
         )
         lowered = work_text.lower()
+
+        nav_resp = _detect_navigation_command(lowered, original_text, locale)
+        if nav_resp is not None:
+            return nav_resp
 
         # 3. Unsupported explicit split-rate / rate amendment
         if any(
@@ -2742,19 +3038,14 @@ def parse_voice_draft(
                     "motham ",
                 )
             )
-            or (
-                _UNIT_TOKEN_RE.search(lowered) is not None
-                and (
-                    any(tok in lowered for tok in ("rupaye", "rupees", "rs", "₹", "rubai", "@", "total"))
-                    or _extract_work_type(work_text) != "piecework"
-                )
-            )
+            or _UNIT_TOKEN_RE.search(lowered) is not None
         )
         if has_create_cue and not is_existing_action:
-            parsed_op, missing_fields, uncertain_fields, clarify_prompt = _parse_order_created_op(
-                work_text, original_text, today_ist, locale
+            parsed_op, missing_fields, uncertain_fields, clarify_prompt, preference_applied = _parse_order_created_op(
+                work_text, original_text, today_ist, locale, active_profile=active_profile
             )
             if isinstance(parsed_op, dict):
+                include_rate = "unit_rate_paise" in missing_fields and parsed_op.get("quantity") is not None
                 return VoiceParseResponse(
                     intent="clarify",
                     locale=locale,
@@ -2763,6 +3054,8 @@ def parse_voice_draft(
                     uncertain_fields=uncertain_fields,
                     clarification_prompt=clarify_prompt,
                     requires_confirmation=True,
+                    preference_applied=preference_applied,
+                    suggested_quick_replies=_quick_confirm_chips(locale, include_rate_chips=include_rate),
                 )
             assert isinstance(parsed_op, OrderCreatedOp)
             if re.search(
@@ -2776,6 +3069,16 @@ def parse_voice_draft(
                     "You mentioned an approximate number. Please confirm the exact piece count and rate.",
                     "आपने लगभग संख्या बोली है। कृपया सटीक पीस गिनती और दर की पुष्टि करें।",
                     "நீங்கள் தோராயமான எண்ணைச் சொன்னீர்கள். சரியான எண்ணிக்கை மற்றும் விலையை உறுதிப்படுத்தவும்.",
+                )
+            if clarify_prompt is None:
+                rate_fmt = format_inr_paise(parsed_op.unit_rate_paise)
+                ctr_suffix = f" ({parsed_op.contractor_alias})" if parsed_op.contractor_alias else ""
+                clarify_prompt = _build_confirm_prompt(
+                    locale,
+                    f"{parsed_op.quantity} {parsed_op.unit}s {parsed_op.work_type} at {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
+                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
+                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
+                    saved_pref_note=preference_applied,
                 )
             preview_summary = _build_create_order_summary(
                 parsed_op.quantity,
@@ -2795,6 +3098,8 @@ def parse_voice_draft(
                 uncertain_fields=uncertain_fields,
                 clarification_prompt=clarify_prompt,
                 requires_confirmation=True,
+                preference_applied=preference_applied,
+                suggested_quick_replies=[] if uncertain_fields else _quick_confirm_chips(locale),
             )
 
         # 7. Off-topic / non-passbook chat check before generic clarify
@@ -2974,6 +3279,26 @@ def parse_voice_draft(
                 requires_confirmation=False,
             )
 
+        op_summary_bits: list[str] = []
+        for op_item in operations:
+            if op_item.kind == "progress_added":
+                op_summary_bits.append(f"{op_item.quantity} {order_unit} completed")
+            elif op_item.kind == "expense_recorded":
+                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} expense")
+            elif op_item.kind == "payment_received":
+                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} received")
+            elif op_item.kind == "payment_refunded":
+                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} refunded")
+            elif op_item.kind == "delivery_classified":
+                op_summary_bits.append(
+                    f"{op_item.delivered_qty} delivered ({op_item.accepted_qty} accepted)"
+                )
+        batch_label = str(target_order["work_type"])
+        if target_order["contractor_alias_snap"]:
+            batch_label = f"{batch_label} ({target_order['contractor_alias_snap']})"
+        summary_text = f"{', '.join(op_summary_bits)} for {batch_label}"
+        ready_prompt = _build_confirm_prompt(locale, summary_text, summary_text, summary_text)
+
         return VoiceParseResponse(
             intent=intent,  # type: ignore[arg-type]
             locale=locale,
@@ -2981,8 +3306,10 @@ def parse_voice_draft(
             expected_order_version=int(target_order["version"]),
             operations=operations,
             projected_summary=projected_summary,
+            clarification_prompt=ready_prompt,
             warnings=warnings,
             requires_confirmation=True,
+            suggested_quick_replies=_quick_confirm_chips(locale),
         )
     finally:
         conn.close()

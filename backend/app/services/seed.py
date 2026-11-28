@@ -348,6 +348,8 @@ def reset_demo_workspace(
         conn.execute("DELETE FROM work_events WHERE workspace_id = ?", (ws_id,))
         conn.execute("DELETE FROM work_orders WHERE workspace_id = ?", (ws_id,))
         conn.execute("DELETE FROM contractors WHERE workspace_id = ?", (ws_id,))
+        if seed_mode == "empty":
+            conn.execute("DELETE FROM worker_profiles WHERE workspace_id = ?", (ws_id,))
 
         new_workspace_version = int(ws_row["version"]) + 1
         conn.execute(

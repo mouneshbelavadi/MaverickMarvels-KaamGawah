@@ -1900,3 +1900,133 @@ svg {
   max-width: 100%;
   min-height: 3rem;
 }
+
+
+/* -------------------------------------------------------------------------- */
+/* Clean Login / Registration, Quick Chips & Conversational Chat Feed         */
+/* -------------------------------------------------------------------------- */
+
+.kg-login-page {
+  min-height: 100dvh;
+  background-color: var(--kg-bg);
+  padding: var(--kg-space-4);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.kg-login-container {
+  width: 100%;
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-4);
+  padding-block: var(--kg-space-2) var(--kg-space-8);
+}
+
+.kg-login-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+}
+
+.kg-login-card {
+  gap: var(--kg-space-4);
+}
+
+.kg-login-voice-box {
+  padding: var(--kg-space-3);
+  background-color: var(--kg-badge-info-bg);
+  border: 1.5px solid var(--kg-primary);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-avatar-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  background-color: var(--kg-primary);
+  color: var(--kg-on-primary);
+  font-size: var(--kg-text-sm);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.kg-btn--primary .kg-avatar-dot {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: var(--kg-on-primary);
+}
+
+.kg-btn--full {
+  width: 100%;
+  justify-content: center;
+}
+
+.kg-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kg-space-2);
+}
+
+.kg-filter-chip {
+  min-width: var(--kg-tap-min);
+  min-height: var(--kg-tap-min);
+  padding: 0.45rem 0.9rem;
+  font-family: var(--kg-font-sans);
+  font-size: var(--kg-text-sm);
+  font-weight: 600;
+  color: var(--kg-ink);
+  background-color: var(--kg-surface);
+  border: 1.5px solid var(--kg-border-strong);
+  border-radius: var(--kg-radius-pill);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.kg-filter-chip--active {
+  background-color: var(--kg-badge-info-bg);
+  color: var(--kg-primary);
+  border-color: var(--kg-primary);
+  font-weight: 700;
+}
+
+.kg-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-2);
+  padding: var(--kg-space-3);
+  background-color: var(--kg-surface-muted);
+  border: 1px solid var(--kg-border);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-chat-bubble {
+  max-width: 90%;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--kg-radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.kg-chat-bubble--user {
+  align-self: flex-end;
+  background-color: var(--kg-primary);
+  color: var(--kg-on-primary);
+}
+
+.kg-chat-bubble--assistant {
+  align-self: flex-start;
+  background-color: var(--kg-surface);
+  color: var(--kg-ink);
+  border: 1.5px solid var(--kg-border-strong);
+}
+
+.kg-chat-sender {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.85;
+}

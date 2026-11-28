@@ -43,7 +43,7 @@ def test_health_ready_returns_ok_and_request_id(client: TestClient) -> None:
     parsed = HealthResponse.model_validate(data)
     assert parsed.status == "ok"
     assert parsed.database == "ready"
-    assert parsed.schema_version == 1
+    assert parsed.schema_version == 2
     assert parsed.demo_mode is True
     assert parsed.timestamp_utc.endswith("Z")
 

@@ -24,6 +24,7 @@ from app.errors import (  # noqa: E402
     RequestIDMiddleware,
     register_exception_handlers,
 )
+from app.routes.auth import router as auth_router  # noqa: E402
 from app.routes.capabilities import router as capabilities_router  # noqa: E402
 from app.routes.demo import router as demo_router  # noqa: E402
 from app.routes.events import router as events_router  # noqa: E402
@@ -182,6 +183,7 @@ def create_app(settings: AppSettings | None = None, clock: Clock | None = None) 
     # 1. Registered /api/* endpoints.
     app.include_router(health_router)
     app.include_router(capabilities_router)
+    app.include_router(auth_router)
     app.include_router(orders_router)
     app.include_router(events_router)
     app.include_router(summary_router)

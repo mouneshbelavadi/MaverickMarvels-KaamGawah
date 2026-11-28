@@ -152,3 +152,14 @@ export function AlertCircleIcon({ size = 20, className }: IconProps) {
     </SvgFrame>
   );
 }
+
+/** Speaker volume icon for user-triggered spoken instructions and TTS readback. */
+export function VolumeIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </SvgFrame>
+  );
+}

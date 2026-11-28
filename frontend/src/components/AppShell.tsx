@@ -15,7 +15,6 @@ import {
   type SupportedLocale,
 } from "../i18n/strings";
 import {
-  InfoIcon,
   LanguageIcon,
   MicIcon,
   PassbookIcon,
@@ -39,6 +38,8 @@ export interface AppShellProps {
   activeBatchLabel?: string | null;
   /** Optional callback to open batch selection when multiple batches exist. */
   onSwitchBatch?: () => void;
+  /** Signed-in worker display name shown calmly in header. */
+  workerName?: string | null;
   /** Hides fixed mobile bottom nav while an overlay modal is open so controls stay unobscured. */
   isModalOpen?: boolean;
   /** Active screen content rendered inside `<main id="main-content">`. */
@@ -92,6 +93,7 @@ export function AppShell({
   onNavigate,
   activeBatchLabel = null,
   onSwitchBatch,
+  workerName = null,
   isModalOpen = false,
   children,
 }: AppShellProps) {
@@ -210,10 +212,14 @@ export function AppShell({
             />
 
             <div className="kg-topbar-controls">
-              <span className="kg-pill kg-pill--caution">
-                <InfoIcon size={20} />
-                <span>{strings.demoBanner.badge}</span>
-              </span>
+              {workerName ? (
+                <span className="kg-pill kg-pill--info">
+                  <span className="kg-avatar-dot" aria-hidden="true">
+                    {workerName.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span>{workerName}</span>
+                </span>
+              ) : null}
 
               <div className="kg-lang-switcher">
                 <label className="kg-lang-label" htmlFor={langSelectId}>

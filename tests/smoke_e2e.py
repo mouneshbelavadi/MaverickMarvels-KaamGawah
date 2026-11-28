@@ -83,6 +83,7 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 page.locator("h1").wait_for(state="visible", timeout=5000)
                 assert "KaamGawah" in page.title(), f"Unexpected title: {page.title()}"
 
+                # Test 6-language switcher on Login Screen with zero overflow
                 for btn_label, expected_lang in [
                     ("हिन्दी", "hi-IN"),
                     ("தமிழ்", "ta-IN"),
@@ -97,14 +98,29 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                     overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                     assert not overflow, f"Horizontal overflow on {label} ({expected_lang})"
 
-                # Verify deep SPA routes and live settings diagnostics
+                # Sign in cleanly if on LoginScreen (persisted SQLite active profile stays signed in across viewports)
+                if page.locator("button.kg-btn--speak").count() == 0:
+                    if screenshot_dir is not None:
+                        screenshot_dir.mkdir(parents=True, exist_ok=True)
+                        page.screenshot(path=str(screenshot_dir / f"{label}-login.png"), full_page=True)
+                    if page.get_by_role("button", name="Lakshmi").count() > 0:
+                        page.get_by_role("button", name="Lakshmi").first.click()
+                    else:
+                        page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+                        page.get_by_role("button", name="Start My Passbook").click()
+                    page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
+
+                # Verify deep SPA routes & simplified Settings without technical diagnostics
                 for spa_path in ["/work", "/work/ord_demo", "/earnings", "/settings"]:
                     page.goto(f"{base_url}{spa_path}", wait_until="domcontentloaded")
                     page.locator("h1").wait_for(state="visible", timeout=5000)
                     overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
                     assert not overflow, f"Horizontal overflow on {label} {spa_path}"
 
-                page.locator("text=ready").first.wait_for(state="visible", timeout=5000)
+                settings_text = page.locator("main").inner_text()
+                assert "Server Diagnostics" not in settings_text, "Technical diagnostics should not appear in simplified Settings"
+                assert "Active Language Coverage" not in settings_text, "Language disclaimer should not appear in simplified Settings"
+                assert "Your Profile" in settings_text
 
                 # Verify minimum 48px tap targets on visible nav links
                 nav_heights = page.evaluate(
@@ -119,6 +135,9 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                     page.goto(f"{base_url}/", wait_until="domcontentloaded")
                     page.locator("h1").wait_for(state="visible", timeout=5000)
                     page.screenshot(path=str(screenshot_dir / f"{label}-home.png"), full_page=True)
+                    page.goto(f"{base_url}/settings", wait_until="domcontentloaded")
+                    page.locator("h1").wait_for(state="visible", timeout=5000)
+                    page.screenshot(path=str(screenshot_dir / f"{label}-settings.png"), full_page=True)
 
                 assert not errors, f"Browser console/page errors on {label}: {errors}"
                 page.close()

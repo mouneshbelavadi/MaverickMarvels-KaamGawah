@@ -57,10 +57,10 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
 
-            # Verify hero Speak button stays honestly disabled in Phase 3
-            speak_hero_btn = page.locator("button.kg-speak-hero-btn")
-            if speak_hero_btn.count() > 0:
-                assert speak_hero_btn.first.is_disabled(), "Hero mic button must be disabled in Phase 3"
+            # Register / Sign in via clean Login screen first
+            page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+            page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             # Step 1: Create work order (100 pairs @ Rs 18, Ramesh)
             page.get_by_role("button", name="Create Work Batch").or_(
@@ -208,18 +208,12 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
                 f"Expected identical idempotency key on retry, got {seen_keys}"
             )
 
-            # Verify Settings demo reset (empty -> canonical_demo)
+            # Verify simplified Settings Load Sample Data + Clear All My Data
             page.get_by_role("link", name="Settings").first.click()
             page.locator("h1").wait_for(state="visible", timeout=5000)
-            page.get_by_role("button", name="Reset to Empty Workspace").click()
-            page.get_by_role("button", name="Confirm").first.click()
+            page.get_by_role("button", name="Load Sample Data").click()
+            page.get_by_role("button", name="Confirm & Save").first.click()
             page.locator("text=Workspace reset completed").first.wait_for(state="visible", timeout=5000)
-
-            page.get_by_role("button", name="Load Canonical Lakshmi Demo").click()
-            page.get_by_role("button", name="Confirm").first.click()
-            page.locator("text=canonical_demo").or_(
-                page.locator("text=Workspace reset completed")
-            ).first.wait_for(state="visible", timeout=5000)
 
             # Verify keyboard Tab navigation focus visibility on Speak screen
             page.get_by_role("link", name="Speak").first.click()
@@ -228,6 +222,14 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
             focused_tag = page.evaluate("document.activeElement ? document.activeElement.tagName : ''")
             assert focused_tag in {"A", "BUTTON", "SELECT", "INPUT"}, f"Unexpected initial focus element: {focused_tag}"
             page.screenshot(path=str(screenshot_dir / "speak-home-desktop.png"), full_page=True)
+
+            # Also verify Clear All My Data logs out cleanly back to Login screen
+            page.get_by_role("link", name="Settings").first.click()
+            page.get_by_role("button", name="Clear All My Data").click()
+            page.get_by_role("button", name="Confirm & Save").first.click()
+            page.get_by_role("button", name="Start My Passbook").wait_for(state="visible", timeout=5000)
+            page.get_by_role("button", name="Try Sample Account (Lakshmi)").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             assert not console_errors, f"Unexpected console/page errors: {console_errors}"
             page.close()

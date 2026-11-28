@@ -200,13 +200,13 @@ function resolveParsedOutcome(
     };
   }
 
-  if (response.intent === "cancel") {
+  if (response.intent === "cancel" || response.intent === "navigate") {
     return {
       ...state,
       status: "idle",
-      transcript: "",
+      transcript: response.intent === "cancel" ? "" : state.transcript,
       interimTranscript: "",
-      parseResult: null,
+      parseResult: response.intent === "navigate" ? response : null,
       clarificationCandidates: [],
       failureCount: 0,
       touchFallbackRecommended: false,

@@ -44,12 +44,15 @@ def capture_assets(base_url: str, out_dir: Path) -> None:
 
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
-            page.get_by_role("button", name="हिन्दी", exact=True).first.click()
+            if page.get_by_role("button", name="Try Sample Account (Lakshmi)").count() > 0:
+                page.get_by_role("button", name="Try Sample Account (Lakshmi)").click()
+                page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
+            page.locator("header select").first.select_option("hi-IN")
             page.wait_for_timeout(120)
             page.locator(".kg-voice-panel").scroll_into_view_if_needed()
             page.screenshot(path=str(out_dir / "speak-home-hi-desktop.png"), full_page=False)
 
-            page.get_by_role("button", name="English", exact=True).first.click()
+            page.locator("header select").first.select_option("en-IN")
             page.wait_for_timeout(80)
             close_hint = page.locator("button:has-text('Close')").first
             if close_hint.count() > 0 and close_hint.is_visible():

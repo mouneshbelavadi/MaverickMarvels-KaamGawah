@@ -529,6 +529,7 @@ export interface VoiceParseResponse {
     | "correct_draft"
     | "confirm"
     | "cancel"
+    | "navigate"
     | "unsupported";
   locale: string;
   resolved_order_id: string | null;
@@ -542,7 +543,65 @@ export interface VoiceParseResponse {
   clarification_prompt: LocalizedTextDTO | null;
   warnings: WarningDTO[];
   requires_confirmation: boolean;
+  navigation_target?: "speak" | "work" | "earnings" | "settings" | "login" | null;
+  target_locale?: string | null;
+  preference_applied?: boolean;
+  suggested_quick_replies?: string[];
   source: "worker_reported";
+}
+
+/** Saved worker profile and preferences (`GET /api/auth/session`). */
+export interface WorkerProfileDTO {
+  id: string;
+  workspace_id: string;
+  name: string;
+  phone: string | null;
+  has_pin: boolean;
+  preferred_locale: string;
+  default_work_type: string | null;
+  default_unit: string | null;
+  default_rate_paise: number | null;
+  default_contractor: string | null;
+  is_active: boolean;
+  created_at_utc: string;
+  updated_at_utc: string;
+}
+
+export interface AuthSessionResponse {
+  authenticated: boolean;
+  active_profile: WorkerProfileDTO | null;
+  saved_profiles: WorkerProfileDTO[];
+}
+
+export interface AuthRegisterRequest {
+  workspace_id?: string;
+  name: string;
+  phone?: string | null;
+  pin?: string | null;
+  preferred_locale: string;
+  default_work_type?: string | null;
+  default_unit?: string | null;
+  default_rate_paise?: number | null;
+  default_contractor?: string | null;
+}
+
+export interface AuthLoginRequest {
+  workspace_id?: string;
+  profile_id?: string | null;
+  name?: string | null;
+  phone?: string | null;
+  pin?: string | null;
+}
+
+export interface AuthPreferencesUpdateRequest {
+  workspace_id?: string;
+  name?: string | null;
+  phone?: string | null;
+  preferred_locale?: string | null;
+  default_work_type?: string | null;
+  default_unit?: string | null;
+  default_rate_paise?: number | null;
+  default_contractor?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -705,7 +764,7 @@ function isCapabilitiesResponse(value: unknown): value is CapabilitiesResponse {
 }
 
 interface RequestApiJsonOptions<T> {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   validate?: (value: unknown) => value is T;
   signal?: AbortSignal;
@@ -1013,6 +1072,58 @@ export function parseVoiceDraft(
   return requestApiJson<VoiceParseResponse>("/api/voice/parse", {
     method: "POST",
     body: payload,
+    signal,
+  });
+}
+
+export function fetchAuthSession(
+  workspaceId?: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<AuthSessionResponse>> {
+  const path = buildQueryPath("/api/auth/session", { workspace_id: workspaceId });
+  return requestApiJson<AuthSessionResponse>(path, { signal });
+}
+
+export function registerWorkerProfile(
+  payload: AuthRegisterRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<AuthSessionResponse>> {
+  return requestApiJson<AuthSessionResponse>("/api/auth/register", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}
+
+export function loginWorkerProfile(
+  payload: AuthLoginRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<AuthSessionResponse>> {
+  return requestApiJson<AuthSessionResponse>("/api/auth/login", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}
+
+export function updateActivePreferences(
+  payload: AuthPreferencesUpdateRequest,
+  signal?: AbortSignal,
+): Promise<ApiResult<AuthSessionResponse>> {
+  return requestApiJson<AuthSessionResponse>("/api/auth/preferences", {
+    method: "PATCH",
+    body: payload,
+    signal,
+  });
+}
+
+export function logoutWorkerProfile(
+  workspaceId?: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<AuthSessionResponse>> {
+  const path = buildQueryPath("/api/auth/logout", { workspace_id: workspaceId });
+  return requestApiJson<AuthSessionResponse>(path, {
+    method: "POST",
     signal,
   });
 }

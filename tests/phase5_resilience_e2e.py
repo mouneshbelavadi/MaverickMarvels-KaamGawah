@@ -146,6 +146,9 @@ def run_phase5_checks(base_url: str, screenshot_dir: Path) -> None:
 
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
+            page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+            page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             # 2. Lost response after committed save -> retry sends SAME idempotency_key & saves ONCE
             page.get_by_role("button", name="New Work Batch").first.click()
@@ -246,20 +249,23 @@ def run_phase5_checks(base_url: str, screenshot_dir: Path) -> None:
             assert r_dialog.locator(".kg-receipt-box").is_visible()
             r_dialog.get_by_role("button", name="Close").first.click()
 
-            # 6. Settings clear local cache/queue preserves server SQLite order
+            # 6. Simplified Settings Clear All My Data + query param ?clear_local=1 wipes test data cleanly
             page.get_by_role("link", name="Settings").first.click()
-            page.get_by_role("button", name="Clear Local Pending Audio & Shell Cache").click()
-            page.get_by_role("button", name="Confirm").first.click()
-            page.locator("text=Cleared local pending audio recordings").wait_for(state="visible", timeout=5000)
-            with urllib.request.urlopen(f"{base_url}/api/orders", timeout=5) as ord_resp2:
-                assert len(json.loads(ord_resp2.read().decode("utf-8"))["orders"]) == 1
-
+            page.locator("h1").wait_for(state="visible", timeout=5000)
             page.screenshot(path=str(screenshot_dir / "settings-resilience-desktop.png"), full_page=True)
+            page.get_by_role("button", name="Clear All My Data").click()
+            page.get_by_role("button", name="Confirm & Save").first.click()
+            page.get_by_role("button", name="Start My Passbook").wait_for(state="visible", timeout=5000)
+            with urllib.request.urlopen(f"{base_url}/api/orders", timeout=5) as ord_resp2:
+                assert len(json.loads(ord_resp2.read().decode("utf-8"))["orders"]) == 0
 
             # 320px overflow check
             page.set_viewport_size({"width": 320, "height": 640})
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
+            page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+            page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
             assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth")
 
             assert not errors, f"Console/page errors during Phase 5 E2E: {errors}"

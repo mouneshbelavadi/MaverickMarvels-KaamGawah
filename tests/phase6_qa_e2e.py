@@ -84,10 +84,13 @@ def run_phase6_qa(base_url: str, screenshot_dir: Path | None = None) -> None:
             page.on("pageerror", lambda err: console_errors.append(f"pageerror: {err}"))
             page.on("console", on_console)
 
-            # Reset workspace strictly empty
+            # Reset workspace strictly empty and register cleanly via Login screen
             _api_json(base_url, "/api/demo/reset", method="POST", payload={"seed_mode": "empty"})
             page.goto(f"{base_url}/", wait_until="domcontentloaded")
             page.locator("h1").wait_for(state="visible", timeout=5000)
+            page.get_by_label("Your Name", exact=False).fill("Lakshmi")
+            page.get_by_role("button", name="Start My Passbook").click()
+            page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
             # F17: Pre-confirm Cancel + Escape on populated draft + Modal focus trap & restore -> 0 DB writes
             create_trigger = page.get_by_role("button", name="Create your first work batch")
@@ -295,12 +298,12 @@ def run_phase6_qa(base_url: str, screenshot_dir: Path | None = None) -> None:
             # F06 + F07: Verify zero-mutation voice balance query on canonical state & /earnings IST period tabs + hourly
             page.get_by_role("link", name="Speak").first.click()
             page.locator("h1").wait_for(state="visible", timeout=5000)
-            page.get_by_role("button", name="हिन्दी", exact=True).first.click()
+            page.locator("header select").first.select_option("hi-IN")
             page.locator(".kg-voice-panel textarea").first.fill("Kitna paisa baaki hai")
             page.locator(".kg-voice-panel button[type='submit']").click()
             page.locator(".kg-voice-query-card").wait_for(state="visible", timeout=5000)
             assert "440" in page.locator(".kg-voice-query-card").inner_text()
-            page.get_by_role("button", name="English", exact=True).first.click()
+            page.locator("header select").first.select_option("en-IN")
 
             page.get_by_role("link", name="Earnings").first.click()
             page.locator(".kg-zone-costs").wait_for(state="visible", timeout=5000)

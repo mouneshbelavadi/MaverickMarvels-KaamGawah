@@ -2,14 +2,18 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import {
   deleteEvent,
   deleteOrder,
+  fetchAuthSession,
   fetchCapabilities,
   fetchHealth,
   fetchOrderDetail,
   fetchOrders,
   fetchWorkspaceSummary,
+  logoutWorkerProfile,
   resetDemoWorkspace,
+  updateActivePreferences,
   type ApiClientError,
   type ApiResult,
+  type AuthSessionResponse,
   type CapabilitiesResponse,
   type DeleteEventResponse,
   type DeleteOrderResponse,
@@ -33,7 +37,10 @@ import {
   type SupportedLocale,
 } from "../i18n/strings";
 import { AlertTriangleIcon, CheckCircleIcon, InfoIcon } from "../components/Icons";
+import { LoginScreen } from "../screens/LoginScreen";
 import { SpeakHomeScreen } from "../screens/SpeakHomeScreen";
+import { clearAllPendingAudioItems } from "../voice/pendingQueue";
+import { clearAppShellCaches } from "../voice/swRegistration";
 
 const BatchSwitcherModal = lazy(() =>
   import("../components/BatchSwitcherModal").then((m) => ({
@@ -147,12 +154,14 @@ function formatActiveBatchStripLabel(
 export function App() {
   const route = useAppRoute();
   const [locale, setLocale] = useState<SupportedLocale>(() => readInitialLocale());
+  const [authSession, setAuthSession] = useState<AuthSessionResponse | null>(null);
+  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(true);
   const [healthResult, setHealthResult] =
     useState<ApiResult<HealthResponse> | null>(null);
   const [capabilitiesResult, setCapabilitiesResult] =
     useState<ApiResult<CapabilitiesResponse> | null>(null);
   const [isCheckingDiagnostics, setIsCheckingDiagnostics] = useState<boolean>(true);
-  const [lastCheckedUtc, setLastCheckedUtc] = useState<string | null>(null);
+  const [_lastCheckedUtc, setLastCheckedUtc] = useState<string | null>(null);
 
   const [orders, setOrders] = useState<OrderWithSummary[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState<boolean>(true);
@@ -362,9 +371,39 @@ export function App() {
   ]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    async function bootstrapSession() {
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("clear_local") === "1") {
+          try {
+            window.localStorage.clear();
+          } catch {
+            // Ignore private-storage restrictions.
+          }
+          await Promise.all([clearAllPendingAudioItems(), clearAppShellCaches()]);
+          window.history.replaceState(null, "", "/");
+        }
+      }
+      const res = await fetchAuthSession(undefined, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (res.ok) {
+        setAuthSession(res.data);
+        const prefLoc = res.data.active_profile?.preferred_locale;
+        if (prefLoc && isSupportedLocale(prefLoc)) {
+          setLocale(prefLoc);
+        }
+      }
+      setIsLoadingAuth(false);
+    }
+
+    void bootstrapSession();
     refreshDiagnostics();
     void refreshOrders();
     return () => {
+      controller.abort();
       diagnosticsAbortRef.current?.abort();
       ordersAbortRef.current?.abort();
       detailAbortRef.current?.abort();
@@ -416,6 +455,45 @@ export function App() {
 
   function handleNavigate(tab: PrimaryTab): void {
     navigateTo(ROUTE_PATHS[tab]);
+  }
+
+  function handleLocaleChange(nextLocale: SupportedLocale): void {
+    setLocale(nextLocale);
+    if (authSession?.authenticated) {
+      void updateActivePreferences({ preferred_locale: nextLocale }).then((res) => {
+        if (res.ok) {
+          setAuthSession(res.data);
+        }
+      });
+    }
+  }
+
+  async function handleAuthenticated(
+    session: AuthSessionResponse,
+    _loadedDemo = false,
+  ): Promise<void> {
+    setAuthSession(session);
+    const prefLoc = session.active_profile?.preferred_locale;
+    if (prefLoc && isSupportedLocale(prefLoc)) {
+      setLocale(prefLoc);
+    }
+    await refreshWorkspace();
+    navigateTo(ROUTE_PATHS.speak, { replace: true });
+  }
+
+  async function handleLogout(): Promise<void> {
+    const res = await logoutWorkerProfile();
+    if (res.ok) {
+      setAuthSession(res.data);
+    } else {
+      setAuthSession((prev) =>
+        prev ? { ...prev, authenticated: false, active_profile: null } : null,
+      );
+    }
+    setDraftSession(null);
+    setIsBatchSwitcherOpen(false);
+    setLastSavedBanner(null);
+    navigateTo(ROUTE_PATHS.speak, { replace: true });
   }
 
   function handleSelectOrder(orderId: string): void {
@@ -521,7 +599,9 @@ export function App() {
         return (
           <SpeakHomeScreen
             locale={locale}
-            onLocaleChange={setLocale}
+            onLocaleChange={handleLocaleChange}
+            onNavigateTab={handleNavigate}
+            workerName={authSession?.active_profile?.name ?? null}
             healthResult={healthResult}
             capabilitiesResult={capabilitiesResult}
             isCheckingDiagnostics={isCheckingDiagnostics}
@@ -578,12 +658,10 @@ export function App() {
         return (
           <SettingsScreen
             locale={locale}
-            onLocaleChange={setLocale}
-            healthResult={healthResult}
-            capabilitiesResult={capabilitiesResult}
-            isCheckingDiagnostics={isCheckingDiagnostics}
-            lastCheckedUtc={lastCheckedUtc}
-            onRefreshDiagnostics={refreshDiagnostics}
+            onLocaleChange={handleLocaleChange}
+            workerProfile={authSession?.active_profile ?? null}
+            onSessionUpdated={setAuthSession}
+            onLogout={handleLogout}
             onResetDemo={handleResetDemo}
             onRefreshWorkspace={refreshWorkspace}
           />
@@ -594,15 +672,37 @@ export function App() {
   const resilienceCopy = getResilienceCopy(locale);
   const passbookCopy = getPassbookCopy(locale);
 
+  if (isLoadingAuth) {
+    return (
+      <div lang={getDocumentLang(locale)} style={{ padding: "var(--kg-space-6)" }}>
+        <div className="kg-skeleton" role="status" aria-busy="true">
+          {passbookCopy.common.loading}
+        </div>
+      </div>
+    );
+  }
+
+  if (authSession && !authSession.authenticated) {
+    return (
+      <LoginScreen
+        locale={locale}
+        onLocaleChange={handleLocaleChange}
+        savedProfiles={authSession.saved_profiles}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
   return (
     <div lang={getDocumentLang(locale)}>
       <AppShell
         activeTab={route.tab}
         locale={locale}
-        onLocaleChange={setLocale}
+        onLocaleChange={handleLocaleChange}
         onNavigate={handleNavigate}
         activeBatchLabel={activeBatchLabel}
         onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
+        workerName={authSession?.active_profile?.name ?? null}
         isModalOpen={draftSession !== null || isBatchSwitcherOpen}
       >
         <div role="status" aria-live="polite" aria-atomic="true">

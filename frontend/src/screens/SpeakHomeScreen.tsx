@@ -13,13 +13,11 @@ import {
   type VoiceParseResponse,
   type WarningDTO,
 } from "../api/client";
-import { buildWorkOrderPath, navigateTo, ROUTE_PATHS } from "../app/router";
+import { buildWorkOrderPath, navigateTo } from "../app/router";
 import {
   AlertTriangleIcon,
-  CheckCircleIcon,
   PassbookIcon,
   RupeeWalletIcon,
-  SettingsIcon,
   ShieldIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
@@ -45,6 +43,8 @@ import { formatInrFromPaise } from "../utils/format";
 export interface SpeakHomeScreenProps {
   locale: SupportedLocale;
   onLocaleChange: (nextLocale: SupportedLocale) => void;
+  onNavigateTab?: (tab: "speak" | "work" | "earnings" | "settings") => void;
+  workerName?: string | null;
   healthResult: ApiResult<HealthResponse> | null;
   capabilitiesResult: ApiResult<CapabilitiesResponse> | null;
   isCheckingDiagnostics: boolean;
@@ -104,7 +104,7 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     greetingEyebrow: "Welcome to your passbook",
     greetingHeading: "Namaste — Keep your piecework clear in your own words",
     greetingSubtext:
-      "Every piece counts. Every rupee matters. Choose your language below, speak/type your work, use touch entry or labeled sample phrases, and verify server readiness.",
+      "Every piece counts. Every rupee matters. Choose your language below, speak or type naturally, or tap any quick shortcut.",
     welcomeLanguageHeading: "Choose your passbook language",
     disclosureBullet1: "No employer login, no AI account, and no API keys needed.",
     disclosureBullet2:
@@ -143,7 +143,7 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
     greetingEyebrow: "आपकी पासबुक में स्वागत है",
     greetingHeading: "नमस्ते — अपने काम और पैसों का साफ हिसाब रखें",
     greetingSubtext:
-      "हर पीस की गिनती, हर रुपये का हिसाब। नीचे भाषा चुनें, बोलकर या टाइप करके, टच एंट्री या नमूना वाक्यों से काम दर्ज करें और सर्वर स्थिति जांचें।",
+      "हर पीस की गिनती, हर रुपये का हिसाब। नीचे भाषा चुनें, बोलकर या टाइप करके, या आसान बटन से काम दर्ज करें।",
     welcomeLanguageHeading: "अपनी पासबुक भाषा चुनें",
     disclosureBullet1:
       "कोई मालिक लॉगिन, AI खाता या API कुंजी की जरूरत नहीं है।",
@@ -376,10 +376,12 @@ function resolveSamplePreset(
 export function SpeakHomeScreen({
   locale,
   onLocaleChange,
-  healthResult,
-  capabilitiesResult,
-  isCheckingDiagnostics,
-  onRefreshDiagnostics,
+  onNavigateTab,
+  workerName,
+  healthResult: _healthResult,
+  capabilitiesResult: _capabilitiesResult,
+  isCheckingDiagnostics: _isCheckingDiagnostics,
+  onRefreshDiagnostics: _onRefreshDiagnostics,
   orders,
   activeOrder,
   isLoadingOrders,
@@ -394,7 +396,6 @@ export function SpeakHomeScreen({
   const quickActionsHintId = useId();
   const batchCardHeadingId = useId();
   const sampleHeadingId = useId();
-  const connectionHeadingId = useId();
 
   const [demoConfirmOpen, setDemoConfirmOpen] = useState<boolean>(false);
   const [isResettingDemo, setIsResettingDemo] = useState<boolean>(false);
@@ -417,14 +418,6 @@ export function SpeakHomeScreen({
   const passbookCopy = getPassbookCopy(locale);
   const copy = SPEAK_HOME_COPY[locale];
 
-  const firstFailure =
-    healthResult && !healthResult.ok
-      ? healthResult.error
-      : capabilitiesResult && !capabilitiesResult.ok
-        ? capabilitiesResult.error
-        : null;
-
-  const bothReady = Boolean(healthResult?.ok && capabilitiesResult?.ok);
   const hasOrders = orders.length > 0;
   const orderDependentDisabled = !activeOrder;
 
@@ -529,7 +522,9 @@ export function SpeakHomeScreen({
     <div className="kg-section">
 
       <section className="kg-card" aria-labelledby={greetingHeadingId}>
-        <h1 id={greetingHeadingId}>{copy.greetingHeading}</h1>
+        <h1 id={greetingHeadingId}>
+          {workerName ? `${workerName} — ${copy.greetingHeading}` : copy.greetingHeading}
+        </h1>
         <p>{copy.greetingSubtext}</p>
 
         <div
@@ -568,6 +563,8 @@ export function SpeakHomeScreen({
             orders={orders}
             activeOrder={activeOrder}
             onOpenDraft={onOpenDraft}
+            onNavigateTab={onNavigateTab}
+            onLocaleChange={onLocaleChange}
             onDraftSaved={onDraftSaved}
           />
 
@@ -1063,100 +1060,6 @@ export function SpeakHomeScreen({
               </div>
             </section>
           )}
-
-          <section className="kg-card" aria-labelledby={connectionHeadingId}>
-            <h2 id={connectionHeadingId}>{copy.connectionCardHeading}</h2>
-
-            {isCheckingDiagnostics && !healthResult && !capabilitiesResult ? (
-              <div
-                className="kg-skeleton"
-                aria-busy="true"
-                aria-label={strings.diagnostics.loadingLabel}
-                style={{ padding: "var(--kg-space-4)" }}
-              >
-                <p>{strings.diagnostics.loadingLabel}</p>
-              </div>
-            ) : bothReady && healthResult?.ok && capabilitiesResult?.ok ? (
-              <StatusBanner
-                tone="ready"
-                title={copy.connectionReadyTitle}
-                body={copy.connectionReadyBody}
-                locale={locale}
-                role="status"
-                actions={
-                  <button
-                    type="button"
-                    className="kg-btn kg-btn--secondary"
-                    onClick={() => navigateTo(ROUTE_PATHS.settings)}
-                  >
-                    <SettingsIcon size={20} />
-                    <span>{copy.connectionOpenSettings}</span>
-                  </button>
-                }
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "var(--kg-space-2)",
-                  }}
-                >
-                  <span className="kg-pill kg-pill--confirmed">
-                    <CheckCircleIcon size={20} />
-                    <span>
-                      {strings.diagnostics.labels.database}:{" "}
-                      {healthResult.data.database}
-                    </span>
-                  </span>
-                  <span className="kg-pill kg-pill--info">
-                    <span>
-                      {strings.diagnostics.labels.keylessMode}:{" "}
-                      {capabilitiesResult.data.keyless_mode
-                        ? strings.diagnostics.values.yes
-                        : strings.diagnostics.values.no}
-                    </span>
-                  </span>
-                </div>
-              </StatusBanner>
-            ) : firstFailure ? (
-              <StatusBanner
-                tone="warning"
-                title={copy.connectionErrorTitle}
-                body={formatApiErrorSummary(firstFailure, strings)}
-                locale={locale}
-                role="alert"
-                actions={
-                  <>
-                    <button
-                      type="button"
-                      className="kg-btn kg-btn--secondary"
-                      disabled={isCheckingDiagnostics}
-                      onClick={onRefreshDiagnostics}
-                    >
-                      <span>
-                        {isCheckingDiagnostics
-                          ? strings.diagnostics.refreshingButton
-                          : strings.diagnostics.errors.retryButton}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="kg-btn kg-btn--secondary"
-                      onClick={() => navigateTo(ROUTE_PATHS.settings)}
-                    >
-                      <SettingsIcon size={20} />
-                      <span>{copy.connectionOpenSettings}</span>
-                    </button>
-                  </>
-                }
-              >
-                <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-                  {strings.diagnostics.errors.codeLabel}:{" "}
-                  <strong>{firstFailure.code}</strong>
-                </p>
-              </StatusBanner>
-            ) : null}
-          </section>
         </div>
       </div>
     </div>

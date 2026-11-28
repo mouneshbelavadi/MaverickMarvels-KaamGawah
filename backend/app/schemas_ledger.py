@@ -832,6 +832,7 @@ class VoiceParseResponse(StrictSchema):
         "correct_draft",
         "confirm",
         "cancel",
+        "navigate",
         "unsupported",
     ]
     locale: str = Field(..., min_length=2)
@@ -846,6 +847,10 @@ class VoiceParseResponse(StrictSchema):
     clarification_prompt: LocalizedTextDTO | None = None
     warnings: list[WarningDTO] = Field(default_factory=list)
     requires_confirmation: bool = True
+    navigation_target: Literal["speak", "work", "earnings", "settings", "login"] | None = None
+    target_locale: str | None = None
+    preference_applied: bool = False
+    suggested_quick_replies: list[str] = Field(default_factory=list)
     source: Literal["worker_reported"] = "worker_reported"
 
 
