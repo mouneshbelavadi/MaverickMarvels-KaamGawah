@@ -25,7 +25,13 @@ from app.errors import (  # noqa: E402
     register_exception_handlers,
 )
 from app.routes.capabilities import router as capabilities_router  # noqa: E402
+from app.routes.demo import router as demo_router  # noqa: E402
+from app.routes.events import router as events_router  # noqa: E402
 from app.routes.health import router as health_router  # noqa: E402
+from app.routes.orders import router as orders_router  # noqa: E402
+from app.routes.summary import router as summary_router  # noqa: E402
+from app.routes.voice import router as voice_router  # noqa: E402
+from app.services.clock import Clock, SystemClock  # noqa: E402
 
 _API_CATCHALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
 _SPA_METHODS = ["GET", "HEAD"]
@@ -143,9 +149,10 @@ def _serve_spa_index(static_root: Path, request: Request) -> Response:
     )
 
 
-def create_app(settings: AppSettings | None = None) -> FastAPI:
+def create_app(settings: AppSettings | None = None, clock: Clock | None = None) -> FastAPI:
     """Construct and configure the KaamGawah FastAPI application."""
     resolved_settings = settings or get_settings()
+    resolved_clock = clock or SystemClock()
     static_root = Path(resolved_settings.app_static_dir).resolve()
     assets_root = static_root / "assets"
     icons_root = static_root / "icons"
@@ -161,6 +168,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
+    app.state.clock = resolved_clock
 
     register_exception_handlers(app)
     # Starlette executes add_middleware in LIFO order: BodySizeLimit inner, RequestID outer.
@@ -174,6 +182,11 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     # 1. Registered /api/* endpoints.
     app.include_router(health_router)
     app.include_router(capabilities_router)
+    app.include_router(orders_router)
+    app.include_router(events_router)
+    app.include_router(summary_router)
+    app.include_router(demo_router)
+    app.include_router(voice_router)
 
     # 2. Catch-all /api/* isolation guard (unknown API paths always return JSON 404).
     @app.api_route("/api", methods=_API_CATCHALL_METHODS, include_in_schema=False)

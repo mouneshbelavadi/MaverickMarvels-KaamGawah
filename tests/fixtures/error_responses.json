@@ -1,0 +1,48 @@
+{
+  "envelope_keys": ["code", "message", "details", "retryable", "request_id"],
+  "error_cases": [
+    {
+      "name": "stale_version",
+      "http_status": 409,
+      "code": "STALE_VERSION",
+      "retryable": false,
+      "required_detail_keys": ["order_id", "expected_version", "current_version"]
+    },
+    {
+      "name": "idempotency_conflict",
+      "http_status": 409,
+      "code": "IDEMPOTENCY_CONFLICT",
+      "retryable": false,
+      "required_detail_keys": ["idempotency_key"]
+    },
+    {
+      "name": "already_superseded",
+      "http_status": 409,
+      "code": "ALREADY_SUPERSEDED",
+      "retryable": false,
+      "required_detail_keys": ["event_id", "superseded_by_event_id"]
+    },
+    {
+      "name": "demo_workspace_only",
+      "http_status": 403,
+      "code": "DEMO_WORKSPACE_ONLY",
+      "retryable": false,
+      "required_detail_keys": ["workspace_id"]
+    },
+    {
+      "name": "unsupported_second_delivery",
+      "http_status": 422,
+      "code": "UNSUPPORTED_OPERATION",
+      "retryable": false,
+      "required_detail_keys": ["operation", "suggestion"]
+    },
+    {
+      "name": "keyless_transcribe",
+      "http_status": 503,
+      "code": "PROVIDER_UNAVAILABLE",
+      "retryable": false,
+      "expected_message": "Voice provider key not set",
+      "required_detail_keys": ["provider", "reason", "fallback"]
+    }
+  ]
+}
