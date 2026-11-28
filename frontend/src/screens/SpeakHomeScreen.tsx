@@ -524,18 +524,21 @@ export function SpeakHomeScreen({
     <div className="kg-section">
 
       <section className="kg-card kg-speak-welcome" aria-labelledby={greetingHeadingId}>
-        <h1 id={greetingHeadingId}>
-          {workerName ? `${workerName} — ${copy.greetingHeading}` : copy.greetingHeading}
-        </h1>
-        <p>{copy.greetingSubtext}</p>
+        <div className="kg-welcome-row">
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", minWidth: 0 }}>
+            <h1 id={greetingHeadingId}>
+              {workerName ? `${workerName} — ${copy.greetingHeading}` : copy.greetingHeading}
+            </h1>
+            <p className="kg-field-hint" style={{ color: "var(--kg-ink-muted)" }}>
+              {copy.greetingSubtext}
+            </p>
+          </div>
 
-        <div
-          className="kg-section"
-          role="group"
-          aria-label={copy.welcomeLanguageHeading}
-        >
-          <p className="kg-field-label">{copy.welcomeLanguageHeading}</p>
-          <div className="kg-lang-group">
+          <div
+            className="kg-lang-group"
+            role="group"
+            aria-label={copy.welcomeLanguageHeading}
+          >
             {SUPPORTED_LOCALES.map((code) => {
               const meta = LOCALE_METADATA[code];
               const isSelected = code === locale;
@@ -568,13 +571,6 @@ export function SpeakHomeScreen({
             onNavigateTab={onNavigateTab}
             onLocaleChange={onLocaleChange}
             onDraftSaved={onDraftSaved}
-          />
-
-          <PendingQueuePanel
-            locale={locale}
-            orders={orders}
-            activeOrder={activeOrder}
-            onOpenDraft={onOpenDraft}
           />
 
           <section className="kg-speak-hero" aria-labelledby={quickActionsHeadingId}>
@@ -718,71 +714,6 @@ export function SpeakHomeScreen({
                   </div>
                 </button>
               </div>
-            </div>
-          </section>
-
-          <section className="kg-card" aria-labelledby={sampleHeadingId}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "var(--kg-space-2)",
-              }}
-            >
-              <span className="kg-sample-tag">
-                {passbookCopy.speakHome.sampleSection.title}
-              </span>
-            </div>
-
-            <h2 id={sampleHeadingId}>
-              {passbookCopy.speakHome.sampleSection.title}
-            </h2>
-            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-              {passbookCopy.speakHome.sampleSection.disclaimer}
-            </p>
-
-            {sampleNotice ? (
-              <StatusBanner
-                tone="caution"
-                title={copy.sampleParseNoticeTitle}
-                body={sampleNotice}
-                locale={locale}
-                role="status"
-                actions={
-                  <button
-                    type="button"
-                    className="kg-btn kg-btn--secondary"
-                    onClick={() => setSampleNotice(null)}
-                  >
-                    <span>{passbookCopy.common.close}</span>
-                  </button>
-                }
-              />
-            ) : null}
-
-            <div className="kg-sample-grid">
-              {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
-                const isParsingThis = pendingSampleId === sample.id;
-                const isBusy = pendingSampleId !== null;
-                return (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    className="kg-sample-btn"
-                    disabled={isBusy}
-                    onClick={() => {
-                      void handleSampleClick(sample);
-                    }}
-                  >
-                    <span>
-                      {isParsingThis ? copy.parsingSampleLabel : sample.label}
-                    </span>
-                    <span className="kg-field-hint">{sample.transcript}</span>
-                    <span className="kg-field-hint">{sample.hint}</span>
-                  </button>
-                );
-              })}
             </div>
           </section>
         </div>
@@ -1014,7 +945,7 @@ export function SpeakHomeScreen({
                           Math.round(
                             (activeOrder.summary.accepted_qty /
                               Math.max(1, activeOrder.summary.assigned_qty)) *
-                              100,
+                            100,
                           ),
                         ),
                       )}%`,
@@ -1111,6 +1042,78 @@ export function SpeakHomeScreen({
               </div>
             </section>
           )}
+
+          <PendingQueuePanel
+            locale={locale}
+            orders={orders}
+            activeOrder={activeOrder}
+            onOpenDraft={onOpenDraft}
+          />
+
+          <section className="kg-card" aria-labelledby={sampleHeadingId}>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "var(--kg-space-2)",
+              }}
+            >
+              <span className="kg-sample-tag">
+                {passbookCopy.speakHome.sampleSection.title}
+              </span>
+            </div>
+
+            <h2 id={sampleHeadingId}>
+              {passbookCopy.speakHome.sampleSection.title}
+            </h2>
+            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+              {passbookCopy.speakHome.sampleSection.disclaimer}
+            </p>
+
+            {sampleNotice ? (
+              <StatusBanner
+                tone="caution"
+                title={copy.sampleParseNoticeTitle}
+                body={sampleNotice}
+                locale={locale}
+                role="status"
+                actions={
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    onClick={() => setSampleNotice(null)}
+                  >
+                    <span>{passbookCopy.common.close}</span>
+                  </button>
+                }
+              />
+            ) : null}
+
+            <div className="kg-sample-grid">
+              {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
+                const isParsingThis = pendingSampleId === sample.id;
+                const isBusy = pendingSampleId !== null;
+                return (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    className="kg-sample-btn"
+                    disabled={isBusy}
+                    onClick={() => {
+                      void handleSampleClick(sample);
+                    }}
+                  >
+                    <span>
+                      {isParsingThis ? copy.parsingSampleLabel : sample.label}
+                    </span>
+                    <span className="kg-field-hint">{sample.transcript}</span>
+                    <span className="kg-field-hint">{sample.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
         </div>
       </div>
     </div>
