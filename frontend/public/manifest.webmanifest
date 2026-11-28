@@ -1,0 +1,17 @@
+{
+  "name": "KaamGawah — Bolti Passbook",
+  "short_name": "KaamGawah",
+  "description": "Worker-owned personal piecework passbook. Every piece counts. Every rupee matters.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#0F5C53",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

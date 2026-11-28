@@ -24,6 +24,7 @@ import {
   ShieldIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
+import { PendingQueuePanel } from "../components/PendingQueuePanel";
 import { StatusBanner } from "../components/StatusBanner";
 import { VoiceCapturePanel } from "../components/VoiceCapturePanel";
 import {
@@ -543,6 +544,13 @@ export function SpeakHomeScreen({
             activeOrder={activeOrder}
             onOpenDraft={onOpenDraft}
             onDraftSaved={onDraftSaved}
+          />
+
+          <PendingQueuePanel
+            locale={locale}
+            orders={orders}
+            activeOrder={activeOrder}
+            onOpenDraft={onOpenDraft}
           />
 
           <section className="kg-speak-hero" aria-labelledby={quickActionsHeadingId}>

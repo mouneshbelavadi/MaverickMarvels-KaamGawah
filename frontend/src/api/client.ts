@@ -493,6 +493,14 @@ export interface QueryAnswerDTO {
   flags: DiscrepancyFlag[];
 }
 
+/** Response returned by `POST /api/voice/transcribe` when configured. */
+export interface VoiceTranscribeResponse {
+  transcript: string;
+  detected_locale: string;
+  provider: string;
+  raw_confidence: number | null;
+}
+
 /** Non-mutating parse request payload for `POST /api/voice/parse`. */
 export interface VoiceParseRequest {
   transcript: string;
@@ -1007,6 +1015,118 @@ export function parseVoiceDraft(
     body: payload,
     signal,
   });
+}
+
+/**
+ * Returns `true` when browser reports active network connectivity.
+ */
+export function hasNetworkConnection(): boolean {
+  return !isNavigatorOffline();
+}
+
+/**
+ * Uploads recorded audio to optional `POST /api/voice/transcribe` with timeout protection.
+ *
+ * Returns `503 PROVIDER_UNAVAILABLE` (`"Voice provider key not set"`) cleanly when keyless.
+ */
+export async function transcribeVoiceAudio(options: {
+  audioBlob: Blob;
+  filename?: string;
+  locale: string;
+  orderId?: string | null;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): Promise<ApiResult<VoiceTranscribeResponse>> {
+  const { audioBlob, filename = "voice-note.webm", locale, orderId, signal, timeoutMs = 15_000 } = options;
+
+  if (signal?.aborted) {
+    return makeErrorResult(buildAbortedError());
+  }
+  if (isNavigatorOffline()) {
+    return makeErrorResult({
+      code: "OFFLINE",
+      message: "Device appears offline. Audio remains in your local pending queue.",
+      details: {},
+      retryable: true,
+      request_id: null,
+      status: null,
+      kind: "offline",
+    });
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => controller.abort();
+  signal?.addEventListener("abort", onCallerAbort);
+  const timerId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const formData = new FormData();
+  formData.append("audio", audioBlob, filename);
+  formData.append("locale", locale);
+  if (orderId) {
+    formData.append("order_id", orderId);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch("/api/voice/transcribe", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error: unknown) {
+    window.clearTimeout(timerId);
+    signal?.removeEventListener("abort", onCallerAbort);
+    if (timedOut) {
+      return makeErrorResult({
+        code: "TIMEOUT",
+        message: "Voice upload timed out. Your recording stays safely queued.",
+        details: { timeout_ms: timeoutMs },
+        retryable: true,
+        request_id: null,
+        status: null,
+        kind: "network",
+      });
+    }
+    return makeErrorResult(buildTransportError(error, signal));
+  }
+
+  window.clearTimeout(timerId);
+  signal?.removeEventListener("abort", onCallerAbort);
+
+  let rawText = "";
+  try {
+    rawText = await response.text();
+  } catch (error: unknown) {
+    return makeErrorResult(buildTransportError(error, signal));
+  }
+
+  const headerRequestId = response.headers.get("x-request-id");
+  if (!response.ok) {
+    return makeErrorResult(
+      normalizeHttpError(response.status, response.statusText, rawText, headerRequestId),
+    );
+  }
+
+  try {
+    const parsed = JSON.parse(rawText) as VoiceTranscribeResponse;
+    return { ok: true, status: response.status, data: parsed };
+  } catch {
+    return makeErrorResult({
+      code: "INVALID_RESPONSE",
+      message: "Server response was not valid JSON.",
+      details: { status: response.status },
+      retryable: true,
+      request_id: headerRequestId,
+      status: response.status,
+      kind: "parse",
+    });
+  }
 }
 
 /**

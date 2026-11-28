@@ -29,12 +29,14 @@ import {
   type DraftSessionInput,
 } from "../components/SharedDraftReview";
 import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
+import { getResilienceCopy } from "../i18n/resilienceCopy";
 import {
   DEFAULT_LOCALE,
   getDocumentLang,
   isSupportedLocale,
   type SupportedLocale,
 } from "../i18n/strings";
+import { AlertTriangleIcon, InfoIcon } from "../components/Icons";
 import { EarningsScreen } from "../screens/EarningsScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { SpeakHomeScreen } from "../screens/SpeakHomeScreen";
@@ -154,6 +156,24 @@ export function App() {
   const [draftSession, setDraftSession] = useState<DraftSessionInput | null>(null);
   const [isBatchSwitcherOpen, setIsBatchSwitcherOpen] = useState<boolean>(false);
   const [lastSavedBanner, setLastSavedBanner] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine !== false,
+  );
+  const [showConnectivityHint, setShowConnectivityHint] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   const diagnosticsAbortRef = useRef<AbortController | null>(null);
   const ordersAbortRef = useRef<AbortController | null>(null);
@@ -552,6 +572,8 @@ export function App() {
     }
   }
 
+  const resilienceCopy = getResilienceCopy(locale);
+
   return (
     <AppShell
       activeTab={route.tab}
@@ -562,6 +584,45 @@ export function App() {
       onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
       isModalOpen={draftSession !== null || isBatchSwitcherOpen}
     >
+      {!isOnline ? (
+        <div className="kg-offline-banner" role="alert" style={{ marginBottom: "var(--kg-space-4)" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--kg-space-2)" }}>
+            <AlertTriangleIcon size={20} />
+            <div>
+              <strong>{resilienceCopy.connectivity.offlineTitle}</strong>
+              <p className="kg-field-hint" style={{ color: "inherit" }}>
+                {resilienceCopy.connectivity.offlineBody}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : showConnectivityHint ? (
+        <div
+          className="kg-card"
+          role="region"
+          style={{
+            marginBottom: "var(--kg-space-4)",
+            padding: "var(--kg-space-3) var(--kg-space-4)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "var(--kg-space-2)",
+          }}
+        >
+          <p className="kg-field-hint" style={{ flex: "1 1 16rem", color: "var(--kg-ink)" }}>
+            <InfoIcon size={16} /> {resilienceCopy.connectivity.firstVisitStorageNote}
+          </p>
+          <button
+            type="button"
+            className="kg-btn kg-btn--secondary"
+            onClick={() => setShowConnectivityHint(false)}
+          >
+            <span>{getPassbookCopy(locale).common.close}</span>
+          </button>
+        </div>
+      ) : null}
+
       {renderActiveScreen()}
 
       <BatchSwitcherModal

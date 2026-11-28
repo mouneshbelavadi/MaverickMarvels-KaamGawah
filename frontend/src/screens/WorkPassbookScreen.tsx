@@ -28,6 +28,7 @@ import {
 import type { DraftSessionInput } from "../components/SharedDraftReview";
 import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
 import { StatusBanner } from "../components/StatusBanner";
+import { getResilienceCopy } from "../i18n/resilienceCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   formatUnitLabel,
@@ -408,6 +409,9 @@ function ReceiptPreviewModal({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
+  const [shareStatus, setShareStatus] = useState<
+    "idle" | "shared" | "cancelled_or_failed" | "downloaded"
+  >("idle");
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   // Reset unchecked-by-default preference each time the modal opens for an order.
@@ -496,6 +500,50 @@ function ReceiptPreviewModal({
       setCopyStatus("failed");
     }
   }
+
+  async function handleNativeShareReceipt(): Promise<void> {
+    if (!receipt || !order) {
+      return;
+    }
+    setShareStatus("idle");
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.share !== "function"
+    ) {
+      setShareStatus("cancelled_or_failed");
+      return;
+    }
+    try {
+      await navigator.share({
+        title: copy.workPassbook.receiptPreview.receiptTitle,
+        text: receipt.rendered_text,
+      });
+      setShareStatus("shared");
+    } catch {
+      // Preserve receipt intact on cancel (AbortError) or unsupported error.
+      setShareStatus("cancelled_or_failed");
+    }
+  }
+
+  function handleDownloadReceiptText(): void {
+    if (!receipt || !order) {
+      return;
+    }
+    const blob = new Blob([receipt.rendered_text], {
+      type: "text/plain;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kaamgawah-receipt-${order.id}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+    setShareStatus("downloaded");
+  }
+
+  const resilienceCopy = getResilienceCopy(locale);
 
   if (!isOpen || !order) {
     return null;
@@ -655,6 +703,28 @@ function ReceiptPreviewModal({
               role="status"
             />
           ) : null}
+
+          {shareStatus === "cancelled_or_failed" ? (
+            <StatusBanner
+              tone="caution"
+              title={resilienceCopy.receiptShare.shareCancelledOrFailedNotice}
+              locale={locale}
+              role="status"
+            />
+          ) : null}
+
+          {shareStatus === "downloaded" ? (
+            <StatusBanner
+              tone="ready"
+              title={resilienceCopy.receiptShare.downloadedNotice}
+              locale={locale}
+              role="status"
+            />
+          ) : null}
+
+          <p className="kg-field-hint">
+            {resilienceCopy.receiptShare.noVerifiedBadgeDisclaimer}
+          </p>
         </div>
 
         <div className="kg-modal-footer">
@@ -667,6 +737,24 @@ function ReceiptPreviewModal({
             }}
           >
             <span>{copy.workPassbook.receiptPreview.copyReceiptText}</span>
+          </button>
+          <button
+            type="button"
+            className="kg-btn kg-btn--secondary"
+            disabled={!receipt || isLoading}
+            onClick={() => {
+              void handleNativeShareReceipt();
+            }}
+          >
+            <span>{resilienceCopy.receiptShare.nativeShareBtn}</span>
+          </button>
+          <button
+            type="button"
+            className="kg-btn kg-btn--secondary"
+            disabled={!receipt || isLoading}
+            onClick={handleDownloadReceiptText}
+          >
+            <span>{resilienceCopy.receiptShare.downloadReceiptBtn}</span>
           </button>
           <button
             type="button"

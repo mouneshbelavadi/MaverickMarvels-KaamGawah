@@ -1797,3 +1797,63 @@ svg {
   border: 2px solid var(--kg-primary);
   border-radius: var(--kg-radius-md);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Phase 5 Offline Banner, Consent & Pending Audio Queue                      */
+/* -------------------------------------------------------------------------- */
+
+.kg-offline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kg-space-3);
+  padding: var(--kg-space-3) var(--kg-space-4);
+  background-color: var(--kg-caution-bg);
+  color: var(--kg-caution-ink);
+  border: 2px solid var(--kg-caution-border);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-consent-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+  padding: var(--kg-space-4);
+  background-color: var(--kg-surface);
+  border: 2px solid var(--kg-primary);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+}
+
+.kg-queue-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-3);
+  padding: var(--kg-space-4);
+  background-color: var(--kg-surface-muted);
+  border: 2px dashed var(--kg-caution-border);
+  border-radius: var(--kg-radius-md);
+}
+
+.kg-queue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kg-space-2);
+}
+
+.kg-audio-player {
+  width: 100%;
+  max-width: 100%;
+  min-height: 3rem;
+}

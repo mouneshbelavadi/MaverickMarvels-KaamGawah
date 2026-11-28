@@ -2697,6 +2697,18 @@ def parse_voice_draft(
                     requires_confirmation=True,
                 )
             assert isinstance(parsed_op, OrderCreatedOp)
+            if re.search(
+                r"\b(?:lagbhag|kareeb|karib|approx(?:imately)?|around|roughly|sumar|kittathatta)\b",
+                lowered,
+                re.IGNORECASE,
+            ):
+                uncertain_fields = list(dict.fromkeys([*uncertain_fields, "quantity_or_amount"]))
+                clarify_prompt = clarify_prompt or _localized_text(
+                    locale,
+                    "You mentioned an approximate number. Please confirm the exact piece count and rate.",
+                    "आपने लगभग संख्या बोली है। कृपया सटीक पीस गिनती और दर की पुष्टि करें।",
+                    "நீங்கள் தோராயமான எண்ணைச் சொன்னீர்கள். சரியான எண்ணிக்கை மற்றும் விலையை உறுதிப்படுத்தவும்.",
+                )
             preview_summary = _build_create_order_summary(
                 parsed_op.quantity,
                 parsed_op.unit_rate_paise,
@@ -2718,7 +2730,30 @@ def parse_voice_draft(
             )
 
         # 7. Off-topic / non-passbook chat check before generic clarify
+        has_open_draft = isinstance(req.current_draft, dict) and bool(
+            req.current_draft.get("operations")
+        )
+        preserved_open_ops = (
+            list(req.current_draft.get("operations", []))
+            if has_open_draft and isinstance(req.current_draft, dict)
+            else []
+        )
+
         if any(tok in lowered for tok in _OFF_TOPIC_TOKENS) and not re.search(r"\d", work_text):
+            if has_open_draft:
+                return VoiceParseResponse(
+                    intent="clarify",
+                    locale=locale,
+                    resolved_order_id=req.active_order_id,
+                    operations=preserved_open_ops,
+                    clarification_prompt=_localized_text(
+                        locale,
+                        "That sounds unrelated to your open draft. Tap Confirm to save it, Correct to edit, or Cancel.",
+                        "यह बात आपके खुले ड्राफ़्ट से अलग लगती है। सेव करने के लिए Confirm, बदलने के लिए Correct, या रद्द करने के लिए Cancel दबाएँ।",
+                        "இது திறந்த வரைவுடன் தொடர்பில்லாததாகத் தெரிகிறது. சேமிக்க Confirm அல்லது மாற்ற Correct தட்டவும்.",
+                    ),
+                    requires_confirmation=True,
+                )
             return VoiceParseResponse(
                 intent="unsupported",
                 locale=locale,
@@ -2739,9 +2774,32 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="clarify",
                 locale=locale,
+                resolved_order_id=req.active_order_id if has_open_draft else None,
+                operations=preserved_open_ops if has_open_draft else [],
                 missing_fields=missing_fields,
                 uncertain_fields=uncertain_fields,
                 clarification_prompt=clarify_prompt,
+                requires_confirmation=True,
+            )
+
+        # Hedge words (`lagbhag`, `kareeb`, `approx`, `around`) prevent blind numeric confirmation
+        if re.search(
+            r"\b(?:lagbhag|kareeb|karib|approx(?:imately)?|around|roughly|sumar|kittathatta)\b",
+            lowered,
+            re.IGNORECASE,
+        ):
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                resolved_order_id=req.active_order_id,
+                operations=operations,
+                uncertain_fields=["quantity_or_amount"],
+                clarification_prompt=_localized_text(
+                    locale,
+                    "You mentioned an approximate number. Please confirm the exact piece count or rupee amount.",
+                    "आपने लगभग संख्या बोली है। कृपया सटीक पीस गिनती या रुपये की पुष्टि करें।",
+                    "நீங்கள் தோராயமான எண்ணைச் சொன்னீர்கள். சரியான எண்ணிக்கை அல்லது ரூபாயை உறுதிப்படுத்தவும்.",
+                ),
                 requires_confirmation=True,
             )
 

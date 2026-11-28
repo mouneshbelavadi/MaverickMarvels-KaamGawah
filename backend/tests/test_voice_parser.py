@@ -320,3 +320,73 @@ def test_queries_delivery_bundle_and_non_mutation(tmp_path: Path) -> None:
         # Verify order version remained untouched at v5 after all read/parse calls
         detail = client.get(f"/api/orders/{order_id}").json()
         assert detail["order"]["version"] == 5
+
+
+def test_phase5_unrelated_draft_preservation_hedged_numbers_and_transcribe_errors(
+    tmp_path: Path,
+) -> None:
+    """Verify Phase 5 guards: unrelated utterances preserve draft, hedged numbers clarify."""
+    with _make_client(tmp_path) as client:
+        open_draft = {
+            "operations": [
+                {
+                    "kind": "order_created",
+                    "work_type": "stitching",
+                    "unit": "pair",
+                    "quantity": 100,
+                    "unit_rate_paise": 1800,
+                }
+            ]
+        }
+
+        # Unrelated household chatter while a draft is open preserves ops & asks clarify
+        unrel = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "What is the weather outside?",
+                "locale": "en-IN",
+                "current_draft": open_draft,
+            },
+        )
+        assert unrel.status_code == 200
+        du = unrel.json()
+        assert du["intent"] == "clarify"
+        assert du["requires_confirmation"] is True
+        assert du["operations"][0]["quantity"] == 100
+
+        # Unparseable noise while draft is open also preserves open draft
+        noise = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "chalo chai peete hain",
+                "locale": "hi-IN",
+                "current_draft": open_draft,
+            },
+        )
+        assert noise.status_code == 200
+        dn = noise.json()
+        assert dn["intent"] == "clarify"
+        assert dn["operations"][0]["quantity"] == 100
+
+        # Hedged / uncertain numbers trigger clarify instead of guessing silently
+        hedged = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "Mujhe lagbhag 100 jodi stitching mili hai 18 rupaye prati jodi",
+                "locale": "hi-IN",
+            },
+        )
+        assert hedged.status_code == 200
+        dh = hedged.json()
+        assert dh["intent"] == "clarify"
+        assert "quantity_or_amount" in dh["uncertain_fields"]
+
+        # Unsupported locale on upload transcribe returns clean 422 VALIDATION_ERROR
+        bad_loc = client.post(
+            "/api/voice/transcribe",
+            files={"audio": ("clip.webm", b"data", "audio/webm")},
+            data={"locale": "fr-FR"},
+        )
+        assert bad_loc.status_code == 422
+        assert bad_loc.json()["error"]["code"] == "VALIDATION_ERROR"
+

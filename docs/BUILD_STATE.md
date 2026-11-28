@@ -18,8 +18,8 @@
 | **`M2`: Ledger & Reconciliation** | Phase 2 | `PASS` | Implemented integer-paise deterministic engine (`clock.py`, `money.py`, `reconciliation.py`), transactional SQLite ledger (`ledger.py`), demo seed (`seed.py`), strict Pydantic v2 DTOs (`schemas_ledger.py`), FastAPI routes (`orders`, `events`, `summary`, `demo`, `voice`), API fixtures (`tests/fixtures/`), and full integration suite (`52/52 pytest` passed + `SMOKE_E2E_PASSED`). See `docs/phases/phase-2-report.md`. |
 | **`M3`: Passbook UI** | Phase 3 | `PASS` | Connected responsive accessible React passbook (`SpeakHomeScreen`, `WorkPassbookScreen`, `EarningsScreen`, `SettingsScreen`, `SharedDraftReview`, `BatchSwitcherModal`) to real M2 SQLite APIs across `en-IN`, `hi-IN` (unreviewed), `ta-IN` (provisional). Verified `tsc --noEmit`, `vite build`, `smoke_e2e.py`, `phase3_ui_e2e.py` (canonical Lakshmi journey, failed-save key retention, `320–1280px` + `200%` text zoom), and `52/52 pytest`. See `docs/phases/phase-3-report.md`. |
 | **`M4`: Multilingual Voice** | Phase 4 | `PASS (LIVE MIC NOT RUN)` | Built capability-checked Web Speech/TTS adapters (`voice/capabilities.ts`, `voice/speechAdapter.ts`), 11-state `voiceReducer` (`voice/voiceStateMachine.ts`), localized voice copy (`i18n/voiceCopy.ts`), `VoiceCapturePanel`, `SpeechReadbackBar` (zero autoplay), and modular Hindi/Hinglish/Tamil/English deterministic parser (`backend/app/services/parser.py`). Verified `tsc --noEmit`, `vite build`, `57/57 pytest`, `phase3_ui_e2e.py`, and `phase4_voice_e2e.py` (`MOCKED_BROWSER_SPEECH_API`). Documented honest capability boundaries & live-mic protocol in `docs/voice-capabilities.md`. See `docs/phases/phase-4-report.md`. |
-| **`M5`: Resilience & Controls** | Phase 5 | `NOT STARTED` | Needs 2-failure fallback, error recovery, privacy/delete/reset, receipt sharing, optional offline handling. |
-| **`M6`: QA & Cold-Start** | Phase 6 | `NOT STARTED` | Needs `F01–F18` report, consenting speaker trials, accessibility audit, independent clean-clone Docker run. |
+| **`M5`: Resilience & Controls** | Phase 5 | `PASS (MOCKED MEDIA/SHARE; OFFLINE STT LIMITATION DOCUMENTED)` | Added versioned PWA shell cache (`public/sw.js` skipping `/api/*`), consent-gated recorder (`audioRecorder.ts`), 7-day bounded IndexedDB queue (`pendingQueue.ts`, `PendingQueuePanel.tsx`), upload STT client (`transcribeVoiceAudio`), unrelated/hedged-number parser guards, `ReceiptPreviewModal` native-share/download recovery, and Settings local cache clearing + storage/volume limits. Verified `tsc --noEmit`, `vite build`, `58/58 pytest`, `smoke_e2e.py`, `phase3_ui_e2e.py`, `phase4_voice_e2e.py`, and `phase5_resilience_e2e.py` (includes lost-response single-save idempotency & delete-during-upload race). Offline blob STT honestly omitted & documented. See `docs/phases/phase-5-report.md`. |
+| **`M6`: QA & Cold-Start** | Phase 6 | `NOT STARTED` | Needs `F01–F18` report, consenting speaker trials, live mic/TalkBack checks, independent clean-clone Docker run. |
 | **`M7`: Submission Assets** | Phase 7 | `NOT STARTED` | Needs finalized `README.md` LOC count, public GitHub push, ≤180s YouTube demo, selectable-text PDF deck. |
 | **`M8`: Final Readiness** | Phase 8 | `NOT STARTED` | Needs live portal recheck, logged-out link checks, `docs/submission-checklist.md`, team lead submit. |
 
@@ -28,11 +28,13 @@
 ## 2. Frozen Stack & Local Toolchain Snapshot
 
 - **Stack Implemented (`M1`):** React `19.3.1` + TypeScript `7.0.2` (Vite `8.4.0`) compiled static frontend served from FastAPI `0.141.1` + Uvicorn `0.52.4` + Pydantic `2.13.5` + SQLite (`001_initial_schema.sql`).
-- **Verified Commands Run in `M4`:**
-  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; Vite built `533.31 kB` JS + `33.55 kB` CSS in `113ms`).
-  - `python -m pytest backend/tests -v` — `PASS` (`57 passed, 0 failed` in `1.62s`, including `test_voice_parser.py`).
-  - `python tests/phase3_ui_e2e.py` — `PASS` (`PHASE3_UI_E2E_PASSED (local-uvicorn)`).
-  - `python tests/phase4_voice_e2e.py` — `PASS` (`PHASE4_VOICE_MOCKED_E2E_PASSED (MOCKED_BROWSER_SPEECH_API)` — explicitly mocked browser speech/TTS; live human mic marked `NOT RUN`).
+- **Verified Commands Run in `M5`:**
+  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; built `42` modules, `578.22 kB` JS + `34.55 kB` CSS).
+  - `python -m pytest backend/tests -v` — `PASS` (`58 passed, 0 failed`, including Phase 5 unrelated-draft preservation & hedged-number tests).
+  - `python tests/smoke_e2e.py` — `PASS` (`SMOKE_E2E_PASSED`).
+  - `python tests/phase3_ui_e2e.py` — `PASS` (`PHASE3_UI_E2E_PASSED`).
+  - `python tests/phase4_voice_e2e.py` — `PASS` (`PHASE4_VOICE_MOCKED_E2E_PASSED (MOCKED_BROWSER_SPEECH_API)`).
+  - `python tests/phase5_resilience_e2e.py` — `PASS` (`PHASE5_RESILIENCE_E2E_PASSED (MOCKED_MEDIA_AND_SHARE_APIS)`).
 
 ---
 

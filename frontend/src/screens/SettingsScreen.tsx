@@ -17,6 +17,7 @@ import {
 } from "../components/Icons";
 import { StatusBanner } from "../components/StatusBanner";
 import { getPassbookCopy } from "../i18n/passbookCopy";
+import { getResilienceCopy } from "../i18n/resilienceCopy";
 import {
   getStrings,
   LOCALE_METADATA,
@@ -24,6 +25,8 @@ import {
   type AppStrings,
   type SupportedLocale,
 } from "../i18n/strings";
+import { clearAllPendingAudioItems } from "../voice/pendingQueue";
+import { clearAppShellCaches } from "../voice/swRegistration";
 
 /** Props for the live Phase 3 `/settings` Settings, Demo Controls & Diagnostics screen. */
 export interface SettingsScreenProps {
@@ -207,6 +210,7 @@ export function SettingsScreen({
 
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
+  const resilienceCopy = getResilienceCopy(locale);
   const copy = SETTINGS_COPY[locale];
 
   const [pendingSeedMode, setPendingSeedMode] = useState<
@@ -217,6 +221,14 @@ export function SettingsScreen({
     null,
   );
   const [resetError, setResetError] = useState<ApiClientError | null>(null);
+  const [confirmClearLocal, setConfirmClearLocal] = useState<boolean>(false);
+  const [clearedLocalNotice, setClearedLocalNotice] = useState<boolean>(false);
+
+  async function handleClearLocalData(): Promise<void> {
+    await Promise.all([clearAllPendingAudioItems(), clearAppShellCaches()]);
+    setConfirmClearLocal(false);
+    setClearedLocalNotice(true);
+  }
 
   async function handleConfirmDemoReset(): Promise<void> {
     if (!pendingSeedMode || isResettingDemo) {
@@ -736,6 +748,60 @@ export function SettingsScreen({
             <li key={point}>{point}</li>
           ))}
         </ul>
+
+        <div className="kg-card" style={{ padding: "var(--kg-space-4)" }}>
+          <h3>{resilienceCopy.privacyControls.retentionPolicyHeading}</h3>
+          <p className="kg-field-help">
+            {resilienceCopy.privacyControls.retentionPolicyDetails}
+          </p>
+          <p className="kg-field-help">
+            {resilienceCopy.privacyControls.volumeLimitsNote}
+          </p>
+
+          {!confirmClearLocal ? (
+            <div className="kg-action-group">
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={() => {
+                  setClearedLocalNotice(false);
+                  setConfirmClearLocal(true);
+                }}
+              >
+                <span>{resilienceCopy.privacyControls.clearLocalCacheQueueBtn}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="kg-card kg-card--caution" role="region">
+              <p>{resilienceCopy.privacyControls.confirmClearLocalMsg}</p>
+              <div className="kg-action-group">
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--danger"
+                  onClick={() => void handleClearLocalData()}
+                >
+                  <span>{copy.demoConfirmAction}</span>
+                </button>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() => setConfirmClearLocal(false)}
+                >
+                  <span>{passbookCopy.common.cancel}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {clearedLocalNotice ? (
+            <StatusBanner
+              tone="ready"
+              title={resilienceCopy.privacyControls.clearedLocalSuccess}
+              locale={locale}
+              role="status"
+            />
+          ) : null}
+        </div>
       </section>
 
       <div className="kg-action-group">

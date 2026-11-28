@@ -3,12 +3,15 @@ import { createRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import { App } from "./app/App";
+import { registerAppShellWorker } from "./voice/swRegistration";
 
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {
   throw new Error("Root mount element (#root) was not found in index.html.");
 }
+
+void registerAppShellWorker();
 
 createRoot(rootElement).render(
   <StrictMode>
