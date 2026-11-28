@@ -30,6 +30,17 @@
 
 *Note on supporting references:* Local Codex UI/UX Design Pro and skill-creator guidance informed structure and review during playbook preparation, and are not runtime dependencies.
 
+## Additional Synthesized Public UI/UX Skill Sources
+
+In addition to the pinned baseline above, the updated `SKILL.md` and the companion global `ui-ux-design-pro` skill synthesize studio craft, layout balance, optical CSS polish, and web-interface audit guidance from four additional public GitHub repositories:
+
+| Repository | Integrated Scope | Upstream Source |
+|---|---|---|
+| `anthropics/skills` (`skills/frontend-design`) | Anti-cliché studio art direction, `Plan -> Review -> Build -> Critique`, restraint, active-voice writing | `https://github.com/anthropics/skills` |
+| `Leonxlnx/taste-skill` (`skills/taste-skill`) | Zero dead whitespace, balanced multi-column desktop proportions, real-browser screenshot gates | `https://github.com/Leonxlnx/taste-skill` |
+| `vercel-labs/agent-skills` (`skills/web-design-guidelines`) | Web Interface Guidelines for accessibility, `:focus-visible`, sticky chrome clearance, autofill/form integrity, `tabular-nums` | `https://github.com/vercel-labs/agent-skills` |
+| `jakubkrehel/skills` (`better-*`) | Concentric radii, multi-layer elevation, `@media (hover: hover)`, `16px+` mobile inputs, `prefers-reduced-motion`, escalation triggers | `https://github.com/jakubkrehel/skills` |
+
 ## Code Accounting Exclusion
 
 This entire skill directory (`.agents/skills/kaamgawah-accessible-ui/`, including `SKILL.md`, `LICENSE.txt`, and `PROVENANCE.md`) consists of adapted developer guidance and third-party open-source compliance documentation. Per `KaamGawah_Antigravity_Development_Playbook.md` (Sections 2 and 4, and Appendix A), this directory is **explicitly excluded from KaamGawah's ~300+ original code line count**.
