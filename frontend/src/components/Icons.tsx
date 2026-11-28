@@ -1,0 +1,154 @@
+import type { ReactNode } from "react";
+
+/** Shared props for accessible decorative inline SVG icons. */
+export interface IconProps {
+  /** Icon width and height in pixels (standard stroke sizing: 20 or 24). */
+  size?: number;
+  /** Optional CSS class name for alignment inside buttons or labels. */
+  className?: string;
+}
+
+interface SvgFrameProps extends IconProps {
+  children: ReactNode;
+  strokeWidth?: number;
+}
+
+function SvgFrame({
+  size = 20,
+  className,
+  strokeWidth = 2,
+  children,
+}: SvgFrameProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+      style={{ flexShrink: 0 }}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Microphone icon for Speak navigation and voice capture controls. */
+export function MicIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <rect x="9" y="2.5" width="6" height="11" rx="3" />
+      <path d="M5 10.5a7 7 0 0 0 14 0" />
+      <path d="M12 17.5v4" />
+      <path d="M8.5 21.5h7" />
+    </SvgFrame>
+  );
+}
+
+/** Passbook ledger icon representing work batches and piece records. */
+export function PassbookIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8.5 3v18" />
+      <path d="M12 8h4.5" />
+      <path d="M12 12h4.5" />
+      <path d="M12 16h3" />
+    </SvgFrame>
+  );
+}
+
+/** Rupee wallet icon representing earnings, receipts, and balances. */
+export function RupeeWalletIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className} strokeWidth={1.85}>
+      <path d="M5.5 7V5.2A1.7 1.7 0 0 1 7.2 3.5h9.6a1.7 1.7 0 0 1 1.7 1.7V7" />
+      <rect x="2.5" y="7" width="19" height="14" rx="2.5" />
+      <path d="M16.5 12.5h5v3h-5a1.5 1.5 0 0 1 0-3z" />
+      <path d="M6.8 10.3h5.2" />
+      <path d="M6.8 13h5.2" />
+      <path d="M9.3 10.3c1.3 0 2.1.6 2.1 1.5 0 1-.8 1.7-2.2 1.7H7.2l3.8 4" />
+    </SvgFrame>
+  );
+}
+
+/** Settings gear icon for language, capability diagnostics, and controls. */
+export function SettingsIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="6.5" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+    </SvgFrame>
+  );
+}
+
+/** Globe icon for language selection controls. */
+export function LanguageIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+      <path d="M3.4 9.5h17.2M3.4 14.5h17.2" />
+    </SvgFrame>
+  );
+}
+
+/** Protective shield icon representing worker-owned record privacy. */
+export function ShieldIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <path d="M12 3l7 3v5.5c0 4.6-3 8.4-7 9.5-4-1.1-7-4.9-7-9.5V6l7-3z" />
+      <path d="M9.5 12.2l1.8 1.8 3.5-3.6" />
+    </SvgFrame>
+  );
+}
+
+/** Informational circle icon for neutral notices and disclosures. */
+export function InfoIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11.5v4.5" />
+      <path d="M12 8h.01" />
+    </SvgFrame>
+  );
+}
+
+/** Check-circle icon for ready or confirmed status indicators. */
+export function CheckCircleIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 12.2l2.4 2.4 4.8-5" />
+    </SvgFrame>
+  );
+}
+
+/** Warning triangle icon for caution notices and provisional disclosures. */
+export function AlertTriangleIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <path d="M10.3 4.3L2.7 17.5A1.8 1.8 0 0 0 4.3 20h15.4a1.8 1.8 0 0 0 1.6-2.5L13.7 4.3a1.9 1.9 0 0 0-3.4 0z" />
+      <path d="M12 9.5v4.2" />
+      <path d="M12 16.8h.01" />
+    </SvgFrame>
+  );
+}
+
+/** Alert circle icon for warning or error notices requiring attention. */
+export function AlertCircleIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v5" />
+      <path d="M12 16.2h.01" />
+    </SvgFrame>
+  );
+}

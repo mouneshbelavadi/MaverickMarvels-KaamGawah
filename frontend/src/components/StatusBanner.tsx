@@ -1,0 +1,142 @@
+import { useId, type ComponentType, type ReactNode } from "react";
+import type { SupportedLocale } from "../i18n/strings";
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  InfoIcon,
+  type IconProps,
+} from "./Icons";
+
+/** Semantic severity and readiness tones supported by `StatusBanner`. */
+export type StatusBannerTone = "info" | "caution" | "warning" | "ready";
+
+/** Props for the reusable accessible `StatusBanner` notice component. */
+export interface StatusBannerProps {
+  /** Semantic tone controlling icon, border, surface, and default text label. */
+  tone: StatusBannerTone;
+  /** Primary short headline for the status notice. */
+  title: string;
+  /** Optional plain-language supporting explanation. */
+  body?: string;
+  /** Optional custom text label shown next to the icon inside the tone pill. */
+  statusLabel?: string;
+  /** Active UI locale used for default tone labels when `statusLabel` is omitted. */
+  locale?: SupportedLocale;
+  /** Optional ARIA role (`status`, `alert`, or `region`). */
+  role?: "status" | "alert" | "region";
+  /** Optional trailing action controls (e.g. Retry or Refresh buttons). */
+  actions?: ReactNode;
+  /** Optional nested structured content below `body`. */
+  children?: ReactNode;
+  /** Optional additional CSS class name. */
+  className?: string;
+}
+
+interface ToneVisualConfig {
+  bannerClass: string;
+  pillClass: string;
+  Icon: ComponentType<IconProps>;
+  defaultLabels: Record<SupportedLocale, string>;
+}
+
+const TONE_CONFIG: Record<StatusBannerTone, ToneVisualConfig> = {
+  info: {
+    bannerClass: "kg-banner--info",
+    pillClass: "kg-pill--info",
+    Icon: InfoIcon,
+    defaultLabels: {
+      "en-IN": "Info",
+      "hi-IN": "सूचना",
+      "ta-IN": "தகவல்",
+    },
+  },
+  caution: {
+    bannerClass: "kg-banner--caution",
+    pillClass: "kg-pill--caution",
+    Icon: AlertTriangleIcon,
+    defaultLabels: {
+      "en-IN": "Caution",
+      "hi-IN": "सावधानी",
+      "ta-IN": "கவனம்",
+    },
+  },
+  warning: {
+    bannerClass: "kg-banner--danger",
+    pillClass: "kg-pill--danger",
+    Icon: AlertCircleIcon,
+    defaultLabels: {
+      "en-IN": "Warning",
+      "hi-IN": "चेतावनी",
+      "ta-IN": "எச்சரிக்கை",
+    },
+  },
+  ready: {
+    bannerClass: "kg-banner--saved",
+    pillClass: "kg-pill--confirmed",
+    Icon: CheckCircleIcon,
+    defaultLabels: {
+      "en-IN": "Ready",
+      "hi-IN": "तैयार",
+      "ta-IN": "தயார்",
+    },
+  },
+};
+
+/**
+ * Reusable semantic notice banner (`info` / `caution` / `warning` / `ready`).
+ *
+ * Always pairs an explicit inline SVG icon, a readable text status pill,
+ * and distinct border/surface styling so meaning is never conveyed by color alone.
+ */
+export function StatusBanner({
+  tone,
+  title,
+  body,
+  statusLabel,
+  locale = "en-IN",
+  role,
+  actions,
+  children,
+  className,
+}: StatusBannerProps) {
+  const titleId = useId();
+  const config = TONE_CONFIG[tone];
+  const Icon = config.Icon;
+  const resolvedLabel = statusLabel ?? config.defaultLabels[locale];
+  const bannerClasses = className
+    ? `kg-banner ${config.bannerClass} ${className}`
+    : `kg-banner ${config.bannerClass}`;
+
+  return (
+    <div
+      className={bannerClasses}
+      role={role}
+      aria-labelledby={role === "region" ? titleId : undefined}
+    >
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--kg-space-2)",
+          flex: "1 1 14rem",
+          minWidth: 0,
+        }}
+      >
+        <span
+          className={`kg-pill ${config.pillClass}`}
+          style={{ alignSelf: "flex-start" }}
+        >
+          <Icon size={20} />
+          <span>{resolvedLabel}</span>
+        </span>
+        <p id={titleId} style={{ fontWeight: 700 }}>
+          {title}
+        </p>
+        {body ? <p>{body}</p> : null}
+        {children}
+      </div>
+      {actions ? <div className="kg-action-group">{actions}</div> : null}
+    </div>
+  );
+}

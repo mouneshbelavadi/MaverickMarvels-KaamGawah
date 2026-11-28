@@ -1,0 +1,71 @@
+# Version control & workspace documentation
+.git
+.gitignore
+.agents/
+docs/
+*.md
+
+# Secrets & environment files (no .env required for build or runtime)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*credentials*.json
+
+# Node / frontend build artifacts (keep frontend/package*.json & frontend/src/)
+node_modules
+**/node_modules
+frontend/node_modules
+frontend/dist
+frontend/build
+.vite/
+*.tsbuildinfo
+
+# Python / backend caches & test artifacts (keep backend/requirements.txt & backend/app/)
+__pycache__
+**/__pycache__
+*.pyc
+**/*.pyc
+*.pyo
+**/*.pyo
+*$py.class
+.venv
+**/.venv
+venv/
+.pytest_cache
+**/.pytest_cache
+.mypy_cache
+.ruff_cache
+htmlcov/
+.coverage
+backend/tests/
+tests/
+playwright-report/
+test-results/
+.playwright/
+
+# Local SQLite databases, volume data & raw audio recordings
+*.db*
+**/*.db*
+*.sqlite*
+**/*.sqlite*
+data/
+backend/data/
+raw_audio/
+audio/
+recordings/
+exports/
+
+# Logs, OS & editor noise
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+tmp/
+temp/
+*.tmp

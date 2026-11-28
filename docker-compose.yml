@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:8000"
+    environment:
+      APP_DB_PATH: /data/kaamgawah.db
+      APP_STATIC_DIR: /app/static
+      SPEECH_PROVIDER: ${SPEECH_PROVIDER:-browser}
+      OPTIONAL_SPEECH_API_KEY: ${OPTIONAL_SPEECH_API_KEY:-}
+      OPTIONAL_LLM_API_KEY: ${OPTIONAL_LLM_API_KEY:-}
+    volumes:
+      - kaamgawah_data:/data
+    restart: unless-stopped
+
+volumes:
+  kaamgawah_data:
