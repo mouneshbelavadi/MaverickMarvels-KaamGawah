@@ -1,7 +1,7 @@
 # KaamGawah — Live Speech, Speaker Verification & Acoustic Protocol
 
-**Release-Candidate Revision:** `1074b93` (`main`)  
-**Scope:** Covers the **3 actually implemented locales only** (`en-IN`, `hi-IN` Devanagari + Hinglish, provisional `ta-IN` Tamil + Tanglish). `te-IN` and `mr-IN` remain `DEFERRED`.
+**Updated:** 2026-11-30 (IST)  
+**Scope:** Live human + real-microphone verification protocol covering **Hindi/Hinglish (`hi-IN`)**, **Kannada (`kn-IN`)** and **Tamil (`ta-IN`)** alongside **English (`en-IN`)** baseline. (`te-IN` / `ml-IN` cover UI labels, basic numbers, and voice navigation with limited domain verb sets; `mr-IN` remains deferred.)
 
 ---
 
@@ -9,26 +9,28 @@
 
 | Verification Layer | Status | Evidence Scope & Honest Boundaries |
 |---|---|---|
-| **Deterministic Multilingual Parser (`backend/app/services/parser.py`)** | `PASS` *(Automated API/Unit)* | `test_voice_parser.py` passed across Devanagari/Tamil/spoken numbers, rate vs total, `"kal"` IST ambiguity, self-correction replacement (`100 nahi, 120 jodi`), `F14` multi-order clarification, hedged-number uncertainty, unrelated chatter draft preservation, and strict `confirm` gates. |
-| **Browser Speech State Machine & UI (`phase4_voice_e2e.py`)** | `PASS [MOCKED_BROWSER_SPEECH_API]` | Verified in headless Chromium with explicit mock `SpeechRecognition` & `SpeechSynthesis`: stale callback rejection on cancel, `0` TTS autoplay on load, truthful missing-TTS-voice notice for `hi-IN`, 2-failure fallback escalation, and uncertain-assent (`"theek hai"`) non-commit. |
-| **Consented Pending Audio Queue (`phase5_resilience_e2e.py`)** | `PASS [MOCKED_MEDIA_AND_SHARE_APIS]` | Verified in headless Chromium with mock `MediaRecorder`/`getUserMedia` requesting `echoCancellation` + `noiseSuppression`, explicit consent gate before IndexedDB save, refresh persistence, delete-during-upload tombstone race guard, and `503 PROVIDER_UNAVAILABLE` playback + manual transcription fallback. |
-| **Live Consenting Human Speaker Trials (Quiet & Household/Sewing Noise)** | **`NOT RUN`** | Human participants (fluent Hindi/Hinglish and Tamil speakers), physical microphones, and realistic acoustic environments were unavailable inside this automated sandbox session. **Must never be claimed as passed until executed by human evaluators.** |
+| **Deterministic Multilingual Parser (`backend/app/services/parser.py`)** | `PASS` *(Automated API/Unit)* | `test_voice_parser.py` passed across Devanagari/Kannada/Tamil/spoken numbers, rupees/rates, names, pairs, field corrections (`100 nahi, 120 jodi`, `100 alla, 120 jodi`, `Ramesh nahi, Suresh`, `pair nahi, piece`, `rate 22 karo`), pending work + payment queries, confirm/cancel/uncertain gates (`hi-IN`/`kn-IN`/`ta-IN`/`en-IN`), and navigation. |
+| **Browser Speech State Machine & UI (`phase4_voice_e2e.py`)** | `PASS [MOCKED_BROWSER_SPEECH_API]` | Verified in headless Chromium with explicit mock `SpeechRecognition` & `SpeechSynthesis`: `0` TTS autoplay, TTS-during-listening pause + echo drop, `Stop Listening` interim flush, `language-not-supported`/`network`/`aborted`/`not-allowed`/`no-speech` error handling, 2-failure touch fallback, Kannada voice switch (`Kannada dalli`), accessible status/alert regions, and `320px` reflow. **Does NOT prove live human microphone accuracy.** |
+| **Consented Pending Audio Queue (`phase5_resilience_e2e.py`)** | `PASS [MOCKED_MEDIA_AND_SHARE_APIS]` | Verified mock `MediaRecorder`/`getUserMedia`, consent gate before IndexedDB save, refresh persistence, delete race guard, and `503 PROVIDER_UNAVAILABLE` upload recovery. |
+| **Live Human + Real Microphone Input (Numbers, Rupees, Names, Pairs, Corrections)** | **`NOT RUN`** | Human participants, physical microphones, and target Android/desktop browser audio stacks were unavailable inside this automated environment. **Must be run and logged by testers before any live-mic claim.** |
 
 ---
 
-## 2. Consenting Live-Speech Evaluation Protocol (For Team / Phase 7 Human Run)
+## 2. Target Browser/Device Live Microphone Verification Protocol
 
-When human testers with Android Chrome / desktop Chrome & mic hardware execute the live protocol:
-1. Obtain verbal consent from each participant; record **no raw audio permanently** unless explicitly opted into IndexedDB test cleanup right after. Do **not** test real personal earnings or PII.
-2. Test each active spoken locale (`hi-IN` first, then provisional `ta-IN`, plus `en-IN` baseline) under **Quiet Room** and **Household / Sewing Machine Background Noise**:
-   - **Canonical Create Order + Date:** `"Mujhe 100 jodi stitching mili hai 18 rupaye prati jodi Friday ko dena hai"` (HI/Hinglish) / `"Enakku 100 jodi stitching kidaichirukku 18 roobai"` (TA/Tanglish)
-   - **Progress + Expense Bundle:** `"Aaj 35 jodi complete ki aur 40 rupaye dhage par kharch hue"`
-   - **Self-Correction Replacement:** `"100 nahi, 120 jodi"`
-   - **Local Numbers & Hedged Uncertainty:** `"lagbhag pachchis jodi..."` (verify `Needs one quick detail` clarification)
-   - **F14 Multi-Order Clarification & Read-Only Query:** `"Completed 5 stitching pairs"` / `"Kitna paisa baaki hai"`
-3. Log every attempt using raw denominators (`x/n`), critical fields (`quantity`, `unit_rate_paise`, `amount_paise`, `intent`), retry attempts before 2-failure touch escalation, browser STT recognition latency (`ms`), and final `confirm` verdict.
-4. Confirm provisional `ta-IN` terminology review (or exercise `kn-IN` fallback documentation if Tamil speaker verification reveals blocking errors before public release).
+Test on **target desktop Chrome/Edge (`http://localhost:3000`)** and **target Android Chrome (`https://...`)** with real microphone input after explicit permission consent:
 
-| Trial ID | Speaker / Locale | Condition | Prompt / Utterance | Expected Critical Fields | Observed Critical Fields | Attempts | Latency (ms) | Outcome |
+1. Obtain verbal consent; test strictly with synthetic worker names/batches (no real personal financials or unconsented recordings).
+2. Check **browser/OS speech & TTS diagnostics** on [`Settings`](../frontend/src/screens/SettingsScreen.tsx) for each locale (`hi-IN`, `kn-IN`, `ta-IN`, `en-IN`), noting installed OS TTS voices and whether Chrome `SpeechRecognition` requires internet connectivity (`network` error if offline).
+3. Test the following with **real spoken microphone input** under **Quiet Room** and **Household / Sewing Machine Background Noise**:
+   - **Numbers, Pairs, Names & Rupees (`hi-IN` Hinglish):** `"Mujhe Ramesh se 100 jodi silai mili hai 18 rupaye prati jodi"`
+   - **Numbers, Pairs, Names & Rupees (`kn-IN` Kannada / Kanglish):** `"Ramesh avara ನೂರು ಜೋಡಿ ಹೊಲಿಗೆ 18 ರೂಪಾಯಿ ಪ್ರತಿ ಜೋಡಿ ನಾಳೆ"` / `"100 jote holige 18 roopayi prati jote"`
+   - **Numbers, Pairs & Rupees (`ta-IN` Tamil / Tanglish):** `"Enakku 100 jodi thaiyal order vandhadhu 18 rubai oru jodi"`
+   - **Clarification & Field Corrections by Voice:** `"Ramesh nahi, Suresh"` · `"100 nahi, 120 jodi"` · `"100 alla, 120 jodi"` · `"rate 20 karo"`
+   - **Pending Work & Payment + Voice Confirm/Cancel/Navigate:** `"Kitna kaam aur paisa baaki hai"` / `"ಎಷ್ಟು ಕೆಲಸ ಮತ್ತು ಬಾಕಿ ಇದೆ"` -> `"Open earnings"` -> `"Go home"` -> `"haan save karo"` / `"houdu save maadi"` / `"cancel"`
+   - **TTS Echo Guard & Permission/Silence/Offline Tests:** Start `Read Summary` while room speaker plays aloud and verify mic stops cleanly without transcribing TTS output; deny mic permission once -> verify clean error & touch recovery; toggle airplane/offline mode -> verify honest `network` connectivity error instead of fake offline recognition.
+4. Log device model, browser version, OS voices list, spoken phrase, recognized transcript, observed critical fields (`quantity`, `unit`, `unit_rate_paise`, `contractor_alias`, `intent`), latency (`ms`), and pass/fail verdict in the table below.
+
+| Trial ID | Device / Browser | Locale | Condition | Prompt Category | Expected Critical Fields | Observed Transcript & Fields | TTS Echo / Error Handling | Outcome |
 |---|---|---|---|---|---|---|---|---|
-| `LS-01..LS-10` | `PENDING CONSENTING SPEAKERS` | Quiet & Household/Sewing Noise | *(Per protocol above)* | `intent`, `quantity`, `unit_rate_paise`, `amount_paise` | `NOT RUN` | `0/0` | `—` | **`NOT RUN`** |
+| `LS-01..LS-12` | `PENDING TARGET DEVICE` | `hi-IN`, `kn-IN`, `ta-IN`, `en-IN` | Quiet & Household/Sewing Noise | Numbers, Rupees, Names, Pairs, Corrections, Queries, Navigation | `quantity`, `unit`, `unit_rate_paise`, `contractor_alias`, `intent` | `NOT RUN` | `NOT RUN` | **`NOT RUN`** |

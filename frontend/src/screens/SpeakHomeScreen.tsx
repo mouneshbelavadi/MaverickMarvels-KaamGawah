@@ -62,6 +62,7 @@ export interface SpeakHomeScreenProps {
     warnings: WarningDTO[];
     message: string;
   }) => void;
+  onRefreshWorkspace?: () => Promise<void>;
 }
 
 interface SpeakHomeLocalCopy {
@@ -340,6 +341,7 @@ export function SpeakHomeScreen({
   onResetDemo,
   onSwitchBatch,
   onDraftSaved,
+  onRefreshWorkspace,
 }: SpeakHomeScreenProps) {
   const quickActionsHeadingId = useId();
   const quickActionsHintId = useId();
@@ -465,7 +467,7 @@ export function SpeakHomeScreen({
     ) {
       setSampleNotice(
         parsed.clarification_prompt?.text ??
-          passbookCopy.draftReview.genericValidationError,
+        passbookCopy.draftReview.genericValidationError,
       );
       return;
     }
@@ -493,6 +495,7 @@ export function SpeakHomeScreen({
           onNavigateTab={onNavigateTab}
           onLocaleChange={onLocaleChange}
           onDraftSaved={onDraftSaved}
+          onRefreshWorkspace={onRefreshWorkspace}
         />
 
         <section className="kg-shortcuts-card" aria-labelledby={quickActionsHeadingId}>
@@ -818,7 +821,7 @@ export function SpeakHomeScreen({
                         Math.round(
                           (activeOrder.summary.completed_qty /
                             Math.max(1, activeOrder.summary.assigned_qty)) *
-                            100,
+                          100,
                         ),
                       ),
                     )}%`,
@@ -917,59 +920,59 @@ export function SpeakHomeScreen({
           onOpenDraft={onOpenDraft}
         />
 
-        <section className="kg-card" aria-labelledby={sampleHeadingId}>
-          <div className="kg-section-header">
-            <h2 id={sampleHeadingId}>{passbookCopy.speakHome.sampleSection.title}</h2>
-            <span className="kg-sample-tag">
-              {passbookCopy.speakHome.sampleSection.title}
-            </span>
-          </div>
-          <p className="kg-field-hint">
-            {passbookCopy.speakHome.sampleSection.disclaimer}
-          </p>
+        <details className="kg-card kg-disclosure">
+          <summary className="kg-disclosure-summary" id={sampleHeadingId}>
+            <span>{passbookCopy.speakHome.sampleSection.title}</span>
+          </summary>
 
-          {sampleNotice ? (
-            <StatusBanner
-              tone="caution"
-              title={copy.sampleParseNoticeTitle}
-              body={sampleNotice}
-              locale={locale}
-              role="status"
-              actions={
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={() => setSampleNotice(null)}
-                >
-                  <span>{passbookCopy.common.close}</span>
-                </button>
-              }
-            />
-          ) : null}
+          <div className="kg-disclosure-body">
+            <p className="kg-field-hint">
+              {passbookCopy.speakHome.sampleSection.disclaimer}
+            </p>
 
-          <div className="kg-sample-grid">
-            {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
-              const isParsingThis = pendingSampleId === sample.id;
-              const isBusy = pendingSampleId !== null;
-              return (
-                <button
-                  key={sample.id}
-                  type="button"
-                  className="kg-sample-btn"
-                  disabled={isBusy}
-                  onClick={() => {
-                    void handleSampleClick(sample);
-                  }}
-                >
-                  <span>
-                    {isParsingThis ? copy.parsingSampleLabel : sample.label}
-                  </span>
-                  <span className="kg-field-hint">{sample.transcript}</span>
-                </button>
-              );
-            })}
+            {sampleNotice ? (
+              <StatusBanner
+                tone="caution"
+                title={copy.sampleParseNoticeTitle}
+                body={sampleNotice}
+                locale={locale}
+                role="status"
+                actions={
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    onClick={() => setSampleNotice(null)}
+                  >
+                    <span>{passbookCopy.common.close}</span>
+                  </button>
+                }
+              />
+            ) : null}
+
+            <div className="kg-sample-grid">
+              {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
+                const isParsingThis = pendingSampleId === sample.id;
+                const isBusy = pendingSampleId !== null;
+                return (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    className="kg-sample-btn"
+                    disabled={isBusy}
+                    onClick={() => {
+                      void handleSampleClick(sample);
+                    }}
+                  >
+                    <span>
+                      {isParsingThis ? copy.parsingSampleLabel : sample.label}
+                    </span>
+                    <span className="kg-field-hint">{sample.transcript}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </section>
+        </details>
       </div>
     </div>
   );

@@ -19,19 +19,59 @@ export type EventKindKey =
   | "order_created"
   | "progress_added"
   | "delivery_classified"
+  | "rework_resolved"
   | "payment_received"
   | "payment_refunded"
   | "expense_recorded"
   | "work_time_recorded"
   | "discrepancy_noted"
-  | "order_amended";
+  | "order_amended"
+  | "order_closed"
+  | "order_reopened";
 
 /** Non-accusatory discrepancy flag codes returned by the server ledger. */
 export type FlagCodeKey =
   | "OVERDUE_BALANCE"
   | "UNACCOUNTED_PIECES"
   | "REWORK_PENDING"
-  | "DISCREPANCY_NOTED";
+  | "DISCREPANCY_NOTED"
+  | "CLOSED_UNRESOLVED";
+
+/** Work lifecycle progress classification keys on a batch card. */
+export type WorkStatusKey =
+  | "in_progress"
+  | "delivered_with_rework"
+  | "delivered_with_unaccounted"
+  | "work_completed";
+
+/** Settlement standing keys on a batch card. */
+export type SettlementStatusKey =
+  | "rate_pending"
+  | "no_earnings_yet"
+  | "unpaid"
+  | "partial_paid"
+  | "settled"
+  | "advance_credit";
+
+/** Batch closure state keys for Phase 6 closure workflows. */
+export type ClosureStateKey = "open" | "closed_clean" | "closed_unresolved";
+
+/** Status filter chip keys in the Work Passbook list. */
+export type WorkStatusFilterKey =
+  | "all"
+  | "active"
+  | "completed"
+  | "closed"
+  | "unresolved_closed";
+
+/** Unresolved reason codes surfaced when closing a batch with open items. */
+export type UnresolvedClosureReasonKey =
+  | "MISSING_RATE"
+  | "UNDELIVERED_WORK"
+  | "UNRESOLVED_REWORK"
+  | "UNACCOUNTED_PIECES"
+  | "UNPAID_BALANCE"
+  | "UNAPPLIED_ADVANCE";
 
 /** Validation subcodes explained in plain worker language during Draft Review. */
 export type ValidationSubcodeKey =
@@ -188,6 +228,10 @@ export interface PassbookCopy {
     loadCanonicalSampleCta: string;
     batchSwitcherTitle: string;
     batchSwitcherHint: string;
+    workStatusLabels: Record<WorkStatusKey, string>;
+    settlementStatusLabels: Record<SettlementStatusKey, string>;
+    closureStateLabels: Record<ClosureStateKey, string>;
+    statusFilters: Record<WorkStatusFilterKey, string>;
     reconciliationHeading: string;
     conservationRuleLabel: string;
     buckets: {
@@ -206,13 +250,42 @@ export interface PassbookCopy {
       addProgressExpense: string;
       recordDeliverySplit: string;
       correctDeliverySplit: string;
+      resolveRework: string;
       recordPaymentRefund: string;
+      recordFollowUpPayment: string;
       logExpenseTimeNote: string;
+      editOrderTerms: string;
+      closeBatch: string;
+      reopenBatch: string;
       sharePreviewReceipt: string;
       deleteBatch: string;
       setActive: string;
       inspectBatch: string;
       newBatch: string;
+    };
+    closure: {
+      heading: string;
+      cleanCloseLabel: string;
+      unresolvedCloseLabel: string;
+      unresolvedWarning: string;
+      reasonLabel: string;
+      reasonPlaceholder: string;
+      unresolvedReasonLabels: Record<UnresolvedClosureReasonKey, string>;
+      reopenNote: string;
+      preservedHistoryBadge: string;
+    };
+    reworkResolution: {
+      title: string;
+      helperText: string;
+      fromReworkHint: string;
+      acceptedFromReworkLabel: string;
+      rejectedFromReworkLabel: string;
+      unaccountedFromReworkLabel: string;
+      remainingReworkPreview: string;
+    };
+    followUp: {
+      attachedToLabel: string;
+      linkToRecordOptionalLabel: string;
     };
     eventHistory: {
       heading: string;
@@ -248,8 +321,11 @@ export interface PassbookCopy {
       badge: string;
       rule: string;
       acceptedEarned: string;
+      acceptedEarnedHint: string;
       received: string;
+      receivedHint: string;
       outstanding: string;
+      outstandingHint: string;
       advanceCredit: string;
     };
     zone2CostsNet: {
@@ -382,12 +458,15 @@ const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     order_created: "కొత్త పని బ్యాచ్ ప్రారంభించబడింది",
     progress_added: "పూర్తయిన పీస్ నమోదు",
     delivery_classified: "డెలివరీ వర్గీకరణ నమోదు",
+    rework_resolved: "రీవర్క్ పీసుల పరిష్కారం నమోదైంది",
     payment_received: "చెల్లింపు స్వీకరించబడింది",
     payment_refunded: "చెల్లింపు వాపసు నమోదు",
     expense_recorded: "ఖర్చు నమోదు చేయబడింది",
     work_time_recorded: "పని సమయం నమోదు",
     discrepancy_noted: "వ్యత్యాసం గుర్తించబడింది",
     order_amended: "బ్యాచ్ వివరాలు సవరించబడ్డాయి",
+    order_closed: "పని బ్యాచ్ మూసివేయబడింది",
+    order_reopened: "పని బ్యాచ్ తిరిగి తెరవబడింది",
     effective: "ఖచ్చితమైనది",
     superseded: "సవరించబడింది",
   },
@@ -396,6 +475,7 @@ const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     UNACCOUNTED_PIECES: "లెక్క తేలని పీసులు",
     REWORK_PENDING: "రీవర్క్ పెండింగ్",
     DISCREPANCY_NOTED: "వ్యత్యాసం నమోదు",
+    CLOSED_UNRESOLVED: "మిగిలిన బాకీ లేదా పీసులతో మూసివేయబడింది",
   },
   speakHome: {
     heroMicHeading: "మీ పనిని మీ మాటల్లో రికార్డ్ చేయండి",
@@ -442,17 +522,144 @@ const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
   },
   workPassbook: {
     batchListHeading: "పని పాస్‌బుక్",
+    activeBadge: "యాక్టివ్",
     emptyHeading: "ఇంకా పని బ్యాచ్‌లు లేవు",
     emptyDescription: "వాయిస్ లేదా క్రింది బటన్ ద్వారా మీ మొదటి పని బ్యాచ్‌ను ప్రారంభించండి.",
     createBatchCta: "కొత్త బ్యాచ్ ప్రారంభించండి",
+    loadCanonicalSampleCta: "నమూనా లక్ష్మి బ్యాచ్ లోడ్ చేయండి",
+    batchSwitcherTitle: "యాక్టివ్ పని బ్యాచ్ ఎంచుకోండి",
+    batchSwitcherHint:
+      "యాక్టివ్ బ్యాచ్ మారిస్తే తదుపరి త్వరిత నమోదులు ఆ బ్యాచ్‌కు జోడించబడతాయి.",
+    workStatusLabels: {
+      in_progress: "పని జరుగుతోంది",
+      delivered_with_rework: "డెలివరీ అయింది · రీవర్క్ పెండింగ్",
+      delivered_with_unaccounted: "డెలివరీ అయింది · లెక్క తేలని పీసులు",
+      work_completed: "పని పూర్తయింది",
+    },
+    settlementStatusLabels: {
+      rate_pending: "రేటు నిర్ణయం పెండింగ్",
+      no_earnings_yet: "ఇంకా సంపాదన లేదు",
+      unpaid: "చెల్లింపు పెండింగ్",
+      partial_paid: "పాక్షికంగా చెల్లించబడింది",
+      settled: "పూర్తిగా చెల్లించబడింది",
+      advance_credit: "ముందస్తు / క్రెడిట్",
+    },
+    closureStateLabels: {
+      open: "తెరిచి ఉంది",
+      closed_clean: "పూర్తిగా మూసివేయబడింది",
+      closed_unresolved: "పెండింగ్ వివరాలతో మూసివేయబడింది",
+    },
+    statusFilters: {
+      all: "అన్నీ",
+      active: "సక్రియం",
+      completed: "పూర్తయినవి",
+      closed: "మూసివేసినవి",
+      unresolved_closed: "పెండింగ్‌తో మూసినవి",
+    },
+    reconciliationHeading: "4-రకాల పీసుల లెక్క",
+    conservationRuleLabel: "డెలివరీ = ఆమోదించినవి + రీవర్క్ + తిరస్కరించినవి + లెక్క తేలనివి",
+    buckets: {
+      accepted: {
+        title: "ఆమోదించినవి",
+        subtitle: "నిర్ధారించిన సంపాదనలో లెక్కించబడినవి",
+      },
+      rework: {
+        title: "సవరణ / రీవర్క్",
+        subtitle: "సరిచేయడానికి తిరిగి వచ్చినవి — మళ్లీ ఆమోదించే వరకు సంపాదన కాదు",
+      },
+      rejected: {
+        title: "తిరస్కరించినవి",
+        subtitle: "ఆమోదించబడలేదు — వీటికి డబ్బు రాదు",
+      },
+      unaccounted: {
+        title: "లెక్క తేలనివి",
+        subtitle: "తప్పిన పీసులు — కాంట్రాక్టర్‌తో సరిచూడండి",
+      },
+    },
+    dueDatesHeading: "ఒప్పుకున్న తేదీలు & స్థితి",
+    deliveryDueLabel: "డెలివరీ గడువు (IST)",
+    paymentDueLabel: "చెల్లింపు గడువు (IST)",
+    notOverdueBlankNote: "చెల్లింపు తేదీ అమర్చలేదు — గడువు దాటినట్లు చూపబడదు.",
+    dueTodayBadge: "ఈరోజే గడువు",
+    overdueBadge: "చెల్లింపు గడువు దాటింది",
     actions: {
+      addProgressExpense: "పూర్తయిన పని + ఖర్చు",
+      recordDeliverySplit: "డెలివరీ లెక్క నమోదు",
+      correctDeliverySplit: "డెలివరీ లెక్క సవరించండి",
+      resolveRework: "రీవర్క్ పరిష్కరించండి",
+      recordPaymentRefund: "చెల్లింపు / వాపసు నమోదు",
+      recordFollowUpPayment: "తదుపరి చెల్లింపు నమోదు చేయండి",
+      logExpenseTimeNote: "ఖర్చు / సమయం / నోట్",
+      editOrderTerms: "బ్యాచ్ వివరాలు మార్చండి",
+      closeBatch: "బ్యాచ్ మూసివేయండి",
+      reopenBatch: "బ్యాచ్ తిరిగి తెరవండి",
+      sharePreviewReceipt: "రసీదు ప్రివ్యూ షేర్",
+      deleteBatch: "బ్యాచ్ తొలగించండి",
+      setActive: "యాక్టివ్ చేయండి",
       inspectBatch: "పని చూడండి",
+      newBatch: "కొత్త పని బ్యాచ్",
+    },
+    closure: {
+      heading: "బ్యాచ్ మూసివేత",
+      cleanCloseLabel: "బ్యాచ్ మూసివేయండి (లెక్క పూర్తయింది)",
+      unresolvedCloseLabel: "పెండింగ్ వివరాలతో మూసివేయండి",
+      unresolvedWarning:
+        "ఈ బ్యాచ్‌లో ఇంకా బాకీ, రేటు లేదా పీసులు పెండింగ్‌లో ఉన్నాయి. మూసివేసినా ఆ వివరాలు మీ పాస్‌బుక్‌లో స్పష్టంగా ఉంటాయి.",
+      reasonLabel: "మూసివేత కారణం లేదా నోట్ (ఐచ్ఛికం)",
+      reasonPlaceholder: "ఉదా: పూర్తి చెల్లింపు జరిగింది, లేదా ప్రస్తుతానికి నిలిపివేస్తున్నాం",
+      unresolvedReasonLabels: {
+        MISSING_RATE: "ఒప్పుకున్న రేటు నమోదు కాలేదు",
+        UNDELIVERED_WORK: "డెలివరీ చేయని పని మిగిలి ఉంది",
+        UNRESOLVED_REWORK: "రీవర్క్ పీసులు ఇంకా పెండింగ్‌లో ఉన్నాయి",
+        UNACCOUNTED_PIECES: "లెక్క తేలని పీసులు పరిష్కారం కాలేదు",
+        UNPAID_BALANCE: "రావాల్సిన బాకీ మిగిలి ఉంది",
+        UNAPPLIED_ADVANCE: "సర్దుబాటు కాని అడ్వాన్స్ / క్రెడిట్",
+      },
+      reopenNote:
+        "తదుపరి చెల్లింపు లేదా రీవర్క్ నమోదు చేయాలా? ఎప్పుడైనా ఈ బ్యాచ్‌ను తిరిగి తెరవండి — పాత రికార్డులన్నీ భద్రంగా ఉంటాయి.",
+      preservedHistoryBadge: "పూర్తి చరిత్ర భద్రంగా ఉంది",
+    },
+    reworkResolution: {
+      title: "రీవర్క్ పీసులను పరిష్కరించండి",
+      helperText:
+        "సరిదిద్దడానికి వచ్చిన పీసులలో ఎన్ని ఆమోదించారో లేదా తిరస్కరించారో నమోదు చేయండి. మొత్తం పెండింగ్ రీవర్క్ కంటే మించకూడదు.",
+      fromReworkHint:
+        "ఇది పెండింగ్ రీవర్క్ నుండే మారుతుంది — డెలివరీ లెక్క రెండుసార్లు పెరగదు.",
+      acceptedFromReworkLabel: "రీవర్క్ నుండి ఆమోదించినవి",
+      rejectedFromReworkLabel: "రీవర్క్ నుండి తిరస్కరించినవి",
+      unaccountedFromReworkLabel: "లెక్క తేలనివిగా గుర్తించినవి",
+      remainingReworkPreview: "ఇంకా మిగిలిన రీవర్క్",
+    },
+    followUp: {
+      attachedToLabel: "దీనికి జతచేయబడింది",
+      linkToRecordOptionalLabel: "ఒక బ్యాచ్ లేదా రికార్డుకు లింక్ చేయండి (ఐచ్ఛికం)",
+    },
+    eventHistory: {
+      heading: "పాస్‌బుక్ నమోదుల చరిత్ర",
+      showSupersededToggle: "సవరించిన పాత చరిత్రను చూపండి",
+      correctAction: "సవరించు",
+      deleteAction: "తొలగించు",
+      supersededByPrefix: "దీనితో మార్చబడింది:",
+      emptyEvents: "ఈ బ్యాచ్‌లో ఇంకా నమోదులు లేవు.",
+    },
+    receiptPreview: {
+      receiptTitle: "కార్మికుడు నమోదు చేసిన పాస్‌బుక్ సారాంశం",
+      workerReportedDisclaimer:
+        "ఇది కార్మికుడి వ్యక్తిగత రికార్డు మాత్రమే — కాంట్రాక్టర్ ధృవీకరించినది లేదా చట్టపరమైన రుజువు కాదు.",
+      includeExpensesToggle: "కాపీ చేసే టెక్స్ట్‌లో వ్యక్తిగత ఖర్చులు చేర్చండి (సాధారణంగా ఆఫ్)",
+      copyReceiptText: "రసీదు టెక్స్ట్ కాపీ చేయండి",
+      copiedNotice: "రసీదు సారాంశం క్లిప్‌బోర్డ్‌కు కాపీ అయింది.",
+      copyFailedNotice: "స్వయంచాలకంగా కాపీ కాలేదు — క్రింది టెక్స్ట్‌ను ఎంచుకుని కాపీ చేయండి.",
+      closeAction: "మూసివేయి",
     },
   },
   earnings: {
     pageHeading: "సంపాదన మరియు ఖర్చులు",
     zone1Confirmed: {
       heading: "నిర్ధారించిన సంపాదన & చెల్లింపులు",
+      acceptedEarnedHint: "ఆమోదించిన పీసుల నుండి మాత్రమే",
+      receivedHint: "మీకు అందిన డబ్బు",
+      outstandingHint: "కాంట్రాక్టర్ ఇంకా ఇవ్వాల్సిన బాకీ",
     },
     zone2CostsNet: {
       heading: "ఖర్చులు & నికర ఆదాయం",
@@ -510,12 +717,15 @@ const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     order_created: "ಹೊಸ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆರಂಭ",
     progress_added: "ಮುಗಿದ ಪೀಸ್ ದಾಖಲೆ",
     delivery_classified: "ವಿತರಣಾ ವರ್ಗೀಕರಣ ದಾಖಲೆ",
+    rework_resolved: "ಮರುಕೆಲಸದ ಪೀಸ್‌ಗಳ ಇತ್ಯರ್ಥ ದಾಖಲಾಗಿದೆ",
     payment_received: "ಪಾವತಿ ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
     payment_refunded: "ಮರುಪಾವತಿ ದಾಖಲೆ",
     expense_recorded: "ವೆಚ್ಚ ದಾಖಲಿಸಲಾಗಿದೆ",
     work_time_recorded: "ಕೆಲಸದ ಸಮಯ ದಾಖಲೆ",
     discrepancy_noted: "ವ್ಯತ್ಯಾಸ ಗುರುತಿಸಲಾಗಿದೆ",
     order_amended: "ಬ್ಯಾಚ್ ತಿದ್ದುಪಡಿ ಮಾಡಲಾಗಿದೆ",
+    order_closed: "ಕೆಲಸದ ಬ್ಯಾಚ್ ಮುಚ್ಚಲಾಗಿದೆ",
+    order_reopened: "ಕೆಲಸದ ಬ್ಯಾಚ್ ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ",
     effective: "ನಿಖರ",
     superseded: "ತಿದ್ದುಪಡಿಗೊಂಡಿದೆ",
   },
@@ -524,6 +734,7 @@ const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     UNACCOUNTED_PIECES: "ಲೆಕ್ಕವಿಲ್ಲದ ಪೀಸ್‌ಗಳು",
     REWORK_PENDING: "ಮರುಕೆಲಸ ಬಾಕಿ",
     DISCREPANCY_NOTED: "ವ್ಯತ್ಯಾಸ ದಾಖಲಾಗಿದೆ",
+    CLOSED_UNRESOLVED: "ಬಾಕಿ ಹಣ ಅಥವಾ ಪೀಸ್‌ಗಳೊಂದಿಗೆ ಮುಚ್ಚಲಾಗಿದೆ",
   },
   speakHome: {
     heroMicHeading: "ನಿಮ್ಮ ಕೆಲಸವನ್ನು ನಿಮ್ಮದೇ ಧ್ವನಿಯಲ್ಲಿ ದಾಖಲಿಸಿ",
@@ -570,17 +781,144 @@ const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
   },
   workPassbook: {
     batchListHeading: "ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್",
+    activeBadge: "ಸಕ್ರಿಯ",
     emptyHeading: "ಇನ್ನೂ ಯಾವುದೇ ಕೆಲಸದ ಬ್ಯಾಚ್‌ಗಳಿಲ್ಲ",
     emptyDescription: "ಧ್ವನಿ ಅಥವಾ ಕೆಳಗಿನ ಬಟನ್ ಬಳಸಿ ನಿಮ್ಮ ಮೊದಲ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆರಂಭಿಸಿ.",
     createBatchCta: "ಹೊಸ ಬ್ಯಾಚ್ ಪ್ರಾರಂಭಿಸಿ",
+    loadCanonicalSampleCta: "ಮಾದರಿ ಲಕ್ಷ್ಮಿ ಬ್ಯಾಚ್ ಲೋಡ್ ಮಾಡಿ",
+    batchSwitcherTitle: "ಸಕ್ರಿಯ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆಯ್ಕೆಮಾಡಿ",
+    batchSwitcherHint:
+      "ಸಕ್ರಿಯ ಬ್ಯಾಚ್ ಬದಲಾಯಿಸಿದರೆ ಮುಂದಿನ ತ್ವರಿತ ದಾಖಲೆಗಳು ಆ ಬ್ಯಾಚ್‌ಗೆ ಸೇರುತ್ತವೆ.",
+    workStatusLabels: {
+      in_progress: "ಕೆಲಸ ನಡೆಯುತ್ತಿದೆ",
+      delivered_with_rework: "ವಿತರಿಸಲಾಗಿದೆ · ಮರುಕೆಲಸ ಬಾಕಿ",
+      delivered_with_unaccounted: "ವಿತರಿಸಲಾಗಿದೆ · ಲೆಕ್ಕವಿಲ್ಲದ ಪೀಸ್‌ಗಳು",
+      work_completed: "ಕೆಲಸ ಪೂರ್ಣಗೊಂಡಿದೆ",
+    },
+    settlementStatusLabels: {
+      rate_pending: "ದರ ನಿಗದಿ ಬಾಕಿ",
+      no_earnings_yet: "ಇನ್ನೂ ಗಳಿಕೆಯಿಲ್ಲ",
+      unpaid: "ಪಾವತಿ ಬಾಕಿ",
+      partial_paid: "ಭಾಗಶಃ ಪಾವತಿಯಾಗಿದೆ",
+      settled: "ಸಂಪೂರ್ಣ ಚುಕ್ತಾ",
+      advance_credit: "ಮುಂಗಡ / ಕ್ರೆಡಿಟ್",
+    },
+    closureStateLabels: {
+      open: "ತೆರೆದಿದೆ",
+      closed_clean: "ಸಂಪೂರ್ಣವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ",
+      closed_unresolved: "ಬಾಕಿ ವಿವರಗಳೊಂದಿಗೆ ಮುಚ್ಚಲಾಗಿದೆ",
+    },
+    statusFilters: {
+      all: "ಎಲ್ಲಾ",
+      active: "ಸಕ್ರಿಯ",
+      completed: "ಪೂರ್ಣಗೊಂಡವು",
+      closed: "ಮುಚ್ಚಿದವು",
+      unresolved_closed: "ಬಾಕಿಯೊಂದಿಗೆ ಮುಚ್ಚಿದವು",
+    },
+    reconciliationHeading: "4-ರೀತಿಯ ಪೀಸ್ ಲೆಕ್ಕಾಚಾರ",
+    conservationRuleLabel: "ವಿತರಿಸಿದವು = ಸ್ವೀಕೃತ + ಮರುಕೆಲಸ + ತಿರಸ್ಕೃತ + ಲೆಕ್ಕವಿಲ್ಲದವು",
+    buckets: {
+      accepted: {
+        title: "ಸ್ವೀಕೃತ",
+        subtitle: "ದೃಢಪಟ್ಟ ಗಳಿಕೆಯಲ್ಲಿ ಸೇರಿದೆ",
+      },
+      rework: {
+        title: "ತಿದ್ದುಪಡಿ / ಮರುಕೆಲಸ",
+        subtitle: "ಸರಿಪಡಿಸಲು ಮರಳಿದೆ — ಮತ್ತೆ ಸ್ವೀಕರಿಸುವವರೆಗೆ ಗಳಿಕೆಯಲ್ಲ",
+      },
+      rejected: {
+        title: "ತಿರಸ್ಕೃತ",
+        subtitle: "ಸ್ವೀಕರಿಸಿಲ್ಲ — ಇದಕ್ಕೆ ಹಣವಿಲ್ಲ",
+      },
+      unaccounted: {
+        title: "ಲೆಕ್ಕವಿಲ್ಲದ ಪೀಸ್‌ಗಳು",
+        subtitle: "ತಪ್ಪಿದ ಪೀಸ್‌ಗಳು — ಗುತ್ತಿಗೆದಾರರ ಬಳಿ ಕೇಳಿ",
+      },
+    },
+    dueDatesHeading: "ಒಪ್ಪಿದ ದಿನಾಂಕಗಳು ಮತ್ತು ಸ್ಥಿತಿ",
+    deliveryDueLabel: "ವಿತರಣೆ ದಿನಾಂಕ (IST)",
+    paymentDueLabel: "ಪಾವತಿ ದಿನಾಂಕ (IST)",
+    notOverdueBlankNote: "ಪಾವತಿ ದಿನಾಂಕ ಹೊಂದಿಸಿಲ್ಲ — ಬಾಕಿ ಮೀರಿದೆ ಎಂದು ತೋರಿಸುವುದಿಲ್ಲ.",
+    dueTodayBadge: "ಇಂದು ಗಡುವು",
+    overdueBadge: "ಪಾವತಿ ದಿನಾಂಕ ಮೀರಿದೆ",
     actions: {
+      addProgressExpense: "ಮುಗಿದ ಕೆಲಸ + ವೆಚ್ಚ",
+      recordDeliverySplit: "ವಿತರಣೆ ಲೆಕ್ಕ ದಾಖಲಿಸಿ",
+      correctDeliverySplit: "ವಿತರಣೆ ಲೆಕ್ಕ ತಿದ್ದುಪಡಿ",
+      resolveRework: "ಮರುಕೆಲಸ ಇತ್ಯರ್ಥಪಡಿಸಿ",
+      recordPaymentRefund: "ಪಾವತಿ / ಮರುಪಾವತಿ ದಾಖಲಿಸಿ",
+      recordFollowUpPayment: "ಮುಂದುವರಿದ ಪಾವತಿ ದಾಖಲಿಸಿ",
+      logExpenseTimeNote: "ವೆಚ್ಚ / ಸಮಯ / ಟಿಪ್ಪಣಿ",
+      editOrderTerms: "ಬ್ಯಾಚ್ ನಿಯಮಗಳನ್ನು ತಿದ್ದಿ",
+      closeBatch: "ಬ್ಯಾಚ್ ಮುಚ್ಚಿ",
+      reopenBatch: "ಬ್ಯಾಚ್ ಮತ್ತೆ ತೆರೆಯಿರಿ",
+      sharePreviewReceipt: "ರಸೀದಿ ಪೂರ್ವವೀಕ್ಷಣೆ ಹಂಚಿಕೊಳ್ಳಿ",
+      deleteBatch: "ಬ್ಯಾಚ್ ಅಳಿಸಿ",
+      setActive: "ಸಕ್ರಿಯಗೊಳಿಸಿ",
       inspectBatch: "ಕೆಲಸ ನೋಡಿ",
+      newBatch: "ಹೊಸ ಕೆಲಸದ ಬ್ಯಾಚ್",
+    },
+    closure: {
+      heading: "ಬ್ಯಾಚ್ ಮುಚ್ಚುವಿಕೆ",
+      cleanCloseLabel: "ಬ್ಯಾಚ್ ಮುಚ್ಚಿ (ಲೆಕ್ಕ ಪೂರ್ಣ)",
+      unresolvedCloseLabel: "ಬಾಕಿ ವಿವರಗಳೊಂದಿಗೆ ಮುಚ್ಚಿ",
+      unresolvedWarning:
+        "ಈ ಬ್ಯಾಚ್‌ನಲ್ಲಿ ಇನ್ನೂ ಬಾಕಿ ಹಣ, ದರ ಅಥವಾ ಪೀಸ್‌ಗಳಿವೆ. ಮುಚ್ಚಿದರೂ ಆ ವಿವರಗಳು ನಿಮ್ಮ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿ ಸ್ಪಷ್ಟವಾಗಿ ಉಳಿಯುತ್ತವೆ.",
+      reasonLabel: "ಮುಚ್ಚಲು ಕಾರಣ ಅಥವಾ ಟಿಪ್ಪಣಿ (ಐಚ್ಛಿಕ)",
+      reasonPlaceholder: "ಉದಾ: ಪೂರ್ತಿ ಹಣ ಸಿಕ್ಕಿದೆ, ಅಥವಾ ಸದ್ಯಕ್ಕೆ ಮುಚ್ಚುತ್ತಿದ್ದೇನೆ",
+      unresolvedReasonLabels: {
+        MISSING_RATE: "ಒಪ್ಪಿದ ದರ ದಾಖಲಾಗಿಲ್ಲ",
+        UNDELIVERED_WORK: "ವಿತರಿಸದ ಕೆಲಸ ಬಾಕಿ ಇದೆ",
+        UNRESOLVED_REWORK: "ಮರುಕೆಲಸದ ಪೀಸ್‌ಗಳು ಇನ್ನೂ ಬಾಕಿ",
+        UNACCOUNTED_PIECES: "ಲೆಕ್ಕವಿಲ್ಲದ ಪೀಸ್‌ಗಳು ಬಗೆಹರಿದಿಲ್ಲ",
+        UNPAID_BALANCE: "ಬರಬೇಕಾದ ಬಾಕಿ ಉಳಿದಿದೆ",
+        UNAPPLIED_ADVANCE: "ಹೊಂದಾಣಿಕೆಯಾಗದ ಮುಂಗಡ / ಕ್ರೆಡಿಟ್",
+      },
+      reopenNote:
+        "ಮುಂದಿನ ಪಾವತಿ ಅಥವಾ ಮರುಕೆಲಸ ದಾಖಲಿಸಬೇಕೇ? ಯಾವಾಗ ಬೇಕಾದರೂ ಮತ್ತೆ ತೆರೆಯಿರಿ — ಹಳೆಯ ದಾಖಲೆಗಳೆಲ್ಲಾ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.",
+      preservedHistoryBadge: "ಸಂಪೂರ್ಣ ಇತಿಹಾಸ ಸುರಕ್ಷಿತ",
+    },
+    reworkResolution: {
+      title: "ಮರುಕೆಲಸದ ಪೀಸ್‌ಗಳನ್ನು ಇತ್ಯರ್ಥಪಡಿಸಿ",
+      helperText:
+        "ತಿದ್ದುಪಡಿಗೆ ಬಂದ ಪೀಸ್‌ಗಳಲ್ಲಿ ಎಷ್ಟು ಸ್ವೀಕೃತ ಅಥವಾ ತಿರಸ್ಕೃತವಾಗಿವೆ ಎಂದು ದಾಖಲಿಸಿ. ಒಟ್ಟು ಬಾಕಿ ಮರುಕೆಲಸಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಬಾರದು.",
+      fromReworkHint:
+        "ಇದು ಬಾಕಿ ಮರುಕೆಲಸದಿಂದಲೇ ಬದಲಾಗುತ್ತದೆ — ವಿತರಿಸಿದ ಎಣಿಕೆ ಎರಡು ಬಾರಿ ಸೇರುವುದಿಲ್ಲ.",
+      acceptedFromReworkLabel: "ಮರುಕೆಲಸದಿಂದ ಸ್ವೀಕೃತ",
+      rejectedFromReworkLabel: "ಮರುಕೆಲಸದಿಂದ ತಿರಸ್ಕೃತ",
+      unaccountedFromReworkLabel: "ಲೆಕ್ಕವಿಲ್ಲದವು ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ",
+      remainingReworkPreview: "ಇನ್ನೂ ಉಳಿದಿರುವ ಮರುಕೆಲಸ",
+    },
+    followUp: {
+      attachedToLabel: "ಇದಕ್ಕೆ ಜೋಡಿಸಲಾಗಿದೆ",
+      linkToRecordOptionalLabel: "ಬ್ಯಾಚ್ ಅಥವಾ ದಾಖಲೆಗೆ ಲಿಂಕ್ ಮಾಡಿ (ಐಚ್ಛಿಕ)",
+    },
+    eventHistory: {
+      heading: "ಪಾಸ್‌ಬುಕ್ ದಾಖಲೆಗಳ ಇತಿಹಾಸ",
+      showSupersededToggle: "ತಿದ್ದುಪಡಿ ಮಾಡಿದ ಹಳೆಯ ಇತಿಹಾಸ ತೋರಿಸಿ",
+      correctAction: "ತಿದ್ದುಪಡಿ",
+      deleteAction: "ಅಳಿಸಿ",
+      supersededByPrefix: "ಇದರಿಂದ ಬದಲಾಯಿಸಲಾಗಿದೆ:",
+      emptyEvents: "ಈ ಬ್ಯಾಚ್‌ನಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ದಾಖಲೆಗಳಿಲ್ಲ.",
+    },
+    receiptPreview: {
+      receiptTitle: "ಕಾರ್ಮಿಕರು ದಾಖಲಿಸಿದ ಪಾಸ್‌ಬುಕ್ ಸಾರಾಂಶ",
+      workerReportedDisclaimer:
+        "ಇದು ಕಾರ್ಮಿಕರ ವೈಯಕ್ತಿಕ ದಾಖಲೆ ಮಾತ್ರ — ಗುತ್ತಿಗೆದಾರರಿಂದ ದೃಢಪಟ್ಟದ್ದಲ್ಲ ಅಥವಾ ಕಾನೂನು ಪುರಾವೆಯಲ್ಲ.",
+      includeExpensesToggle: "ನಕಲಿಸುವ ಪಠ್ಯದಲ್ಲಿ ವೈಯಕ್ತಿಕ ವೆಚ್ಚಗಳನ್ನು ಸೇರಿಸಿ (ಸಾಮಾನ್ಯವಾಗಿ ಆಫ್)",
+      copyReceiptText: "ರಸೀದಿ ಪಠ್ಯ ನಕಲಿಸಿ",
+      copiedNotice: "ರಸೀದಿ ಸಾರಾಂಶ ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ.",
+      copyFailedNotice: "ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನಕಲಿಸಲು ಆಗಲಿಲ್ಲ — ಕೆಳಗಿನ ಪಠ್ಯವನ್ನು ಆರಿಸಿ ನಕಲಿಸಿ.",
+      closeAction: "ಮುಚ್ಚಿ",
     },
   },
   earnings: {
     pageHeading: "ಗಳಿಕೆ ಮತ್ತು ವೆಚ್ಚಗಳು",
     zone1Confirmed: {
       heading: "ದೃಢಪಡಿಸಿದ ಗಳಿಕೆ ಮತ್ತು ಪಾವತಿ",
+      acceptedEarnedHint: "ಸ್ವೀಕೃತ ಪೀಸ್‌ಗಳಿಂದ ಮಾತ್ರ",
+      receivedHint: "ನಿಮಗೆ ಈಗಾಗಲೇ ಸಿಕ್ಕ ಹಣ",
+      outstandingHint: "ಗುತ್ತಿಗೆದಾರರಿಂದ ಬರಬೇಕಾದ ಬಾಕಿ",
     },
     zone2CostsNet: {
       heading: "ವೆಚ್ಚಗಳು ಮತ್ತು ನಿವ್ವಳ ಆದಾಯ",
@@ -638,12 +976,15 @@ const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     order_created: "പുതിയ വർക്ക് ബാച്ച് തുടങ്ങി",
     progress_added: "തീർത്ത എണ്ണം രേഖപ്പെടുത്തി",
     delivery_classified: "ഡെലിവറി വർഗ്ഗീകരണം രേഖപ്പെടുത്തി",
+    rework_resolved: "റീവർക്ക് പീസുകളുടെ തീർപ്പാക്കൽ രേഖപ്പെടുത്തി",
     payment_received: "തുക ലഭിച്ചു",
     payment_refunded: "തുക തിരികെ നൽകി",
     expense_recorded: "ചെലവ് രേഖപ്പെടുത്തി",
     work_time_recorded: "ജോലി സമയം രേഖപ്പെടുത്തി",
     discrepancy_noted: "വ്യത്യാസം രേഖപ്പെടുത്തി",
     order_amended: "ബാച്ച് വിവരങ്ങൾ തിരുത്തി",
+    order_closed: "വർക്ക് ബാച്ച് അടച്ചു",
+    order_reopened: "വർക്ക് ബാച്ച് വീണ്ടും തുറന്നു",
     effective: "കൃത്യം",
     superseded: "തിരുത്തപ്പെട്ടു",
   },
@@ -652,6 +993,7 @@ const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     UNACCOUNTED_PIECES: "കണക്കിൽപ്പെടാത്ത പീസുകൾ",
     REWORK_PENDING: "റീവർക്ക് ബാക്കി",
     DISCREPANCY_NOTED: "വ്യത്യാസം രേഖപ്പെടുത്തി",
+    CLOSED_UNRESOLVED: "ബാക്കി തുകയോ പീസുകളോ ഉള്ളതിനാൽ അപൂർണ്ണമായി അടച്ചു",
   },
   speakHome: {
     heroMicHeading: "നിങ്ങളുടെ ജോലി സ്വന്തം ശബ്ദത്തിൽ രേഖപ്പെടുത്തുക",
@@ -698,17 +1040,144 @@ const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
   },
   workPassbook: {
     batchListHeading: "വർക്ക് പാസ്ബുക്ക്",
+    activeBadge: "സജീവം",
     emptyHeading: "ഇതുവരെ വർക്ക് ബാച്ചുകളൊന്നുമില്ല",
     emptyDescription: "ശബ്ദം വഴിയോ താഴെയുള്ള ബട്ടൺ വഴിയോ ആദ്യ ബാച്ച് ആരംഭിക്കുക.",
     createBatchCta: "പുതിയ ബാച്ച് തുടങ്ങുക",
+    loadCanonicalSampleCta: "മാതൃകാ ലക്ഷ്മി ബാച്ച് ലോഡ് ചെയ്യുക",
+    batchSwitcherTitle: "സജീവ വർക്ക് ബാച്ച് തിരഞ്ഞെടുക്കുക",
+    batchSwitcherHint:
+      "സജീവ ബാച്ച് മാറ്റിയാൽ തുടർന്നുള്ള വിവരങ്ങൾ ആ ബാച്ചിലേക്ക് ചേർക്കും.",
+    workStatusLabels: {
+      in_progress: "ജോലി നടക്കുന്നു",
+      delivered_with_rework: "ഡെലിവറി കഴിഞ്ഞു · റീവർക്ക് ബാക്കി",
+      delivered_with_unaccounted: "ഡെലിവറി കഴിഞ്ഞു · കണക്കിൽപ്പെടാത്തവ",
+      work_completed: "ജോലി പൂർത്തിയായി",
+    },
+    settlementStatusLabels: {
+      rate_pending: "നിരക്ക് നിശ്ചയിച്ചിട്ടില്ല",
+      no_earnings_yet: "ഇതുവരെ വരുമാനമില്ല",
+      unpaid: "തുക ലഭിച്ചിട്ടില്ല",
+      partial_paid: "ഭാഗികമായി ലഭിച്ചു",
+      settled: "കണക്ക് തീർത്തു",
+      advance_credit: "അഡ്വാൻസ് / ക്രെഡിറ്റ്",
+    },
+    closureStateLabels: {
+      open: "തുറന്നിരിക്കുന്നു",
+      closed_clean: "പൂർണ്ണമായി അടച്ചു",
+      closed_unresolved: "ബാക്കിയുള്ളവയോടെ അടച്ചു",
+    },
+    statusFilters: {
+      all: "എല്ലാം",
+      active: "സജീവം",
+      completed: "പൂർത്തിയായത്",
+      closed: "അടച്ചവ",
+      unresolved_closed: "തീരാത്തവയായി അടച്ചത്",
+    },
+    reconciliationHeading: "4-തരം പീസ് കണക്കെടുപ്പ്",
+    conservationRuleLabel: "നൽകിയത് = അംഗീകരിച്ചത് + റീവർക്ക് + നിരസിച്ചത് + കണക്കിൽപ്പെടാത്തത്",
+    buckets: {
+      accepted: {
+        title: "അംഗീകരിച്ചത്",
+        subtitle: "ഉറപ്പായ വരുമാനത്തിൽ ഉൾപ്പെടുത്തിയത്",
+      },
+      rework: {
+        title: "തിരുത്തൽ / റീവർക്ക്",
+        subtitle: "ശരിയാക്കാൻ തിരിച്ചയച്ചത് — വീണ്ടും അംഗീകരിക്കും വരെ വരുമാനമല്ല",
+      },
+      rejected: {
+        title: "നിരസിച്ചത്",
+        subtitle: "അംഗീകരിച്ചില്ല — ഇതിന് കൂലി ഇല്ല",
+      },
+      unaccounted: {
+        title: "കണക്കിൽപ്പെടാത്തത്",
+        subtitle: "കാണാത്ത പീസുകൾ — കോൺട്രാക്ടറുമായി പരിശോധിക്കുക",
+      },
+    },
+    dueDatesHeading: "നിശ്ചയിച്ച തീയതികളും നിലയും",
+    deliveryDueLabel: "ഡെലിവറി തീയതി (IST)",
+    paymentDueLabel: "തുക ലഭിക്കേണ്ട തീയതി (IST)",
+    notOverdueBlankNote: "തീയതി നൽകിയിട്ടില്ല — കാലാവധി കഴിഞ്ഞതായി കാണിക്കില്ല.",
+    dueTodayBadge: "ഇന്ന് അവസാന തീയതി",
+    overdueBadge: "തുക ലഭിക്കേണ്ട തീയതി കഴിഞ്ഞു",
     actions: {
+      addProgressExpense: "തീർത്ത ജോലി + ചെലവ്",
+      recordDeliverySplit: "ഡെലിവറി വിവരങ്ങൾ ചേർക്കുക",
+      correctDeliverySplit: "ഡെലിവറി വിവരങ്ങൾ തിരുത്തുക",
+      resolveRework: "റീവർക്ക് തീർപ്പാക്കുക",
+      recordPaymentRefund: "പേയ്‌മെന്റ് / റീഫണ്ട് ചേർക്കുക",
+      recordFollowUpPayment: "തുടർ പേയ്‌മെന്റ് രേഖപ്പെടുത്തുക",
+      logExpenseTimeNote: "ചെലവ് / സമയം / കുറിപ്പ്",
+      editOrderTerms: "ബാച്ച് വിവരങ്ങൾ തിരുത്തുക",
+      closeBatch: "ബാച്ച് അടയ്ക്കുക",
+      reopenBatch: "ബാച്ച് വീണ്ടും തുറക്കുക",
+      sharePreviewReceipt: "രസീത് പ്രിവ്യൂ പങ്കിടുക",
+      deleteBatch: "ബാച്ച് ഒഴിവാക്കുക",
+      setActive: "സജീവമാക്കുക",
       inspectBatch: "ജോലി കാണുക",
+      newBatch: "പുതിയ വർക്ക് ബാച്ച്",
+    },
+    closure: {
+      heading: "ബാച്ച് ക്ലോഷർ",
+      cleanCloseLabel: "ബാച്ച് അടയ്ക്കുക (കണക്ക് പൂർണ്ണം)",
+      unresolvedCloseLabel: "ബാക്കിയുള്ള കാര്യങ്ങളോടെ അടയ്ക്കുക",
+      unresolvedWarning:
+        "ഈ ബാച്ചിൽ ഇനിയും പണമോ നിരക്കോ പീസുകളോ ബാക്കിയുണ്ട്. അടച്ചാലും ഈ വിവരങ്ങൾ നിങ്ങളുടെ പാസ്ബുക്കിൽ വ്യക്തമായി സൂക്ഷിക്കും.",
+      reasonLabel: "അടയ്ക്കാനുള്ള കാരണം അല്ലെങ്കിൽ കുറിപ്പ് (ഐച്ഛികം)",
+      reasonPlaceholder: "ഉദാ: മുഴുവൻ തുകയും ലഭിച്ചു, അല്ലെങ്കിൽ ഇപ്പോൾ നിർത്തിവയ്ക്കുന്നു",
+      unresolvedReasonLabels: {
+        MISSING_RATE: "നിശ്ചയിച്ച നിരക്ക് ചേർത്തിട്ടില്ല",
+        UNDELIVERED_WORK: "നൽകാനുള്ള ജോലി ബാക്കിയുണ്ട്",
+        UNRESOLVED_REWORK: "റീവർക്ക് പീസുകൾ തീർപ്പാക്കിയിട്ടില്ല",
+        UNACCOUNTED_PIECES: "കണക്കിൽപ്പെടാത്ത പീസുകൾ ബാക്കിയാണ്",
+        UNPAID_BALANCE: "കിട്ടാനുള്ള തുക ബാക്കിയാണ്",
+        UNAPPLIED_ADVANCE: "ഉപയോഗിക്കാത്ത അഡ്വാൻസ് / ക്രെഡിറ്റ്",
+      },
+      reopenNote:
+        "തുടർ പേയ്‌മെന്റോ റീവർക്കോ രേഖപ്പെടുത്തണോ? എപ്പോൾ വേണമെങ്കിലും ഈ ബാച്ച് വീണ്ടും തുറക്കാം — പഴയ വിവരങ്ങളൊന്നും നഷ്ടപ്പെടില്ല.",
+      preservedHistoryBadge: "പഴയ വിവരങ്ങൾ സുരക്ഷിതം",
+    },
+    reworkResolution: {
+      title: "റീവർക്ക് പീസുകൾ തീർപ്പാക്കുക",
+      helperText:
+        "തിരുത്തലിന് തിരിച്ചുവന്ന പീസുകളിൽ എത്രയെണ്ണം അംഗീകരിക്കുകയോ നിരസിക്കുകയോ ചെയ്തുവെന്ന് രേഖപ്പെടുത്തുക. ആകെ എണ്ണം ബാക്കിയുള്ള റീവർക്കിൽ കൂടരുത്.",
+      fromReworkHint:
+        "ഇത് റീവർക്ക് ഭാഗത്തുനിന്ന് നേരിട്ട് മാറ്റുന്നു — ആകെ ഡെലിവറി എണ്ണം ഇരട്ടിക്കില്ല.",
+      acceptedFromReworkLabel: "റീവർക്കിൽ നിന്ന് അംഗീകരിച്ചത്",
+      rejectedFromReworkLabel: "റീവർക്കിൽ നിന്ന് നിരസിച്ചത്",
+      unaccountedFromReworkLabel: "കണക്കിൽപ്പെടാത്തതായി മാറ്റിയത്",
+      remainingReworkPreview: "ഇനിയും ബാക്കിയുള്ള റീവർക്ക്",
+    },
+    followUp: {
+      attachedToLabel: "ഇതിനോട് ചേർത്തത്",
+      linkToRecordOptionalLabel: "ഒരു ബാച്ചുമായോ രേഖയുമായോ ബന്ധിപ്പിക്കുക (ഐച്ഛികം)",
+    },
+    eventHistory: {
+      heading: "പാസ്ബുക്ക് രേഖകളുടെ ചരിത്രം",
+      showSupersededToggle: "തിരുത്തിയ പഴയ വിവരങ്ങൾ കാണിക്കുക",
+      correctAction: "തിരുത്തുക",
+      deleteAction: "ഒഴിവാക്കുക",
+      supersededByPrefix: "ഇതുപയോഗിച്ച് മാറ്റി:",
+      emptyEvents: "ഈ ബാച്ചിൽ ഇതുവരെ രേഖകളൊന്നുമില്ല.",
+    },
+    receiptPreview: {
+      receiptTitle: "തൊഴിലാളി രേഖപ്പെടുത്തിയ പാസ്ബുക്ക് സംഗ്രഹം",
+      workerReportedDisclaimer:
+        "ഇത് തൊഴിലാളിയുടെ വ്യക്തിഗത രേഖ മാത്രമാണ് — കരാറുകാരൻ സാക്ഷ്യപ്പെടുത്തിയതോ നിയമപരമായ തെളിവോ അല്ല.",
+      includeExpensesToggle: "പകർത്തുന്ന വിവരങ്ങളിൽ വ്യക്തിഗത ചെലവുകൾ ഉൾപ്പെടുത്തുക (സാധാരണയായി ഓഫ്)",
+      copyReceiptText: "രസീത് പകർത്തുക",
+      copiedNotice: "രസീത് സംഗ്രഹം ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി.",
+      copyFailedNotice: "സ്വയമേവ പകർത്താനായില്ല — താഴെയുള്ള വിവരം തിരഞ്ഞെടുത്ത് പകർത്തുക.",
+      closeAction: "അടയ്ക്കുക",
     },
   },
   earnings: {
     pageHeading: "വരുമാനവും ചെലവുകളും",
     zone1Confirmed: {
       heading: "സ്ഥിരീകരിച്ച വരുമാനവും പണവും",
+      acceptedEarnedHint: "അംഗീകരിച്ച പീസുകളിൽ നിന്ന് മാത്രം",
+      receivedHint: "നിങ്ങൾക്ക് ഇതിനകം ലഭിച്ച പണം",
+      outstandingHint: "കോൺട്രാക്ടർ ഇനി തരാനുള്ള ബാക്കി",
     },
     zone2CostsNet: {
       heading: "ചെലവുകളും യഥാർത്ഥ വരുമാനവും",
@@ -767,12 +1236,15 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       order_created: "Work batch created",
       progress_added: "Completed pieces logged",
       delivery_classified: "Delivery pieces checked",
+      rework_resolved: "Rework pieces resolved",
       payment_received: "Payment received",
       payment_refunded: "Cash refunded",
       expense_recorded: "Material expense logged",
       work_time_recorded: "Work hours logged",
       discrepancy_noted: "Record difference noted",
       order_amended: "Batch details updated",
+      order_closed: "Work batch closed",
+      order_reopened: "Work batch reopened",
       effective: "Active record",
       superseded: "Superseded",
     },
@@ -781,6 +1253,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       UNACCOUNTED_PIECES: "Unaccounted pieces — needs clarification",
       REWORK_PENDING: "Pieces returned for correction / rework",
       DISCREPANCY_NOTED: "Difference noted in your records",
+      CLOSED_UNRESOLVED: "Closed with unresolved balance or pieces",
     },
     speakHome: {
       heroMicHeading: "Log piecework & review your passbook",
@@ -1009,25 +1482,51 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       batchSwitcherTitle: "Choose Active Work Batch",
       batchSwitcherHint:
         "Switching active batch targets future quick entries and summaries to that batch.",
+      workStatusLabels: {
+        in_progress: "In progress",
+        delivered_with_rework: "Delivered · Rework pending",
+        delivered_with_unaccounted: "Delivered · Unaccounted pieces",
+        work_completed: "Work completed",
+      },
+      settlementStatusLabels: {
+        rate_pending: "Rate pending",
+        no_earnings_yet: "No earnings yet",
+        unpaid: "Unpaid",
+        partial_paid: "Partially paid",
+        settled: "Settled",
+        advance_credit: "Advance / Credit",
+      },
+      closureStateLabels: {
+        open: "Open",
+        closed_clean: "Closed cleanly",
+        closed_unresolved: "Closed · Unresolved",
+      },
+      statusFilters: {
+        all: "All",
+        active: "Active",
+        completed: "Completed",
+        closed: "Closed",
+        unresolved_closed: "Closed unresolved",
+      },
       reconciliationHeading: "4-Way Piece Reconciliation",
       conservationRuleLabel:
         "Delivered = Accepted + Rework + Rejected + Unaccounted",
       buckets: {
         accepted: {
           title: "Accepted",
-          subtitle: "Confirmed for earned pay",
+          subtitle: "Counted in confirmed earnings",
         },
         rework: {
           title: "Correction / Rework",
-          subtitle: "Returned to fix (conditional)",
+          subtitle: "Sent back to fix — not earned pay until re-accepted",
         },
         rejected: {
           title: "Rejected",
-          subtitle: "Not accepted",
+          subtitle: "Not accepted — no pay owed",
         },
         unaccounted: {
           title: "Unaccounted",
-          subtitle: "Needs clarification",
+          subtitle: "Missing pieces — check with contractor",
         },
       },
       dueDatesHeading: "Agreed Dates & Status",
@@ -1040,13 +1539,53 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         addProgressExpense: "Add Progress + Expense",
         recordDeliverySplit: "Record Delivery Split",
         correctDeliverySplit: "Correct Delivery Split",
+        resolveRework: "Resolve Rework",
         recordPaymentRefund: "Record Payment / Refund",
+        recordFollowUpPayment: "Record Follow-Up Payment",
         logExpenseTimeNote: "Log Expense / Time / Note",
+        editOrderTerms: "Edit Batch Terms",
+        closeBatch: "Close Batch",
+        reopenBatch: "Reopen Batch",
         sharePreviewReceipt: "Share Preview Receipt",
         deleteBatch: "Delete Batch",
         setActive: "Set Active",
         inspectBatch: "View work",
         newBatch: "New Work Batch",
+      },
+      closure: {
+        heading: "Batch Closure",
+        cleanCloseLabel: "Close batch (all settled)",
+        unresolvedCloseLabel: "Close with unresolved items",
+        unresolvedWarning:
+          "This batch still has pending balance, rate, or pieces. Closing keeps those open items clearly marked in your passbook so nothing is lost.",
+        reasonLabel: "Closure reason or note (optional)",
+        reasonPlaceholder: "e.g., Final payment settled, or pausing this batch for now",
+        unresolvedReasonLabels: {
+          MISSING_RATE: "Agreed rate missing",
+          UNDELIVERED_WORK: "Undelivered work remaining",
+          UNRESOLVED_REWORK: "Rework pieces still pending",
+          UNACCOUNTED_PIECES: "Unaccounted pieces unresolved",
+          UNPAID_BALANCE: "Unpaid balance remaining",
+          UNAPPLIED_ADVANCE: "Unapplied advance / credit",
+        },
+        reopenNote:
+          "Need to log a follow-up payment or resolve rework? Reopen this batch anytime—all prior records stay intact.",
+        preservedHistoryBadge: "History preserved",
+      },
+      reworkResolution: {
+        title: "Resolve Rework Pieces",
+        helperText:
+          "Record what happened to returned rework pieces. Accepted pieces earn pay; total resolved cannot exceed pending rework.",
+        fromReworkHint:
+          "Moves pieces directly out of pending rework without double-counting delivered pieces.",
+        acceptedFromReworkLabel: "Accepted from rework",
+        rejectedFromReworkLabel: "Rejected from rework",
+        unaccountedFromReworkLabel: "Marked unaccounted",
+        remainingReworkPreview: "Rework still remaining",
+      },
+      followUp: {
+        attachedToLabel: "Attached to",
+        linkToRecordOptionalLabel: "Link to a batch or record (optional)",
       },
       eventHistory: {
         heading: "Passbook Event History",
@@ -1083,8 +1622,11 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         badge: "Confirmed",
         rule: "Period flow reflects acceptance & payment dates in IST; Outstanding & Advance/Credit show current standing across batches.",
         acceptedEarned: "Accepted Earned",
+        acceptedEarnedHint: "From accepted pieces only",
         received: "Received",
+        receivedHint: "Already paid to you",
         outstanding: "Outstanding",
+        outstandingHint: "Contractor still owes you",
         advanceCredit: "Advance / Credit",
       },
       zone2CostsNet: {
@@ -1183,12 +1725,15 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       order_created: "नया काम बैच बना",
       progress_added: "तैयार पीस दर्ज हुए",
       delivery_classified: "डिलीवरी पीस मिलान हुआ",
+      rework_resolved: "सुधार (रीवर्क) पीस का निपटारा",
       payment_received: "भुगतान मिला",
       payment_refunded: "पैसा वापस दिया",
       expense_recorded: "सामान / धागा खर्च दर्ज",
       work_time_recorded: "काम का समय दर्ज",
       discrepancy_noted: "हिसाब में अंतर नोट हुआ",
       order_amended: "बैच विवरण बदला गया",
+      order_closed: "काम बैच बंद किया गया",
+      order_reopened: "काम बैच फिर से खोला गया",
       effective: "सक्रिय रिकॉर्ड",
       superseded: "पुराना (बदला गया)",
     },
@@ -1197,6 +1742,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       UNACCOUNTED_PIECES: "हिसाब-बाकी पीस — स्पष्टीकरण ज़रूरी",
       REWORK_PENDING: "सुधार / रीवर्क के लिए लौटाए गए पीस",
       DISCREPANCY_NOTED: "आपके रिकॉर्ड में अंतर दर्ज है",
+      CLOSED_UNRESOLVED: "बकाया या अधूरे पीस के साथ बंद",
     },
     speakHome: {
       heroMicHeading: "काम दर्ज करें और पासबुक देखें",
@@ -1425,6 +1971,32 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       batchSwitcherTitle: "सक्रिय काम बैच चुनें",
       batchSwitcherHint:
         "सक्रिय बैच बदलने पर आगे की तुरंत एंट्रियाँ और हिसाब उसी बैच में जुड़ेंगे।",
+      workStatusLabels: {
+        in_progress: "काम चल रहा है",
+        delivered_with_rework: "डिलीवरी हुई · सुधार बाकी",
+        delivered_with_unaccounted: "डिलीवरी हुई · हिसाब-बाकी पीस",
+        work_completed: "काम पूरा हुआ",
+      },
+      settlementStatusLabels: {
+        rate_pending: "रेट तय होना बाकी",
+        no_earnings_yet: "अभी कमाई दर्ज नहीं",
+        unpaid: "भुगतान बाकी",
+        partial_paid: "आंशिक भुगतान मिला",
+        settled: "हिसाब पूरा",
+        advance_credit: "एडवांस / अतिरिक्त जमा",
+      },
+      closureStateLabels: {
+        open: "खुला है",
+        closed_clean: "साफ़ बंद (हिसाब पूरा)",
+        closed_unresolved: "अधूरे हिसाब के साथ बंद",
+      },
+      statusFilters: {
+        all: "सभी",
+        active: "चालू",
+        completed: "पूरा हुआ",
+        closed: "बंद",
+        unresolved_closed: "अधूरे बंद",
+      },
       reconciliationHeading: "4-तरफ़ा पीस मिलान",
       conservationRuleLabel: "डिलीवर = स्वीकृत + सुधार + अस्वीकृत + हिसाब-बाकी",
       buckets: {
@@ -1434,15 +2006,15 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         },
         rework: {
           title: "सुधार / रीवर्क",
-          subtitle: "ठीक करने को लौटाए (संभावित)",
+          subtitle: "ठीक करने को लौटाए — दोबारा स्वीकृति तक कमाई नहीं",
         },
         rejected: {
           title: "अस्वीकृत",
-          subtitle: "स्वीकार नहीं हुए",
+          subtitle: "स्वीकार नहीं हुए — इनकी कमाई नहीं जुड़ेगी",
         },
         unaccounted: {
           title: "हिसाब-बाकी",
-          subtitle: "स्पष्टीकरण ज़रूरी",
+          subtitle: "हिसाब से कम पीस — ठेकेदार से पूछें",
         },
       },
       dueDatesHeading: "तय तारीखें और स्थिति",
@@ -1455,13 +2027,53 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         addProgressExpense: "प्रगति + खर्च जोड़ें",
         recordDeliverySplit: "डिलीवरी मिलान दर्ज करें",
         correctDeliverySplit: "डिलीवरी मिलान सुधारें",
+        resolveRework: "सुधार (रीवर्क) निपटाएँ",
         recordPaymentRefund: "भुगतान / रिफ़ंड दर्ज करें",
+        recordFollowUpPayment: "फॉलो-अप भुगतान दर्ज करें",
         logExpenseTimeNote: "खर्च / समय / नोट दर्ज करें",
+        editOrderTerms: "बैच की शर्तें बदलें",
+        closeBatch: "बैच बंद करें",
+        reopenBatch: "बैच फिर खोलें",
         sharePreviewReceipt: "रसीद प्रीव्यू शेयर करें",
         deleteBatch: "बैच हटाएँ",
         setActive: "सक्रिय बनाएँ",
         inspectBatch: "काम देखें",
         newBatch: "नया काम बैच",
+      },
+      closure: {
+        heading: "बैच बंद करना",
+        cleanCloseLabel: "बैच बंद करें (पूरा हिसाब साफ)",
+        unresolvedCloseLabel: "बकाया / अधूरे मुद्दों के साथ बंद करें",
+        unresolvedWarning:
+          "इस बैच में अभी कुछ पैसा, रेट या पीस बाकी हैं। बंद करने पर भी ये अधूरे बिंदु आपकी पासबुक में साफ़ दिखते रहेंगे।",
+        reasonLabel: "बंद करने का कारण या नोट (वैकल्पिक)",
+        reasonPlaceholder: "जैसे: पूरा हिसाब हो गया, या अभी यह बैच यहीं बंद कर रहे हैं",
+        unresolvedReasonLabels: {
+          MISSING_RATE: "तय रेट अभी दर्ज नहीं",
+          UNDELIVERED_WORK: "डिलीवरी बाकी काम शेष",
+          UNRESOLVED_REWORK: "सुधार (रीवर्क) पीस बाकी",
+          UNACCOUNTED_PIECES: "हिसाब-बाकी पीस अनसुलझे",
+          UNPAID_BALANCE: "बकाया पैसा मिलना बाकी",
+          UNAPPLIED_ADVANCE: "असमायोजित एडवांस / क्रेडिट",
+        },
+        reopenNote:
+          "बाद में आया भुगतान या सुधार दर्ज करना हो? आप कभी भी यह बैच फिर से खोल सकते हैं — पुराना पूरा इतिहास सुरक्षित रहता है।",
+        preservedHistoryBadge: "पूरा इतिहास सुरक्षित",
+      },
+      reworkResolution: {
+        title: "सुधार (रीवर्क) पीस का निपटारा",
+        helperText:
+          "लौटाए गए पीसों का नतीजा लिखें। स्वीकृत पीसों की कमाई जुड़ेगी; कुल गिनती बाकी रीवर्क से अधिक नहीं हो सकती।",
+        fromReworkHint:
+          "यह पीस सीधे रीवर्क पूल से आगे बढ़ता है — कुल डिलीवर गिनती दो बार नहीं बढ़ती।",
+        acceptedFromReworkLabel: "सुधार के बाद स्वीकृत",
+        rejectedFromReworkLabel: "सुधार से अस्वीकृत",
+        unaccountedFromReworkLabel: "हिसाब-बाकी में दर्ज",
+        remainingReworkPreview: "बाकी बचा रीवर्क",
+      },
+      followUp: {
+        attachedToLabel: "इससे जुड़ा है",
+        linkToRecordOptionalLabel: "किसी बैच या रिकॉर्ड से जोड़ें (वैकल्पिक)",
       },
       eventHistory: {
         heading: "पासबुक एंट्री इतिहास",
@@ -1498,8 +2110,11 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         badge: "पक्का",
         rule: "अवधि की रकम IST स्वीकृति व भुगतान तारीख से दिखती है; बाकी व एडवांस/क्रेडिट सभी बैचों का वर्तमान शेष दिखाते हैं।",
         acceptedEarned: "स्वीकृत कमाई",
+        acceptedEarnedHint: "सिर्फ़ स्वीकृत पीसों की कमाई",
         received: "मिला पैसा",
+        receivedHint: "जो पैसा आपको मिल चुका",
         outstanding: "बाकी पैसा",
+        outstandingHint: "ठेकेदार से इतना मिलना बाकी",
         advanceCredit: "एडवांस / क्रेडिट",
       },
       zone2CostsNet: {
@@ -1598,12 +2213,15 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       order_created: "புதிய வேலைத் தொகுப்பு தொடங்கியது",
       progress_added: "முடிந்த எண்ணிக்கை பதிவு",
       delivery_classified: "வழங்கிய எண்ணிக்கை சரிபார்ப்பு",
+      rework_resolved: "திருத்தப் பணிகள் முடிக்கப்பட்டன",
       payment_received: "பணம் பெற்றது",
       payment_refunded: "பணம் திருப்பித் தந்தது",
       expense_recorded: "பொருள் / நூல் செலவு பதிவு",
       work_time_recorded: "வேலை நேரம் பதிவு",
       discrepancy_noted: "கணக்கு வேறுபாடு குறிப்பு",
       order_amended: "தொகுப்பு விவரம் மாற்றப்பட்டது",
+      order_closed: "வேலைத் தொகுப்பு மூடப்பட்டது",
+      order_reopened: "வேலைத் தொகுப்பு மீண்டும் திறக்கப்பட்டது",
       effective: "நடப்பு பதிவு",
       superseded: "மாற்றப்பட்ட பழைய பதிவு",
     },
@@ -1612,6 +2230,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       UNACCOUNTED_PIECES: "கணக்கில் சேராத உருப்படிகள் — தெளிவுபடுத்தல் தேவை",
       REWORK_PENDING: "திருத்தத்திற்காகத் திரும்பி வந்த உருப்படிகள்",
       DISCREPANCY_NOTED: "உங்கள் பதிவுகளில் வேறுபாடு குறிக்கப்பட்டுள்ளது",
+      CLOSED_UNRESOLVED: "நிலுவைத் தொகை அல்லது பீஸ்களுடன் மூடப்பட்டது",
     },
     speakHome: {
       heroMicHeading: "வேலையைப் பதிவு செய்து பாஸ்புக்கைச் சரிபார்க்கவும்",
@@ -1840,25 +2459,51 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       batchSwitcherTitle: "செயலில் உள்ள தொகுப்பைத் தேர்ந்தெடுக்கவும்",
       batchSwitcherHint:
         "நடப்பு தொகுப்பை மாற்றினால் அடுத்த விரைவு பதிவுகள் அந்தத் தொகுப்பில் சேரும்.",
+      workStatusLabels: {
+        in_progress: "வேலை நடக்கிறது",
+        delivered_with_rework: "வழங்கியது · திருத்தம் நிலுவையில்",
+        delivered_with_unaccounted: "வழங்கியது · கணக்கில் சேராதவை உள்ளன",
+        work_completed: "வேலை முடிந்தது",
+      },
+      settlementStatusLabels: {
+        rate_pending: "விலை முடிவு நிலுவையில்",
+        no_earnings_yet: "இன்னும் வருமானம் இல்லை",
+        unpaid: "பணம் வரவில்லை",
+        partial_paid: "பகுதி பணம் பெற்றது",
+        settled: "கணக்கு முடிந்தது",
+        advance_credit: "முன்பணம் / கடன் வரவு",
+      },
+      closureStateLabels: {
+        open: "திறந்துள்ளது",
+        closed_clean: "முழுமையாக மூடப்பட்டது",
+        closed_unresolved: "தீராத கணக்குடன் மூடப்பட்டது",
+      },
+      statusFilters: {
+        all: "அனைத்தும்",
+        active: "நடப்பில்",
+        completed: "முடிந்தது",
+        closed: "மூடப்பட்டது",
+        unresolved_closed: "தீராமல் மூடியவை",
+      },
       reconciliationHeading: "4-வகை எண்ணிக்கை சரிபார்ப்பு",
       conservationRuleLabel:
         "வழங்கியது = ஏற்றது + திருத்தம் + நிராகரித்தது + கணக்கில் சேராதது",
       buckets: {
         accepted: {
           title: "ஏற்கப்பட்டது",
-          subtitle: "உறுதியான வருமானத்திற்கு உரியது",
+          subtitle: "உறுதியான வருமானத்தில் சேர்க்கப்பட்டது",
         },
         rework: {
           title: "திருத்தம் / ரீவொர்க்",
-          subtitle: "சரிசெய்யத் திரும்பியது (நிபந்தனை)",
+          subtitle: "சரிசெய்யத் திரும்பியது — மீண்டும் ஏற்கும் வரை வருமானமில்லை",
         },
         rejected: {
           title: "நிராகரிக்கப்பட்டது",
-          subtitle: "ஏற்கப்படாதது",
+          subtitle: "ஏற்கப்படாதது — இதற்கு வருமானமில்லை",
         },
         unaccounted: {
           title: "கணக்கில் சேராதது",
-          subtitle: "தெளிவுபடுத்தல் தேவை",
+          subtitle: "கணக்கில் வராத பீஸ்கள் — ஒப்பந்ததாரரிடம் சரிபார்க்கவும்",
         },
       },
       dueDatesHeading: "ஒப்புக்கொண்ட தேதிகள் & நிலை",
@@ -1871,13 +2516,53 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         addProgressExpense: "முன்னேற்றம் + செலவு சேர்",
         recordDeliverySplit: "வழங்கல் பிரிவைப் பதிவு செய்",
         correctDeliverySplit: "வழங்கல் பிரிவைத் திருத்து",
+        resolveRework: "திருத்தப் பணியை முடி",
         recordPaymentRefund: "பணம் / திருப்பம் பதிவு செய்",
+        recordFollowUpPayment: "தொடர் பணவரவைப் பதிவு செய்",
         logExpenseTimeNote: "செலவு / நேரம் / குறிப்பு",
+        editOrderTerms: "தொகுப்பு விவரத்தைத் திருத்து",
+        closeBatch: "தொகுப்பை மூடு",
+        reopenBatch: "தொகுப்பை மீண்டும் திற",
         sharePreviewReceipt: "ரசீது முன்னோட்டத்தைப் பகிர்",
         deleteBatch: "தொகுப்பை நீக்கு",
         setActive: "செயலில் வை",
         inspectBatch: "வேலைப் பார்",
         newBatch: "புதிய வேலைத் தொகுப்பு",
+      },
+      closure: {
+        heading: "தொகுப்பு மூடல்",
+        cleanCloseLabel: "தொகுப்பை மூடு (கணக்கு முழுமை)",
+        unresolvedCloseLabel: "நிலுவை விவரங்களுடன் மூடு",
+        unresolvedWarning:
+          "இந்தத் தொகுப்பில் இன்னும் பணம், விலை அல்லது பீஸ்கள் நிலுவையில் உள்ளன. மூடினாலும் இந்த விவரங்கள் பாஸ்புக்கில் தெளிவாகப் பாதுகாக்கப்படும்.",
+        reasonLabel: "மூடுவதற்கான காரணம் அல்லது குறிப்பு (விருப்பம்)",
+        reasonPlaceholder: "எ.கா. முழுக் கணக்கும் முடிந்தது, அல்லது இப்போது நிறுத்துகிறேன்",
+        unresolvedReasonLabels: {
+          MISSING_RATE: "ஒப்பந்த விலை இல்லை",
+          UNDELIVERED_WORK: "வழங்க வேண்டிய வேலை மீதமுள்ளது",
+          UNRESOLVED_REWORK: "திருத்தப் பணி இன்னும் நிலுவையில்",
+          UNACCOUNTED_PIECES: "கணக்கில் சேராத பீஸ்கள் தீரவில்லை",
+          UNPAID_BALANCE: "வர வேண்டிய பணம் நிலுவையில்",
+          UNAPPLIED_ADVANCE: "கணக்கில் சேராத முன்பணம் / கடன்",
+        },
+        reopenNote:
+          "தொடர் பணவரவு அல்லது திருத்தத்தைப் பதிவு செய்ய வேண்டுமா? எப்போது வேண்டுமானாலும் இந்தத் தொகுப்பை மீண்டும் திறக்கலாம் — பழைய பதிவுகள் அழியாது.",
+        preservedHistoryBadge: "முழு வரலாறு பாதுகாக்கப்பட்டது",
+      },
+      reworkResolution: {
+        title: "திருத்தப் பணிகளை (Rework) முடி",
+        helperText:
+          "திருத்தத்திற்கு வந்தவற்றில் எத்தனை ஏற்கப்பட்டன அல்லது நிராகரிக்கப்பட்டன என்பதைப் பதிவு செய்க. மொத்தம் நிலுவை திருத்தத்தை மிஞ்சக் கூடாது.",
+        fromReworkHint:
+          "இது திருத்தப் பகுதியிலிருந்து நேரடியாக மாறும் — வழங்கிய மொத்த எண்ணிக்கை இரட்டிப்பாகாது.",
+        acceptedFromReworkLabel: "திருத்தத்தில் இருந்து ஏற்கப்பட்டது",
+        rejectedFromReworkLabel: "திருத்தத்தில் இருந்து நிராகரிக்கப்பட்டது",
+        unaccountedFromReworkLabel: "கணக்கில் சேராததாக குறிக்கப்பட்டது",
+        remainingReworkPreview: "இன்னும் மீதமுள்ள திருத்தம்",
+      },
+      followUp: {
+        attachedToLabel: "இணைக்கப்பட்ட தொகுப்பு",
+        linkToRecordOptionalLabel: "ஒரு தொகுப்பு அல்லது பதிவுடன் இணை (விருப்பம்)",
       },
       eventHistory: {
         heading: "பாஸ்புக் நிகழ்வு வரலாறு",
@@ -1914,8 +2599,11 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         badge: "உறுதியானது",
         rule: "காலத் தொகை IST ஏற்பு & பணத் தேதிகளைப் பொறுத்தது; நிலுவை மற்றும் முன்பணம்/கடன் தற்போதைய மொத்த நிலையைக் காட்டும்.",
         acceptedEarned: "ஏற்கப்பட்ட வருமானம்",
+        acceptedEarnedHint: "ஏற்கப்பட்ட வேலைக்கு மட்டும்",
         received: "பெற்ற தொகை",
+        receivedHint: "உங்களுக்குக் கிடைத்த பணம்",
         outstanding: "நிலுவைத் தொகை",
+        outstandingHint: "இன்னும் வர வேண்டிய பாக்கி",
         advanceCredit: "முன்பணம் / கடன் வரவு",
       },
       zone2CostsNet: {

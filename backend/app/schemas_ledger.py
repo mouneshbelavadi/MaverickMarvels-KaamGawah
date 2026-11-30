@@ -173,6 +173,32 @@ class StrictSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+WorkStatus = Literal[
+    "in_progress",
+    "delivered_with_rework",
+    "delivered_with_unaccounted",
+    "work_completed",
+]
+SettlementStatus = Literal[
+    "rate_pending",
+    "no_earnings_yet",
+    "unpaid",
+    "partial_paid",
+    "settled",
+    "advance_credit",
+]
+ClosureState = Literal["open", "closed_clean", "closed_unresolved"]
+ClosureKind = Literal["clean", "unresolved"]
+UnresolvedReasonCode = Literal[
+    "MISSING_RATE",
+    "UNDELIVERED_WORK",
+    "UNRESOLVED_REWORK",
+    "UNACCOUNTED_PIECES",
+    "UNPAID_BALANCE",
+    "UNAPPLIED_ADVANCE",
+]
+
+
 # ---------------------------------------------------------------------------
 # Confirmed Ledger Operations (Discriminated Union)
 # ---------------------------------------------------------------------------
@@ -222,8 +248,11 @@ class ProgressAddedOp(StrictSchema):
     quantity: PositiveQty
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -240,8 +269,11 @@ class DeliveryClassifiedOp(StrictSchema):
     unaccounted_qty: NonNegativeQty | None = None
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -266,6 +298,84 @@ class DeliveryClassifiedOp(StrictSchema):
         return self
 
 
+class ReworkResolvedOp(StrictSchema):
+    """Operation payload for resolving pending rework pieces without double-counting."""
+
+    kind: Literal["rework_resolved"] = "rework_resolved"
+    accepted_qty: NonNegativeQty
+    rejected_qty: NonNegativeQty = 0
+    unaccounted_qty: NonNegativeQty = 0
+    occurred_at_utc: str | None = None
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
+    _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
+        _validate_utc_timestamp
+    )
+
+    @model_validator(mode="after")
+    def _validate_rework_resolution_total(self) -> ReworkResolvedOp:
+        """Ensure resolved rework piece sum is between 1 and `MAX_QTY`."""
+        total = self.accepted_qty + self.rejected_qty + self.unaccounted_qty
+        if total < 1 or total > MAX_QTY:
+            raise ValueError(
+                f"accepted_qty + rejected_qty + unaccounted_qty must be between 1 and {MAX_QTY}."
+            )
+        return self
+
+
+class OrderAmendedOp(StrictSchema):
+    """Operation payload for explicit, auditable order term or schedule amendments."""
+
+    kind: Literal["order_amended"] = "order_amended"
+    assigned_qty: PositiveQty | None = None
+    unit_rate_paise: UnitRatePaise | None = None
+    delivery_due_date_ist: str | None = None
+    payment_due_date_ist: str | None = None
+    contractor_alias: str | None = Field(default=None, max_length=80)
+    occurred_at_utc: str | None = None
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+
+    _normalize_opt = field_validator(
+        "contractor_alias", "note", "follow_up_to_event_id", mode="before"
+    )(_strip_optional_text)
+    _check_dates = field_validator(
+        "delivery_due_date_ist", "payment_due_date_ist", mode="before"
+    )(_validate_ist_date)
+    _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
+        _validate_utc_timestamp
+    )
+
+    @model_validator(mode="after")
+    def _validate_amendment_fields(self) -> OrderAmendedOp:
+        """Require at least one amended order term/date field and enforce order total cap."""
+        if (
+            self.assigned_qty is None
+            and self.unit_rate_paise is None
+            and self.delivery_due_date_ist is None
+            and self.payment_due_date_ist is None
+            and self.contractor_alias is None
+        ):
+            raise ValueError(
+                "order_amended requires at least one amended field "
+                "(assigned_qty, unit_rate_paise, delivery_due_date_ist, "
+                "payment_due_date_ist, or contractor_alias)."
+            )
+        if (
+            self.assigned_qty is not None
+            and self.unit_rate_paise is not None
+            and self.assigned_qty * self.unit_rate_paise > MAX_ORDER_EXPECTED_PAISE
+        ):
+            raise ValueError(
+                f"Order expected total exceeds maximum allowed {MAX_ORDER_EXPECTED_PAISE} paise."
+            )
+        return self
+
+
 class PaymentReceivedOp(StrictSchema):
     """Operation payload for cash/advance/partial/final payment received."""
 
@@ -274,8 +384,11 @@ class PaymentReceivedOp(StrictSchema):
     payment_kind: Literal["advance", "partial", "final"] = "partial"
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -289,8 +402,11 @@ class PaymentRefundedOp(StrictSchema):
     payment_kind: Literal["refund"] = "refund"
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -303,8 +419,11 @@ class ExpenseRecordedOp(StrictSchema):
     amount_paise: AmountPaise
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -317,8 +436,11 @@ class WorkTimeRecordedOp(StrictSchema):
     duration_minutes: DurationMinutes
     occurred_at_utc: str | None = None
     note: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
-    _normalize_note = field_validator("note", mode="before")(_strip_optional_text)
+    _normalize_opt = field_validator("note", "follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -329,10 +451,51 @@ class DiscrepancyNotedOp(StrictSchema):
 
     kind: Literal["discrepancy_noted"] = "discrepancy_noted"
     amount_paise: AmountPaise | None = None
+    quantity: PositiveQty | None = None
     note: str = Field(..., min_length=1, max_length=500)
     occurred_at_utc: str | None = None
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
 
     _normalize_note = field_validator("note", mode="before")(_strip_required_text)
+    _normalize_follow_up = field_validator("follow_up_to_event_id", mode="before")(
+        _strip_optional_text
+    )
+    _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
+        _validate_utc_timestamp
+    )
+
+
+class OrderClosedOp(StrictSchema):
+    """Operation payload for explicit clean or unresolved batch closure."""
+
+    kind: Literal["order_closed"] = "order_closed"
+    closure_kind: ClosureKind = "clean"
+    allow_unresolved_closure: bool = False
+    closure_reason: str | None = Field(default=None, max_length=300)
+    occurred_at_utc: str | None = None
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+
+    _normalize_opt = field_validator(
+        "closure_reason", "note", "follow_up_to_event_id", mode="before"
+    )(_strip_optional_text)
+    _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
+        _validate_utc_timestamp
+    )
+
+
+class OrderReopenedOp(StrictSchema):
+    """Operation payload for explicitly reopening a previously closed batch."""
+
+    kind: Literal["order_reopened"] = "order_reopened"
+    reason: str | None = Field(default=None, max_length=300)
+    occurred_at_utc: str | None = None
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+
+    _normalize_opt = field_validator(
+        "reason", "note", "follow_up_to_event_id", mode="before"
+    )(_strip_optional_text)
     _check_occurred_at = field_validator("occurred_at_utc", mode="before")(
         _validate_utc_timestamp
     )
@@ -340,13 +503,17 @@ class DiscrepancyNotedOp(StrictSchema):
 
 ConfirmedOperation = Annotated[
     OrderCreatedOp
+    | OrderAmendedOp
     | ProgressAddedOp
     | DeliveryClassifiedOp
+    | ReworkResolvedOp
     | PaymentReceivedOp
     | PaymentRefundedOp
     | ExpenseRecordedOp
     | WorkTimeRecordedOp
-    | DiscrepancyNotedOp,
+    | DiscrepancyNotedOp
+    | OrderClosedOp
+    | OrderReopenedOp,
     Field(discriminator="kind"),
 ]
 
@@ -364,6 +531,8 @@ class DiscrepancyFlag(StrictSchema):
         "UNACCOUNTED_PIECES",
         "REWORK_PENDING",
         "DISCREPANCY_NOTED",
+        "CLOSED_UNRESOLVED",
+        "MISSING_RATE",
     ]
     severity: Literal["info", "caution"]
     message: str = Field(..., min_length=1)
@@ -396,14 +565,21 @@ class OrderHeader(StrictSchema):
     delivery_due_date_ist: str | None = None
     payment_due_date_ist: str | None = None
     status: Literal["active", "completed", "closed"] = "active"
+    closure_kind: ClosureKind | None = None
+    closure_reason: str | None = None
+    closed_at_utc: str | None = None
     is_demo_seed: bool = False
     version: LedgerInt = Field(..., ge=1)
     created_at_utc: str
     updated_at_utc: str
 
+    _normalize_closure_reason = field_validator("closure_reason", mode="before")(
+        _strip_optional_text
+    )
     _check_dates = field_validator(
         "delivery_due_date_ist", "payment_due_date_ist", mode="before"
     )(_validate_ist_date)
+    _check_closed_at = field_validator("closed_at_utc", mode="before")(_validate_utc_timestamp)
     _check_timestamps = field_validator("created_at_utc", "updated_at_utc", mode="before")(
         _validate_required_utc_timestamp
     )
@@ -418,10 +594,12 @@ class OrderReconciliationSummary(StrictSchema):
     completed_qty: LedgerInt = Field(..., ge=0)
     remaining_to_complete_qty: LedgerInt = Field(..., ge=0)
     delivered_qty: LedgerInt = Field(..., ge=0)
+    undelivered_qty: LedgerInt = Field(default=0, ge=0)
     accepted_qty: LedgerInt = Field(..., ge=0)
     rework_qty: LedgerInt = Field(..., ge=0)
     rejected_qty: LedgerInt = Field(..., ge=0)
     unaccounted_qty: LedgerInt = Field(..., ge=0)
+    rework_resolved_qty: LedgerInt = Field(default=0, ge=0)
     accepted_gross_paise: LedgerInt = Field(..., ge=0)
     gross_received_paise: LedgerInt = Field(..., ge=0)
     total_refunded_paise: LedgerInt = Field(..., ge=0)
@@ -441,6 +619,19 @@ class OrderReconciliationSummary(StrictSchema):
     is_overdue: bool = False
     has_delivery_classified: bool = False
     discrepancy_count: LedgerInt = Field(default=0, ge=0)
+    work_status: WorkStatus = "in_progress"
+    settlement_status: SettlementStatus = "no_earnings_yet"
+    closure_state: ClosureState = "open"
+    closure_kind: ClosureKind | None = None
+    closure_reason: str | None = None
+    closed_at_utc: str | None = None
+    unresolved_reasons: list[UnresolvedReasonCode] = Field(default_factory=list)
+    can_close_cleanly: bool = False
+
+    _normalize_closure_reason = field_validator("closure_reason", mode="before")(
+        _strip_optional_text
+    )
+    _check_closed_at = field_validator("closed_at_utc", mode="before")(_validate_utc_timestamp)
 
 
 class WorkEventDTO(StrictSchema):
@@ -455,15 +646,19 @@ class WorkEventDTO(StrictSchema):
         "order_amended",
         "progress_added",
         "delivery_classified",
+        "rework_resolved",
         "payment_received",
         "payment_refunded",
         "expense_recorded",
         "work_time_recorded",
         "discrepancy_noted",
+        "order_closed",
+        "order_reopened",
     ]
     status: Literal["effective", "superseded"] = "effective"
     supersedes_event_id: str | None = None
     superseded_by_event_id: str | None = None
+    follow_up_to_event_id: str | None = None
     quantity: LedgerInt | None = None
     delivered_qty: LedgerInt | None = None
     accepted_qty: LedgerInt | None = None
@@ -474,6 +669,8 @@ class WorkEventDTO(StrictSchema):
     unit_rate_paise: LedgerInt | None = None
     payment_kind: Literal["advance", "partial", "final", "refund"] | None = None
     duration_minutes: LedgerInt | None = None
+    closure_kind: ClosureKind | None = None
+    closure_reason: str | None = None
     source: Literal["worker_reported", "contractor_acknowledged"] = "worker_reported"
     note: str | None = None
     raw_transcript: str | None = None
@@ -581,6 +778,60 @@ class CorrectEventResponse(StrictSchema):
     replayed: bool = False
 
 
+class CloseOrderRequest(StrictSchema):
+    """Explicit batch closure request for `POST /api/orders/{id}/close`."""
+
+    idempotency_key: str = Field(..., min_length=1, max_length=128)
+    workspace_id: str = Field(default=DEFAULT_WORKSPACE_ID, min_length=1)
+    expected_order_version: Annotated[
+        int, BeforeValidator(_reject_bool_and_float), Strict(), Field(ge=1)
+    ]
+    closure_kind: ClosureKind = "clean"
+    allow_unresolved_closure: bool = False
+    closure_reason: str | None = Field(default=None, max_length=300)
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+    confirmed_by_user: Literal[True] = True
+    save_transcript: bool = False
+    raw_transcript: str | None = None
+
+    _normalize_key = field_validator("idempotency_key", mode="before")(_strip_required_text)
+    _normalize_ws = field_validator("workspace_id", mode="before")(_default_workspace_id)
+    _normalize_opt = field_validator(
+        "closure_reason",
+        "note",
+        "follow_up_to_event_id",
+        "raw_transcript",
+        mode="before",
+    )(_strip_optional_text)
+
+
+class ReopenOrderRequest(StrictSchema):
+    """Explicit batch reopen request for `POST /api/orders/{id}/reopen`."""
+
+    idempotency_key: str = Field(..., min_length=1, max_length=128)
+    workspace_id: str = Field(default=DEFAULT_WORKSPACE_ID, min_length=1)
+    expected_order_version: Annotated[
+        int, BeforeValidator(_reject_bool_and_float), Strict(), Field(ge=1)
+    ]
+    reason: str | None = Field(default=None, max_length=300)
+    note: str | None = Field(default=None, max_length=300)
+    follow_up_to_event_id: str | None = Field(default=None, max_length=120)
+    confirmed_by_user: Literal[True] = True
+    save_transcript: bool = False
+    raw_transcript: str | None = None
+
+    _normalize_key = field_validator("idempotency_key", mode="before")(_strip_required_text)
+    _normalize_ws = field_validator("workspace_id", mode="before")(_default_workspace_id)
+    _normalize_opt = field_validator(
+        "reason",
+        "note",
+        "follow_up_to_event_id",
+        "raw_transcript",
+        mode="before",
+    )(_strip_optional_text)
+
+
 # ---------------------------------------------------------------------------
 # Workspace Summary & Receipt DTOs
 # ---------------------------------------------------------------------------
@@ -633,6 +884,12 @@ class AsOfStanding(StrictSchema):
     total_advance_or_credit_paise: LedgerInt = Field(..., ge=0)
     active_orders_count: LedgerInt = Field(default=0, ge=0)
     overdue_orders_count: LedgerInt = Field(default=0, ge=0)
+    closed_unresolved_orders_count: LedgerInt = Field(default=0, ge=0)
+    closed_unresolved_outstanding_paise: LedgerInt = Field(default=0, ge=0)
+    closed_clean_orders_count: LedgerInt = Field(default=0, ge=0)
+
+
+WorkspaceAsOfStanding = AsOfStanding
 
 
 class WorkspaceSummaryResponse(StrictSchema):
@@ -673,6 +930,7 @@ class ReceiptQuantities(StrictSchema):
     rework_qty: LedgerInt = Field(..., ge=0)
     rejected_qty: LedgerInt = Field(..., ge=0)
     unaccounted_qty: LedgerInt = Field(..., ge=0)
+    rework_resolved_qty: LedgerInt = Field(default=0, ge=0)
 
 
 class ReceiptFinances(StrictSchema):
@@ -703,6 +961,9 @@ class ReceiptResponse(StrictSchema):
     receipt_version: LedgerInt = Field(..., ge=1)
     generated_at_utc: str
     record_source: Literal["worker_reported"] = "worker_reported"
+    closure_state: ClosureState = "open"
+    closure_kind: ClosureKind | None = None
+    closure_reason: str | None = None
     terms: ReceiptTerms
     quantities: ReceiptQuantities
     finances_for_contractor_share: ReceiptFinances
@@ -714,9 +975,15 @@ class ReceiptResponse(StrictSchema):
         "Worker-reported personal record; review before sharing manually."
     )
 
+    _normalize_closure_reason = field_validator("closure_reason", mode="before")(
+        _strip_optional_text
+    )
     _check_generated_at = field_validator("generated_at_utc", mode="before")(
         _validate_required_utc_timestamp
     )
+
+
+ReceiptPayload = ReceiptResponse
 
 
 # ---------------------------------------------------------------------------
@@ -784,14 +1051,64 @@ class LocalizedTextDTO(StrictSchema):
     speech_text: str | None = None
 
 
+class QueryResultItemDTO(StrictSchema):
+    """Per-batch item inside structured payment, rework, or unpaid-work query answers."""
+
+    order_id: str | None = None
+    work_type: str | None = None
+    contractor_id: str | None = None
+    contractor_alias: str | None = None
+    unit: str | None = None
+    assigned_qty: LedgerInt | None = None
+    accepted_qty: LedgerInt | None = None
+    rework_qty: LedgerInt | None = None
+    rework_resolved_qty: LedgerInt | None = None
+    agreed_rate_paise: LedgerInt | None = None
+    amount_paise: LedgerInt | None = None
+    accepted_gross_paise: LedgerInt | None = None
+    gross_received_paise: LedgerInt | None = None
+    total_refunded_paise: LedgerInt | None = None
+    net_received_paise: LedgerInt | None = None
+    order_net_received_paise: LedgerInt | None = None
+    outstanding_paise: LedgerInt | None = None
+    advance_or_credit_paise: LedgerInt | None = None
+    rework_potential_paise: LedgerInt | None = None
+    payment_count: LedgerInt | None = None
+    refund_count: LedgerInt | None = None
+    is_overdue: bool = False
+    payment_due_date_ist: str | None = None
+    occurred_date_ist: str | None = None
+    work_status: WorkStatus | None = None
+    settlement_status: SettlementStatus | None = None
+    closure_state: ClosureState | None = None
+    closure_kind: ClosureKind | None = None
+    closure_reason: str | None = None
+    derived_status: str | None = None
+
+    _check_dates = field_validator(
+        "payment_due_date_ist", "occurred_date_ist", mode="before"
+    )(_validate_ist_date)
+
+
 class QueryAnswerDTO(StrictSchema):
     """Non-mutating balance or period summary answer derived from server ledger."""
 
-    query_kind: Literal["query_balance", "query_summary"]
+    query_kind: Literal[
+        "query_balance",
+        "query_summary",
+        "query_payments",
+        "query_rework",
+        "query_unpaid_work",
+    ]
     order_id: str | None = None
+    contractor_alias: str | None = None
+    period_label: str | None = None
     localized_text: LocalizedTextDTO
     order_summary: OrderReconciliationSummary | None = None
     workspace_summary: WorkspaceSummaryResponse | None = None
+    items: list[QueryResultItemDTO] = Field(default_factory=list)
+    total_amount_paise: LedgerInt | None = None
+    total_rework_qty: LedgerInt | None = None
     flags: list[DiscrepancyFlag] = Field(default_factory=list)
 
 
@@ -813,6 +1130,14 @@ class VoiceParseRequest(StrictSchema):
     )
 
 
+class ClarificationOptionDTO(StrictSchema):
+    """Structured clickable/audible option for single-question clarification."""
+
+    id: str = Field(..., min_length=1, max_length=64)
+    label: str = Field(..., min_length=1, max_length=160)
+    reply_text: str = Field(..., min_length=1, max_length=160)
+
+
 class VoiceParseResponse(StrictSchema):
     """Non-mutating structured draft/query response for `POST /api/voice/parse`."""
 
@@ -820,14 +1145,22 @@ class VoiceParseResponse(StrictSchema):
         "create_order",
         "update_progress",
         "record_delivery",
+        "resolve_rework",
+        "amend_order",
         "record_payment",
         "record_refund",
         "record_expense",
         "record_work_time",
         "note_discrepancy",
+        "close_batch",
+        "reopen_batch",
+        "correct_event",
         "bundle",
         "query_balance",
         "query_summary",
+        "query_payments",
+        "query_rework",
+        "query_unpaid_work",
         "clarify",
         "correct_draft",
         "confirm",
@@ -836,7 +1169,18 @@ class VoiceParseResponse(StrictSchema):
         "unsupported",
     ]
     locale: str = Field(..., min_length=2)
+    workflow_stage: Literal[
+        "captured",
+        "needs_clarification",
+        "ready_for_read_back",
+        "awaiting_confirmation",
+        "confirmed",
+        "validation_failed",
+        "unsupported",
+        "cancelled",
+    ] | None = None
     resolved_order_id: str | None = None
+    target_event_id: str | None = None
     expected_order_version: LedgerInt | None = None
     candidate_orders: list[CandidateOrderDTO] = Field(default_factory=list)
     operations: list[ConfirmedOperation | dict[str, Any]] = Field(default_factory=list)
@@ -845,6 +1189,10 @@ class VoiceParseResponse(StrictSchema):
     missing_fields: list[str] = Field(default_factory=list)
     uncertain_fields: list[str] = Field(default_factory=list)
     clarification_prompt: LocalizedTextDTO | None = None
+    clarification_context: dict[str, Any] | None = None
+    clarification_options: list[ClarificationOptionDTO] = Field(default_factory=list)
+    read_back_facts: dict[str, Any] | None = None
+    draft_signature: str | None = None
     warnings: list[WarningDTO] = Field(default_factory=list)
     requires_confirmation: bool = True
     navigation_target: Literal["speak", "work", "earnings", "settings", "login"] | None = None
@@ -858,6 +1206,10 @@ __all__ = [
     "AmountPaise",
     "AsOfStanding",
     "CandidateOrderDTO",
+    "ClarificationOptionDTO",
+    "CloseOrderRequest",
+    "ClosureKind",
+    "ClosureState",
     "ConfirmEventsRequest",
     "ConfirmEventsResponse",
     "ConfirmedOperation",
@@ -873,6 +1225,7 @@ __all__ = [
     "DiscrepancyNotedOp",
     "DurationMinutes",
     "ExpenseRecordedOp",
+    "LedgerInt",
     "LocalizedTextDTO",
     "MAX_AMOUNT_PAISE",
     "MAX_DURATION_MINUTES",
@@ -880,10 +1233,13 @@ __all__ = [
     "MAX_QTY",
     "MAX_UNIT_RATE_PAISE",
     "NonNegativeQty",
+    "OrderAmendedOp",
+    "OrderClosedOp",
     "OrderCreatedOp",
     "OrderDetailResponse",
     "OrderHeader",
     "OrderReconciliationSummary",
+    "OrderReopenedOp",
     "OrderWithSummary",
     "OrdersListResponse",
     "PaymentReceivedOp",
@@ -893,18 +1249,27 @@ __all__ = [
     "PositiveQty",
     "ProgressAddedOp",
     "QueryAnswerDTO",
+    "QueryResultItemDTO",
     "ReceiptFinances",
     "ReceiptOptionalExpenses",
+    "ReceiptPayload",
     "ReceiptQuantities",
     "ReceiptResponse",
     "ReceiptTerms",
+    "ReopenOrderRequest",
+    "ReworkResolvedOp",
+    "SettlementStatus",
+    "StrictExactInt",
     "StrictSchema",
     "UNIT_SYNONYMS",
     "UnitRatePaise",
+    "UnresolvedReasonCode",
     "VoiceParseRequest",
     "VoiceParseResponse",
     "WarningDTO",
     "WorkEventDTO",
+    "WorkStatus",
     "WorkTimeRecordedOp",
+    "WorkspaceAsOfStanding",
     "WorkspaceSummaryResponse",
 ]

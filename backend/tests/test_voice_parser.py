@@ -404,3 +404,189 @@ def test_phase5_unrelated_draft_preservation_hedged_numbers_and_transcribe_error
         assert nd["operations"][0].get("payment_due_date_ist") is None
 
 
+def test_phase4_kannada_regional_field_corrections_and_pending_queries(
+    tmp_path: Path,
+) -> None:
+    """Validate Hindi/Hinglish + Kannada regional parsing, field corrections, queries, and navigation."""
+    with _make_client(tmp_path) as client:
+        # 1. Kannada script & Kanglish order creation + numbers/rupees/pairs/names
+        kn_script = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "ನೂರು ಜೋಡಿ ಹೊಲಿಗೆ ಕೆಲಸ ಹದಿನೆಂಟು ರೂಪಾಯಿ ಪ್ರತಿ ಜೋಡಿ ನಾಳೆ",
+                "locale": "kn-IN",
+            },
+        )
+        assert kn_script.status_code == 200
+        kd = kn_script.json()
+        assert kd["intent"] == "create_order"
+        assert kd["locale"] == "kn-IN"
+        op = kd["operations"][0]
+        assert op["quantity"] == 100
+        assert op["unit"] == "pair"
+        assert op["unit_rate_paise"] == 1800
+        assert op["work_type"] == "stitching"
+        assert op["delivery_due_date_ist"] == "2026-11-29"
+        assert "ವ್ಯಕ್ತಿ:" in kd["read_back_facts"]["read_back_text"]
+
+        # 2. Field corrections on an active draft: name, unit, work_type, rate, Kannada qty
+        corr_name = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "Ramesh nahi, Suresh",
+                "locale": "hi-IN",
+                "current_draft": {
+                    "operations": [{**op, "contractor_alias": "Ramesh"}]
+                },
+            },
+        )
+        assert corr_name.status_code == 200
+        cn = corr_name.json()
+        assert cn["intent"] == "correct_draft"
+        assert cn["workflow_stage"] == "ready_for_read_back"
+        assert cn["operations"][0]["contractor_alias"] == "Suresh"
+
+        corr_unit = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "pair nahi, piece",
+                "locale": "en-IN",
+                "current_draft": {"operations": cn["operations"]},
+            },
+        )
+        assert corr_unit.status_code == 200
+        cu = corr_unit.json()
+        assert cu["operations"][0]["unit"] == "piece"
+
+        corr_rate = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "rate 22 karo",
+                "locale": "hi-IN",
+                "current_draft": {"operations": cu["operations"]},
+            },
+        )
+        assert corr_rate.status_code == 200
+        cr = corr_rate.json()
+        assert cr["operations"][0]["unit_rate_paise"] == 2200
+
+        corr_kn_qty = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "100 alla, 120 jodi",
+                "locale": "kn-IN",
+                "current_draft": {"operations": cr["operations"]},
+            },
+        )
+        assert corr_kn_qty.status_code == 200
+        ckq = corr_kn_qty.json()
+        assert ckq["operations"][0]["quantity"] == 120
+        assert ckq["draft_signature"] != cn["draft_signature"]
+
+        # 3. Kannada confirm / cancel / uncertain phrases
+        for conf_text in ("houdu save maadi", "ಹೌದು ದೃಢೀಕರಿಸಿ"):
+            c_res = client.post(
+                "/api/voice/parse",
+                json={"transcript": conf_text, "locale": "kn-IN"},
+            )
+            assert c_res.status_code == 200
+            assert c_res.json()["intent"] == "confirm"
+
+        for unc_text in ("gothilla", "nodona"):
+            u_res = client.post(
+                "/api/voice/parse",
+                json={"transcript": unc_text, "locale": "kn-IN"},
+            )
+            assert u_res.status_code == 200
+            assert u_res.json()["intent"] != "confirm"
+
+        for can_text in ("beda", "ರದ್ದುಮಾಡಿ"):
+            can_res = client.post(
+                "/api/voice/parse",
+                json={"transcript": can_text, "locale": "kn-IN"},
+            )
+            assert can_res.status_code == 200
+            assert can_res.json()["intent"] == "cancel"
+
+        # 4. Kannada progress + expense bundle and pending work + payment queries
+        open_kn_order_id = client.post(
+            "/api/events/confirm",
+            json={
+                "idempotency_key": "kn-open-batch-1",
+                "confirmed_by_user": True,
+                "operations": [
+                    {
+                        "kind": "order_created",
+                        "work_type": "stitching",
+                        "unit": "pair",
+                        "quantity": 100,
+                        "unit_rate_paise": 1800,
+                        "contractor_alias": "Kavitha",
+                    }
+                ],
+            },
+        ).json()["order"]["id"]
+
+        kn_bundle = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "ಇಂದು 35 ಜೋಡಿ ಮುಗಿಸಿದೆ ಮತ್ತು ದಾರಕ್ಕೆ 40 ರೂಪಾಯಿ ಖರ್ಚಾಗಿದೆ",
+                "locale": "kn-IN",
+                "active_order_id": open_kn_order_id,
+            },
+        )
+        assert kn_bundle.status_code == 200
+        kb = kn_bundle.json()
+        assert kb["intent"] == "bundle"
+        assert kb["operations"][0]["kind"] == "progress_added"
+        assert kb["operations"][0]["quantity"] == 35
+        assert kb["operations"][1]["kind"] == "expense_recorded"
+        assert kb["operations"][1]["amount_paise"] == 4000
+
+        seeded = client.post("/api/demo/reset", json={"seed_mode": "canonical_demo"}).json()
+        seeded_order_id = seeded["seeded_order_id"]
+
+        kn_pending = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "ಎಷ್ಟು ಕೆಲಸ ಮತ್ತು ಬಾಕಿ ಇದೆ",
+                "locale": "kn-IN",
+                "active_order_id": seeded_order_id,
+            },
+        )
+        assert kn_pending.status_code == 200
+        kp = kn_pending.json()
+        assert kp["intent"] == "query_balance"
+        assert "100" in kp["query_answer"]["localized_text"]["text"]
+        assert "440" in kp["query_answer"]["localized_text"]["text"]
+
+        hi_pending_work = client.post(
+            "/api/voice/parse",
+            json={
+                "transcript": "Kitna kaam baaki hai",
+                "locale": "hi-IN",
+                "active_order_id": seeded_order_id,
+            },
+        )
+        assert hi_pending_work.status_code == 200
+        assert hi_pending_work.json()["intent"] == "query_balance"
+        assert "काम बाकी" in hi_pending_work.json()["query_answer"]["localized_text"]["text"]
+
+        # 5. Voice navigation across tabs and language switch
+        nav_earn = client.post(
+            "/api/voice/parse",
+            json={"transcript": "galike torisu", "locale": "kn-IN"},
+        )
+        assert nav_earn.status_code == 200
+        assert nav_earn.json()["intent"] == "navigate"
+        assert nav_earn.json()["navigation_target"] == "earnings"
+
+        nav_lang = client.post(
+            "/api/voice/parse",
+            json={"transcript": "Kannada dalli", "locale": "en-IN"},
+        )
+        assert nav_lang.status_code == 200
+        assert nav_lang.json()["intent"] == "navigate"
+        assert nav_lang.json()["target_locale"] == "kn-IN"
+
+

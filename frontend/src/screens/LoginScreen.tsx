@@ -8,6 +8,7 @@ import {
 } from "../api/client";
 import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
 import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
+import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   BRAND_NAME,
   BRAND_TAGLINE,
@@ -25,10 +26,13 @@ import {
 } from "../components/Icons";
 import { probeVoiceCapabilities } from "../voice/capabilities";
 import {
+  cancelActiveRecognitionSessions,
+  isSpeechSynthesisActive,
   speakLocalizedText,
   startBrowserRecognitionSession,
   stopAllSpeechSynthesis,
   type SpeechCaptureController,
+  type VoiceAdapterErrorCode,
 } from "../voice/speechAdapter";
 
 export interface LoginScreenProps {
@@ -105,23 +109,61 @@ export function LoginScreen({
     };
   }, []);
 
+  function formatVoiceNameError(code: VoiceAdapterErrorCode): string {
+    const voiceCopy = getVoiceCopy(locale);
+    switch (code) {
+      case "insecure_context":
+        return voiceCopy.micUnavailableInsecure;
+      case "unsupported":
+        return voiceCopy.micUnsupportedBrowser;
+      case "language_not_supported":
+        return voiceCopy.micLanguageUnsupported;
+      case "not_allowed":
+        return voiceCopy.micDeniedRecovery;
+      case "audio_capture":
+        return voiceCopy.micHardwareUnavailable;
+      case "network":
+        return voiceCopy.micNetworkError;
+      case "aborted":
+        return voiceCopy.micInterruptedMessage;
+      case "no_speech":
+        return voiceCopy.noSpeechMessage;
+      default:
+        return copy.voiceNameErrorFallback;
+    }
+  }
+
   function handleHearInstructions(): void {
+    const voiceCopy = getVoiceCopy(locale);
+    if (nameCaptureRef.current) {
+      nameCaptureRef.current.cancel();
+      nameCaptureRef.current = null;
+      setIsListeningName(false);
+    }
+    cancelActiveRecognitionSessions();
     if (isSpeakingGuide) {
       stopAllSpeechSynthesis();
       setIsSpeakingGuide(false);
       return;
     }
-    setGuideCaption(copy.spokenInstructions);
     const result = speakLocalizedText({
       text: copy.spokenInstructions,
       locale,
       muted: false,
+      onBeforeSpeak: () => {
+        nameCaptureRef.current?.cancel();
+        nameCaptureRef.current = null;
+        setIsListeningName(false);
+      },
       onStart: () => setIsSpeakingGuide(true),
       onEnd: () => setIsSpeakingGuide(false),
       onError: () => setIsSpeakingGuide(false),
     });
     if (!result.started) {
       setIsSpeakingGuide(false);
+      setGuideCaption(`${copy.spokenInstructions} (${voiceCopy.ttsVoiceMissingNote})`);
+    } else {
+      setGuideCaption(copy.spokenInstructions);
     }
   }
 
@@ -137,8 +179,12 @@ export function LoginScreen({
     setErrorMessage(null);
 
     const caps = probeVoiceCapabilities(locale);
-    if (!caps.sttSupported || !caps.isSecureContext) {
-      setErrorMessage(copy.voiceNameErrorFallback);
+    if (!caps.isSecureContext) {
+      setErrorMessage(formatVoiceNameError("insecure_context"));
+      return;
+    }
+    if (!caps.sttSupported) {
+      setErrorMessage(formatVoiceNameError("unsupported"));
       return;
     }
 
@@ -146,6 +192,9 @@ export function LoginScreen({
       locale,
       onStart: () => setIsListeningName(true),
       onResult: (update) => {
+        if (isSpeechSynthesisActive()) {
+          return;
+        }
         const cleaned = cleanSpokenPersonName(update.transcript);
         if (cleaned) {
           setName(cleaned);
@@ -159,17 +208,17 @@ export function LoginScreen({
         setIsListeningName(false);
         nameCaptureRef.current = null;
       },
-      onError: () => {
+      onError: (code) => {
         setIsListeningName(false);
         nameCaptureRef.current = null;
-        setErrorMessage(copy.voiceNameErrorFallback);
+        setErrorMessage(formatVoiceNameError(code));
       },
     });
     if (started.started) {
       nameCaptureRef.current = started.controller;
     } else {
       setIsListeningName(false);
-      setErrorMessage(copy.voiceNameErrorFallback);
+      setErrorMessage(formatVoiceNameError(started.reason));
     }
   }
 
@@ -285,13 +334,13 @@ export function LoginScreen({
       existing && !existing.has_pin
         ? await loginWorkerProfile({ profile_id: existing.id })
         : await registerWorkerProfile({
-            name: "Lakshmi",
-            preferred_locale: locale,
-            default_work_type: "stitching",
-            default_unit: "pair",
-            default_rate_paise: 1800,
-            default_contractor: "Ramesh",
-          });
+          name: "Lakshmi",
+          preferred_locale: locale,
+          default_work_type: "stitching",
+          default_unit: "pair",
+          default_rate_paise: 1800,
+          default_contractor: "Ramesh",
+        });
 
     setIsLoadingSample(false);
     if (!authRes.ok) {

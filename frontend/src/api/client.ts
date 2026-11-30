@@ -511,6 +511,46 @@ export interface VoiceParseRequest {
   conversation_context?: Record<string, unknown> | null;
 }
 
+/** Structured choice option returned during single-question clarification. */
+export interface ClarificationOptionDTO {
+  id: string;
+  label: string;
+  reply_text: string;
+}
+
+/** Server-derived facts assembled deterministically for visual & spoken read-back. */
+export interface ReadBackFactsDTO {
+  order_id: string | null;
+  contractor_alias: string | null;
+  work_type: string | null;
+  unit: string | null;
+  rate_paise: number | null;
+  rate_display: string;
+  batch_label: string;
+  action_summary: string;
+  conditional_order_value_paise: number | null;
+  accepted_gross_paise: number | null;
+  resulting_outstanding_paise: number | null;
+  resulting_advance_or_credit_paise: number | null;
+  resulting_net_earned_paise: number | null;
+  resulting_net_cash_paise: number | null;
+  resulting_balance_display: string;
+  read_back_text: string;
+  read_back_speech_text: string;
+  draft_signature: string | null;
+}
+
+/** Explicit clarification/read-back stage reported by `/api/voice/parse`. */
+export type ServerWorkflowStage =
+  | "captured"
+  | "needs_clarification"
+  | "ready_for_read_back"
+  | "awaiting_confirmation"
+  | "confirmed"
+  | "validation_failed"
+  | "unsupported"
+  | "cancelled";
+
 /** Non-mutating structured draft/query response for `POST /api/voice/parse`. */
 export interface VoiceParseResponse {
   intent:
@@ -532,6 +572,7 @@ export interface VoiceParseResponse {
     | "navigate"
     | "unsupported";
   locale: string;
+  workflow_stage?: ServerWorkflowStage | null;
   resolved_order_id: string | null;
   expected_order_version: number | null;
   candidate_orders: CandidateOrderDTO[];
@@ -541,6 +582,10 @@ export interface VoiceParseResponse {
   missing_fields: string[];
   uncertain_fields: string[];
   clarification_prompt: LocalizedTextDTO | null;
+  clarification_context?: Record<string, unknown> | null;
+  clarification_options?: ClarificationOptionDTO[];
+  read_back_facts?: ReadBackFactsDTO | null;
+  draft_signature?: string | null;
   warnings: WarningDTO[];
   requires_confirmation: boolean;
   navigation_target?: "speak" | "work" | "earnings" | "settings" | "login" | null;

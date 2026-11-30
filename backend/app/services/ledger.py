@@ -65,15 +65,15 @@ from app.services.clock import (
     resolve_period_window,
     utc_to_ist_date,
 )
-from app.services.money import (
+from datetime import date
+from app.domain import (
     MAX_AMOUNT_PAISE,
     MAX_ORDER_TOTAL_PAISE,
-    format_inr_paise,
-)
-from app.services.reconciliation import (
+    DomainValidationError,
     build_receipt_payload,
     compute_order_reconciliation,
     compute_workspace_summary,
+    format_inr_paise,
 )
 
 _ALLOWED_STATUS_FILTERS = frozenset({"active", "completed", "closed", "all"})
@@ -626,67 +626,27 @@ def _validate_projected_order_invariants(
     projected_events: list[dict[str, Any]],
     *,
     field_prefix: str,
-) -> None:
-    """Enforce order-wide quantity and refund invariants across all projected effective events."""
-    assigned_qty = int(order_dict["assigned_qty"])
-    completed_qty = 0
-    gross_received = 0
-    total_refunded = 0
-    delivery_count = 0
-
-    for ev in projected_events:
-        if ev.get("status", "effective") != "effective":
-            continue
-        kind = ev.get("event_kind")
-        if kind == "progress_added":
-            completed_qty += int(ev["quantity"])
-        elif kind == "delivery_classified":
-            delivery_count += 1
-            delivered = int(ev["delivered_qty"])
-            accepted = int(ev["accepted_qty"])
-            rework = int(ev["rework_qty"])
-            rejected = int(ev["rejected_qty"])
-            unaccounted = int(ev["unaccounted_qty"])
-            if delivered > assigned_qty:
-                raise _validation_error(
-                    f"Delivered quantity ({delivered}) exceeds assigned quantity ({assigned_qty}).",
-                    field=field_prefix,
-                    subcode="DELIVERED_EXCEEDS_ASSIGNED",
-                )
-            if delivered != accepted + rework + rejected + unaccounted:
-                raise _validation_error(
-                    "Delivered quantity must equal accepted + rework + rejected + unaccounted.",
-                    field=field_prefix,
-                    subcode="QUANTITY_CONSERVATION_ERROR",
-                )
-        elif kind == "payment_received":
-            gross_received += int(ev["amount_paise"])
-        elif kind == "payment_refunded":
-            total_refunded += int(ev["amount_paise"])
-
-    if delivery_count > 1:
-        raise ApiError(
-            status_code=422,
-            code="UNSUPPORTED_OPERATION",
-            message="An order can have at most one effective delivery classification.",
-            details={
-                "operation": "delivery_classified",
-                "suggestion": "Use the event correction flow to update delivery counts.",
-            },
-        )
-    if completed_qty > assigned_qty:
+    today_ist: date,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Enforce all order-wide quantity, unit, and refund invariants via Phase 1 app.domain."""
+    try:
+        return compute_order_reconciliation(order_dict, projected_events, today_ist)
+    except DomainValidationError as exc:
+        if exc.code == "DUPLICATE_DELIVERY":
+            raise ApiError(
+                status_code=422,
+                code="UNSUPPORTED_OPERATION",
+                message="An order can have at most one effective delivery classification.",
+                details={
+                    "operation": "delivery_classified",
+                    "suggestion": "Use the event correction flow to update delivery counts.",
+                },
+            ) from exc
         raise _validation_error(
-            f"Total completed quantity ({completed_qty}) exceeds assigned quantity ({assigned_qty}).",
+            exc.message,
             field=field_prefix,
-            subcode="PROGRESS_EXCEEDS_ASSIGNED",
-        )
-    if total_refunded > gross_received:
-        raise _validation_error(
-            f"Projected total refunded ({format_inr_paise(total_refunded)}) exceeds "
-            f"gross payments received ({format_inr_paise(gross_received)}).",
-            field=field_prefix,
-            subcode="REFUND_EXCEEDS_RECEIVED",
-        )
+            subcode=exc.subcode,
+        ) from exc
 
 
 def _load_active_orders(conn: sqlite3.Connection, workspace_id: str) -> list[dict[str, Any]]:
@@ -935,13 +895,12 @@ def confirm_events(
                     if warning is not None:
                         warnings.append(warning)
 
-                _validate_projected_order_invariants(
-                    order_dict, projected_events, field_prefix="operations"
-                )
-
                 now_utc_iso = format_utc_iso(clock.now_utc())
-                summary_dict, flag_dicts = compute_order_reconciliation(
-                    order_dict, projected_events, clock.today_ist()
+                summary_dict, flag_dicts = _validate_projected_order_invariants(
+                    order_dict,
+                    projected_events,
+                    field_prefix="operations",
+                    today_ist=clock.today_ist(),
                 )
                 order_dict["status"] = summary_dict["derived_status"]
                 order_dict["version"] = current_version + 1
@@ -1171,10 +1130,11 @@ def correct_event(
                     warnings.append(warning)
 
             projected_events.append(new_event)
-            _validate_projected_order_invariants(
+            summary_dict, flag_dicts = _validate_projected_order_invariants(
                 projected_order,
                 projected_events,
                 field_prefix="replacement_operation",
+                today_ist=clock.today_ist(),
             )
 
             # 7. Mark target superseded BEFORE inserting new effective row (unique index safe).
@@ -1188,9 +1148,6 @@ def correct_event(
                 (new_event_id, event_id),
             )
 
-            summary_dict, flag_dicts = compute_order_reconciliation(
-                projected_order, projected_events, clock.today_ist()
-            )
             projected_order["status"] = summary_dict["derived_status"]
             projected_order["version"] = current_version + 1
             projected_order["updated_at_utc"] = created_at_utc
@@ -1714,8 +1671,12 @@ def delete_event(
                 else:
                     restored_event_id = None
 
-            _validate_projected_order_invariants(
-                order_dict, projected_events, field_prefix="event_id"
+            now_utc_iso = format_utc_iso(clock.now_utc())
+            summary_dict, flag_dicts = _validate_projected_order_invariants(
+                order_dict,
+                projected_events,
+                field_prefix="event_id",
+                today_ist=clock.today_ist(),
             )
 
             # Delete target row and stale idempotency records BEFORE restoring prior_event
@@ -1753,10 +1714,6 @@ def delete_event(
                     (restored_event_id, order_dict["id"]),
                 )
 
-            now_utc_iso = format_utc_iso(clock.now_utc())
-            summary_dict, flag_dicts = compute_order_reconciliation(
-                order_dict, projected_events, clock.today_ist()
-            )
             order_dict["status"] = summary_dict["derived_status"]
             order_dict["version"] = current_version + 1
             order_dict["updated_at_utc"] = now_utc_iso
@@ -1832,9 +1789,11 @@ def _preview_projected_summary(
         if warning is not None:
             warnings.append(warning)
 
-    _validate_projected_order_invariants(order_dict, projected_events, field_prefix="operations")
-    summary_dict, flag_dicts = compute_order_reconciliation(
-        order_dict, projected_events, clock.today_ist()
+    summary_dict, flag_dicts = _validate_projected_order_invariants(
+        order_dict,
+        projected_events,
+        field_prefix="operations",
+        today_ist=clock.today_ist(),
     )
     summary_dto, _ = _build_order_summary_dto(order_dict, summary_dict, flag_dicts)
     return summary_dto, warnings, None

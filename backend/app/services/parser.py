@@ -16,6 +16,7 @@ from typing import Any
 from app.database import get_connection
 from app.errors import ApiError
 from app.schemas_ledger import (
+    ClarificationOptionDTO,
     ConfirmedOperation,
     DeliveryClassifiedOp,
     DiscrepancyNotedOp,
@@ -31,6 +32,13 @@ from app.schemas_ledger import (
     VoiceParseRequest,
     VoiceParseResponse,
     WorkTimeRecordedOp,
+)
+from app.services.clarification import (
+    build_read_back_facts,
+    compute_draft_signature,
+    detect_accepted_only_ambiguity,
+    detect_ambiguous_initial_intent,
+    resolve_clarification_reply,
 )
 from app.services.clock import Clock, resolve_weekday_ist
 from app.services.money import (
@@ -414,13 +422,17 @@ def _build_number_word_map() -> dict[str, int]:
         "ಆರು": 6, "ಏಳು": 7, "ಎಂಟು": 8, "ಒಂಬತ್ತು": 9, "ಹತ್ತು": 10,
         "ಹನ್ನೊಂದು": 11, "ಹನ್ನೆರಡು": 12, "ಹದಿಮೂರು": 13, "ಹದಿನಾಲ್ಕು": 14, "ಹದಿನೈದು": 15,
         "ಹದಿನಾರು": 16, "ಹದಿನೇಳು": 17, "ಹದಿನೆಂಟು": 18, "ಹತ್ತೊಂಬತ್ತು": 19, "ಇಪ್ಪತ್ತು": 20,
-        "ಮೂವತ್ತು": 30, "ನಲವತ್ತು": 40, "ಐವತ್ತು": 50, "ಅರವತ್ತು": 60, "ಎಪ್ಪತ್ತು": 70,
-        "ಎಂಬತ್ತು": 80, "ತೊಂಬತ್ತು": 90, "ನೂರು": 100, "ಸಾವಿರ": 1000,
+        "ಇಪ್ಪತ್ತೊಂದು": 21, "ಇಪ್ಪತ್ತೆರಡು": 22, "ಇಪ್ಪತ್ತೈದು": 25, "ಮೂವತ್ತು": 30, "ಮೂವತ್ತೈದು": 35,
+        "ನಲವತ್ತು": 40, "ನಲವತ್ತೈದು": 45, "ಐವತ್ತು": 50, "ಅರವತ್ತು": 60, "ಎಪ್ಪತ್ತು": 70,
+        "ಎಂಬತ್ತು": 80, "ಎಂಬತ್ತೈದು": 85, "ತೊಂಬತ್ತು": 90,
+        "ನೂರು": 100, "ನೂರ": 100, "ನೂರಾ": 100, "ನೂರೈವತ್ತು": 150,
+        "ಇನ್ನೂರು": 200, "ಮುನ್ನೂರು": 300, "ಐನೂರು": 500, "ಸಾವಿರ": 1000,
         "ondu": 1, "eradu": 2, "mooru": 3, "naalku": 4, "aidu": 5,
         "aaru": 6, "elu": 7, "entu": 8, "ombattu": 9, "hattu": 10,
-        "ippattu": 20, "moovattu": 30, "nalavattu": 40, "aivattu": 50,
-        "aravattu": 60, "eppattu": 70, "embattu": 80, "tombattu": 90,
-        "nooru": 100, "saavira": 1000,
+        "hadinaidu": 15, "hadinentu": 18, "ippattu": 20, "moovattu": 30,
+        "nalavattu": 40, "aivattu": 50, "aravattu": 60, "eppattu": 70,
+        "embattu": 80, "tombattu": 90, "nooru": 100, "noora": 100, "innooru": 200,
+        "ainooru": 500, "saavira": 1000,
     })
 
     # Malayalam numbers
@@ -464,8 +476,15 @@ _MULTIPLIER_WORDS: frozenset[str] = frozenset(
         "ஆயிரத்து",
         "వంద",
         "వెయ్యి",
+        "ನೂರು",
+        "ನೂರ",
+        "ನೂರಾ",
+        "ಇನ್ನೂರು",
+        "ಐನೂರು",
         "ಸಾವಿರ",
-        "നൂറ്",
+        "saavira",
+        "noora",
+        "ನೂറ്",
         "ആയിരം",
         "lakh",
         "लाख",
@@ -990,6 +1009,107 @@ _SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
             ("வெயில்", "weather"),
             ("தெரியல", "theriyala"),
             ("பரவாயில்லை", "paravala"),
+            # Kannada multi-word & single words (script + Kanglish)
+            ("ತಿರುಗಿ ಕೊಟ್ಟೆ", "wapas diya"),
+            ("ವಾಪಸ್ ಕೊಟ್ಟೆ", "wapas diya"),
+            ("ಲೆಕ್ಕವಿಲ್ಲದ", "unaccounted"),
+            ("ಮಣಿ ಕೆಲಸ", "beading"),
+            ("ಸೇವ್ ಮಾಡಿ", "save karo"),
+            ("ಕನ್ಫರ್ಮ್ ಮಾಡಿ", "confirm karo"),
+            ("ದಾರಕ್ಕೆ ಖರ್ಚು", "dhage kharch"),
+            ("ಜೋಡಿಗಳು", "jodi"),
+            ("ಜೋಡಿ", "jodi"),
+            ("ಜೊತೆ", "jodi"),
+            ("ಜತೆ", "jodi"),
+            ("ಪೀಸುಗಳು", "pieces"),
+            ("ಪೀಸ್", "piece"),
+            ("ಡಜನ್", "dozen"),
+            ("ಬಂಡಲ್", "bundle"),
+            ("ರೂಪಾಯಿಗೆ", "rupaye"),
+            ("ರೂಪಾಯಿ", "rupaye"),
+            ("ದುಡ್ಡು", "paisa"),
+            ("ಹಣ", "payment"),
+            ("ಅಡ್ವಾನ್ಸ್", "advance"),
+            ("ಮುಂಗಡ", "advance"),
+            ("ಬಂತು", "got"),
+            ("ಸಿಕ್ಕಿತು", "got"),
+            ("ಬಂದಿದೆ", "got"),
+            ("ಸಿಕ್ಕಿದೆ", "got"),
+            ("ಕೊಟ್ಟರು", "got"),
+            ("ಕೊಟ್ಟೆ", "delivered"),
+            ("ಕಳುಹಿಸಿದೆ", "delivered"),
+            ("ಡೆಲಿವರಿ", "delivered"),
+            ("ಒಪ್ಪಿಕೊಂಡ", "accepted"),
+            ("ಸ್ವೀಕರಿಸಿದ", "accepted"),
+            ("ಸರಿಯಾಗಿದೆ", "accepted"),
+            ("ತಿದ್ದುಪಡಿ", "rework"),
+            ("ಮರುಕೆಲಸ", "rework"),
+            ("ತಿರಸ್ಕರಿಸಿದ", "reject"),
+            ("ಕಾಣೆಯಾಗಿದೆ", "unaccounted"),
+            ("ಖರ್ಚಾಗಿದೆ", "kharch"),
+            ("ಖರ್ಚು", "kharch"),
+            ("ದಾರಕ್ಕೆ", "dhage"),
+            ("ದಾರ", "dhage"),
+            ("ಸೂಜಿ", "needle"),
+            ("ಹೊಲಿಗೆ", "silai"),
+            ("ಎಂಬ್ರಾಯ್ಡರಿ", "embroidery"),
+            ("ಪ್ಯಾಕಿಂಗ್", "packing"),
+            ("ಬೀಡಿಂಗ್", "beading"),
+            ("ಕೆಲಸ", "kaam"),
+            ("ಆರ್ಡರ್", "order"),
+            ("ಗುತ್ತಿಗೆದಾರ", "thekedar"),
+            ("ಮುಗಿಸಿದೆ", "complete"),
+            ("ಪೂರ್ಣಗೊಳಿಸಿದೆ", "complete"),
+            ("ತಯಾರಾಗಿದೆ", "taiyar"),
+            ("ಮತ್ತು", "and"),
+            ("ಬಾಕಿ", "baaki"),
+            ("ಎಷ್ಟು", "kitna"),
+            ("ಇಂದು", "aaj"),
+            ("ನಾಳೆ", "tomorrow"),
+            ("ನಿನ್ನೆ", "yesterday"),
+            ("ಸೋಮವಾರ", "somwar"),
+            ("ಮಂಗಳವಾರ", "mangalwar"),
+            ("ಬುಧವಾರ", "budhwar"),
+            ("ಗುರುವಾರ", "guruwar"),
+            ("ಶುಕ್ರವಾರ", "shukrawar"),
+            ("ಶನಿವಾರ", "shaniwar"),
+            ("ಭಾನುವಾರ", "ravivar"),
+            ("ಗಂಟೆ", "ghante"),
+            ("ನಿಮಿಷ", "minute"),
+            ("ದರ", "rate"),
+            ("ಬದಲಾಯಿಸಿ", "badal"),
+            ("ಪ್ರತಿ", "prati"),
+            ("ಒಟ್ಟು", "kul"),
+            ("ಅಲ್ಲ", "nahi"),
+            ("ಇಲ್ಲ", "nahi"),
+            ("ಬೇಡ", "vendam"),
+            ("ರದ್ದುಮಾಡಿ", "cancel"),
+            ("ರದ್ದು", "cancel"),
+            ("ನಿಲ್ಲಿಸಿ", "stop"),
+            ("ಹೌದು", "haan"),
+            ("ದೃಢೀಕರಿಸಿ", "confirm"),
+            ("ಉಳಿಸಿ", "save"),
+            ("ಗಳಿಕೆ", "earnings"),
+            ("ಸಂಪಾದನೆ", "earnings"),
+            ("ಲೆಕ್ಕ", "summary"),
+            ("ಗೊತ್ತಿಲ್ಲ", "pata nahi"),
+            ("ನೋಡೋಣ", "shayed"),
+            ("jote", "jodi"),
+            ("roopayige", "rupaye"),
+            ("roopayi", "rupaye"),
+            ("roopai", "rupaye"),
+            ("holige", "silai"),
+            ("mugiside", "complete"),
+            ("kharchu", "kharch"),
+            ("daara", "dhage"),
+            ("bantu", "got"),
+            ("sikkithu", "got"),
+            ("bandide", "got"),
+            ("galike", "earnings"),
+            ("lekka", "summary"),
+            ("naale", "tomorrow"),
+            ("ninne", "yesterday"),
+            ("indu", "aaj"),
         ),
         key=lambda item: len(item[0]),
         reverse=True,
@@ -1002,7 +1122,8 @@ _SCRIPT_CANONICAL_RE = re.compile(
     + "("
     + "|".join(re.escape(src) for src, _ in _SCRIPT_CANONICAL_MAP)
     + ")"
-    + _BOUNDARY_RIGHT
+    + _BOUNDARY_RIGHT,
+    re.IGNORECASE,
 )
 
 # ---------------------------------------------------------------------------
@@ -1026,13 +1147,13 @@ _WEEKDAY_PATTERN = re.compile(
 )
 
 _SELF_CORRECTION_PAIR_RE = re.compile(
-    r"(\d[\d,]*(?:\.\d+)?)\s*(?:nahi|nahin|na|not|illa|illai|wrong|galat|instead|badal)\s*,?\s*"
+    r"(\d[\d,]*(?:\.\d+)?)\s*(?:nahi|nahin|na|not|alla|illa|illai|wrong|galat|instead|badal)\s*,?\s*"
     r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)"
     r"(?:\s*([A-Za-z]+))?",
     re.IGNORECASE,
 )
 _SELF_CORRECTION_HEAD_RE = re.compile(
-    r"^(?:nahi|nahin|na|no|not|illa|illai|wrong|galat|change\s+to|make\s+it|badlo)\s*,?\s*"
+    r"^(?:nahi|nahin|na|no|not|alla|illa|illai|wrong|galat|change\s+to|make\s+it|badlo)\s*,?\s*"
     r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)"
     r"(?:\s*([A-Za-z]+))?",
     re.IGNORECASE,
@@ -1047,10 +1168,12 @@ _CONFIRM_PHRASES: frozenset[str] = frozenset(
         "confirm it",
         "confirm karo",
         "confirm pannu",
+        "confirm maadi",
         "save",
         "save it",
         "save karo",
         "save pannu",
+        "save maadi",
         "haan",
         "ha",
         "haan ji",
@@ -1065,6 +1188,13 @@ _CONFIRM_PHRASES: frozenset[str] = frozenset(
         "aamam confirm",
         "aamam save pannu",
         "aamam confirm pannu",
+        "houdu",
+        "howdu",
+        "houdu confirm",
+        "houdu save maadi",
+        "howdu save maadi",
+        "sari save maadi",
+        "dhrudikarisi",
     }
 )
 _CANCEL_PHRASES: frozenset[str] = frozenset(
@@ -1072,6 +1202,7 @@ _CANCEL_PHRASES: frozenset[str] = frozenset(
         "cancel",
         "cancel karo",
         "cancel pannu",
+        "cancel maadi",
         "no",
         "nahi",
         "nahin",
@@ -1090,6 +1221,9 @@ _CANCEL_PHRASES: frozenset[str] = frozenset(
         "niruthu",
         "rattu",
         "illa vendam",
+        "beda",
+        "raddumaadi",
+        "nillisi",
     }
 )
 _UNCERTAIN_ASSENT_PHRASES: frozenset[str] = frozenset(
@@ -1113,6 +1247,8 @@ _UNCERTAIN_ASSENT_PHRASES: frozenset[str] = frozenset(
         "theriyala",
         "paravala",
         "paravaillai",
+        "gothilla",
+        "nodona",
         "dont know",
         "don't know",
         "not sure",
@@ -1183,6 +1319,21 @@ _NON_CONTRACTOR_WORDS: frozenset[str] = frozenset(
         "unse",
         "mujhe",
         "mere",
+        "roopayi",
+        "roopai",
+        "jote",
+        "kelasa",
+        "holige",
+        "duddu",
+        "eshtu",
+        "baaki",
+        "indu",
+        "naale",
+        "ninne",
+        "houdu",
+        "howdu",
+        "beda",
+        "alla",
     }
 )
 
@@ -1203,17 +1354,24 @@ _OFF_TOPIC_TOKENS: tuple[str, ...] = (
 
 
 def _to_canonical_matching_text(normalized_text: str) -> str:
-    """Replace Devanagari and Tamil keywords with canonical ASCII tokens for matching."""
+    """Replace regional script & colloquial keywords with canonical ASCII tokens for matching."""
     if not normalized_text:
         return ""
     return _SCRIPT_CANONICAL_RE.sub(
-        lambda m: _SCRIPT_CANONICAL_DICT[m.group(1)],
+        lambda m: _SCRIPT_CANONICAL_DICT[m.group(1).lower()],
         normalized_text,
     )
 
 
 def _localized_text(
-    locale: str, en_text: str, hi_text: str, ta_text: str | None = None
+    locale: str,
+    en_text: str,
+    hi_text: str,
+    ta_text: str | None = None,
+    *,
+    kn_text: str | None = None,
+    te_text: str | None = None,
+    ml_text: str | None = None,
 ) -> LocalizedTextDTO:
     """Return a LocalizedTextDTO keeping the requested reply locale stable (`ADR-011`)."""
     low = locale.lower()
@@ -1221,6 +1379,12 @@ def _localized_text(
         text = hi_text
     elif low.startswith("ta"):
         text = ta_text or en_text
+    elif low.startswith("kn"):
+        text = kn_text or en_text
+    elif low.startswith("te"):
+        text = te_text or en_text
+    elif low.startswith("ml"):
+        text = ml_text or en_text
     else:
         text = en_text
     return LocalizedTextDTO(locale=locale, text=text, speech_text=text)
@@ -1350,9 +1514,25 @@ def _detect_navigation_command(
             },
         ),
     ]
-    if any(
-        cue in lowered or cue in orig_low
-        for cue in ("language", "bhasha", "bhashe", "mozhi", "switch to", "karo", "change to")
+    cmd_low = _strip_command_punct(orig_low)
+    explicit_lang_phrases = {
+        "hindi", "हिन्दी", "हिंदी",
+        "tamil", "தமிழ்",
+        "telugu", "తెలుగు",
+        "kannada", "ಕನ್ನಡ",
+        "malayalam", "മലയാളം",
+        "english",
+    }
+    if (
+        cmd_low in explicit_lang_phrases
+        or any(
+            cue in lowered or cue in orig_low
+            for cue in (
+                "language", "bhasha", "bhashe", "mozhi", "switch to", "karo",
+                "change to", "dalli", "mein", "hindi me", "tamil la", "telugu lo",
+                "in english", "maadi", "pannu",
+            )
+        )
     ) and not re.search(r"\d", original_text):
         for keywords, target_loc, msgs in lang_map:
             if any(k in lowered or k in orig_low for k in keywords):
@@ -1537,10 +1717,12 @@ def _extract_unit(text: str) -> str | None:
 
 
 def _extract_work_type(text: str) -> str:
-    """Infer concise canonical work type across EN/HI/TA keywords."""
+    """Infer concise canonical work type across EN/HI/TA/KN keywords."""
     lowered = text.lower()
-    if any(tok in lowered for tok in ("silai", "silne", "stitch", "stitching", "thaiyal")):
+    if any(tok in lowered for tok in ("silai", "silne", "stitch", "stitching", "thaiyal", "holige")):
         return "stitching"
+    if any(tok in lowered for tok in ("hemming", "hem")):
+        return "hemming"
     if any(tok in lowered for tok in ("embroidery", "kadhai", "kadhayi")):
         return "embroidery"
     if any(tok in lowered for tok in ("packing", "pack")):
@@ -1557,10 +1739,10 @@ def _strip_command_punct(text: str) -> str:
 
 
 def _extract_contractor_alias(text: str) -> str | None:
-    """Extract contractor alias from EN/HI/TA patterns while rejecting temporal/unit words."""
+    """Extract contractor alias from EN/HI/TA/KN patterns while rejecting temporal/unit words."""
     patterns = (
-        r"\b(?:from|contractor|thekedar)\s+([A-Za-z][A-Za-z0-9_ -]{0,40}?)(?=\s*(?:,|at|@|for|due|on|se|ka|ki|ke|ko|\d|$))",
-        r"\b([A-Za-z][A-Za-z0-9_-]{1,30})\s+(?:se|kitta|ke\s+order)\b",
+        r"\b(?:from|contractor|thekedar)\s+([A-Za-z][A-Za-z0-9_ -]{0,40}?)(?=\s*(?:,|at|@|for|due|on|se|ka|ki|ke|ko|avara|\d|$))",
+        r"\b([A-Za-z][A-Za-z0-9_-]{1,30})\s+(?:se|kitta|ke\s+order|avara|hatthira)\b",
     )
     for pat in patterns:
         match = re.search(pat, text, re.IGNORECASE)
@@ -1638,11 +1820,11 @@ def _resolve_delivery_date(
         return resolve_weekday_ist(weekday_match.group(1), today_ist).isoformat(), [], None
 
     lowered = canonical_text.lower()
-    if re.search(r"\b(aaj|today|indru)\b", lowered):
+    if re.search(r"\b(aaj|today|indru|indhu|indu)\b", lowered):
         return today_ist.isoformat(), [], None
-    if re.search(r"\b(tomorrow|naalai)\b", lowered):
+    if re.search(r"\b(tomorrow|naalai|naale)\b", lowered):
         return (today_ist + timedelta(days=1)).isoformat(), [], None
-    if re.search(r"\b(yesterday|nethu)\b", lowered):
+    if re.search(r"\b(yesterday|nethu|ninne)\b", lowered):
         return (today_ist - timedelta(days=1)).isoformat(), [], None
     if re.search(r"\bkal\b", lowered):
         yesterday_str = (today_ist - timedelta(days=1)).isoformat()
@@ -1705,11 +1887,90 @@ def _handle_draft_followup_or_correction(
     if not draft_ops:
         return None
 
-    # 1. Explicit self-correction (`100 nahi, 120 jodi`, `Nahi, 800`, `18 nahi, 20 rupaye`, `illa 120`)
+    # 0. Non-mutating recalculation when target batch changed after read-back
+    req_ctx = req.conversation_context or {}
+    if req_ctx.get("recalculate_draft") is True and req.active_order_id is not None:
+        order_dict = _fetch_order(conn, req.workspace_id, req.active_order_id)
+        expected_version = int(order_dict["version"])
+        eff_events = _fetch_order_events(conn, str(order_dict["id"]), effective_only=True)
+        validated_ops = [
+            OrderCreatedOp.model_validate(op)
+            if op.get("kind") == "order_created"
+            else _validate_non_create_op_dict(op)
+            for op in draft_ops
+        ]
+        if any(op is None for op in validated_ops):
+            return None
+        try:
+            projected_summary, warns, unsupported_msg = _preview_projected_summary(
+                order_dict,
+                eff_events,
+                validated_ops,  # type: ignore[arg-type]
+                ClockWrapper(today_ist),
+            )
+        except ApiError as val_exc:
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                workflow_stage="validation_failed",
+                resolved_order_id=str(order_dict["id"]),
+                expected_order_version=expected_version,
+                operations=[],
+                uncertain_fields=["conflicting_quantities"],
+                clarification_prompt=_localized_text(
+                    locale, val_exc.message, val_exc.message, val_exc.message
+                ),
+                requires_confirmation=True,
+            )
+        if unsupported_msg is not None:
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                workflow_stage="validation_failed",
+                resolved_order_id=str(order_dict["id"]),
+                expected_order_version=expected_version,
+                operations=[],
+                clarification_prompt=_localized_text(
+                    locale, unsupported_msg, unsupported_msg, unsupported_msg
+                ),
+                requires_confirmation=True,
+            )
+        sig = compute_draft_signature(draft_ops, str(order_dict["id"]), expected_version)
+        facts = build_read_back_facts(
+            locale=locale,
+            operations=draft_ops,
+            target_order=order_dict,
+            projected_summary=projected_summary,
+            draft_signature=sig,
+        )
+        return VoiceParseResponse(
+            intent="bundle" if len(draft_ops) > 1 else "correct_draft",
+            locale=locale,
+            workflow_stage="ready_for_read_back",
+            resolved_order_id=str(order_dict["id"]),
+            expected_order_version=expected_version,
+            operations=draft_ops,
+            projected_summary=projected_summary,
+            clarification_prompt=_localized_text(
+                locale,
+                f"Batch changed (v{expected_version}). Recalculated balance: {facts['resulting_balance_display']}. Review and confirm.",
+                f"बैच बदल गया (v{expected_version})। नया हिसाब: {facts['resulting_balance_display']}। जांचकर पक्का करें।",
+                f"தொகுதி மாறியது (v{expected_version}). புதிய மீதி: {facts['resulting_balance_display']}. சரிபார்த்து உறுதிசெய்யவும்.",
+            ),
+            read_back_facts=facts,
+            draft_signature=sig,
+            warnings=warns,
+            requires_confirmation=True,
+            suggested_quick_replies=_quick_confirm_chips(locale),
+        )
+
+    # 1. Explicit self-correction (`100 nahi, 120 jodi`, `100 alla, 120 jodi`, `Ramesh nahi, Suresh`, `rate 20 karo`)
     pair_m = _SELF_CORRECTION_PAIR_RE.search(canonical_text)
     head_m = _SELF_CORRECTION_HEAD_RE.search(canonical_text) if pair_m is None else None
     corr_match = pair_m or head_m
 
+    field_updated = False
+    target_idx = 0
     if corr_match is not None:
         if pair_m is not None:
             old_raw: str | None = pair_m.group(1)
@@ -1723,11 +1984,10 @@ def _handle_draft_followup_or_correction(
 
         matched_slice = corr_match.group(0).lower()
         has_currency_cue = tail_word in _CURRENCY_CUES or any(
-            cue in matched_slice for cue in ("₹", "rs", "inr", "rupaye", "rupees", "rubai", "rate")
+            cue in matched_slice for cue in ("₹", "rs", "inr", "rupaye", "rupees", "rubai", "rate", "roopayi")
         )
         has_unit_cue = tail_word in UNIT_SYNONYMS
 
-        target_idx = 0
         if len(draft_ops) > 1:
             if has_currency_cue:
                 for i, op in enumerate(draft_ops):
@@ -1773,10 +2033,13 @@ def _handle_draft_followup_or_correction(
                 target_op["unit_rate_paise"] = new_rate
             else:
                 target_op["quantity"] = _parse_int_token(new_raw)
+            field_updated = True
         elif kind == "progress_added":
             target_op["quantity"] = _parse_int_token(new_raw)
+            field_updated = True
         elif kind in {"payment_received", "payment_refunded", "expense_recorded", "discrepancy_noted"}:
             target_op["amount_paise"] = _parse_paise_token(new_raw)
+            field_updated = True
         elif kind == "delivery_classified":
             new_qty = _parse_int_token(new_raw)
             lowered_corr = canonical_text.lower()
@@ -1806,20 +2069,142 @@ def _handle_draft_followup_or_correction(
                         "Accepted + rework + rejected exceeds delivered quantity. Please verify the counts.",
                         "स्वीकृत + सुधार + रिजेक्ट कुल डिलीवर संख्या से ज़्यादा है। कृपया संख्या जाँचें।",
                         "ஏற்றுக்கொண்ட + திருத்தம் + நிராகரிக்கப்பட்ட எண்ணிக்கை டெலிவரியை விட அதிகம். தயவுசெய்து சரிபார்க்கவும்.",
+                        kn_text="ಸ್ವೀಕರಿಸಿದ + ತಿದ್ದುಪಡಿ + ತಿರಸ್ಕರಿಸಿದ ಸಂಖ್ಯೆ ತಲುಪಿಸಿದ ಪ್ರಮಾಣಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಿದೆ. ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ.",
                     ),
                     requires_confirmation=True,
                 )
             target_op["unaccounted_qty"] = rem
+            field_updated = True
         elif kind == "work_time_recorded":
             if tail_word in {"hour", "hours", "hr", "hrs", "ghanta", "ghante"}:
                 target_op["duration_minutes"] = _parse_int_token(new_raw) * 60
             else:
                 target_op["duration_minutes"] = _parse_int_token(new_raw)
+            field_updated = True
 
-        draft_ops[target_idx] = target_op
+        if field_updated:
+            draft_ops[target_idx] = target_op
+    else:
+        # 1b. Non-numeric & named-slot draft corrections (`Ramesh nahi, Suresh`, `rate 20 karo`, `unit pair`, `change work to beading`)
+        first_op = dict(draft_ops[0])
+        first_kind = first_op.get("kind")
+        lowered_c = canonical_text.lower()
+        non_num_pair = re.search(
+            r"\b([A-Za-z][A-Za-z0-9_-]{1,30})\s+(?:nahi|nahin|not|alla|illa|illai|wrong|galat|instead|badal)\s*,?\s*([A-Za-z][A-Za-z0-9_-]{1,30})\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        named_rate = re.search(
+            r"\b(?:change\s+rate\s+to|make\s+rate|rate)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        named_qty = re.search(
+            rf"\b(?:change\s+(?:quantity|qty|count|{_UNIT_KEYS_PATTERN})\s+to|make\s+(?:quantity|qty)|quantity|qty)\s*(\d[\d,]*)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        named_name = re.search(
+            r"\b(?:change\s+(?:name|person|contractor|thekedar)\s+to|contractor|thekedar|naam|hesaru|name)\s+([A-Za-z][A-Za-z0-9_-]{1,30})\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        named_unit = re.search(
+            rf"\b(?:change\s+unit\s+to|unit)\s+({_UNIT_KEYS_PATTERN})\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+        named_work = re.search(
+            r"\b(?:change\s+work\s+to|work(?:\s+type)?)\s+([A-Za-z]+)\b",
+            canonical_text,
+            re.IGNORECASE,
+        )
+
+        if first_kind == "order_created" and named_rate is not None:
+            new_rate = _parse_paise_token(named_rate.group(1))
+            if new_rate > MAX_RATE_PAISE:
+                raise _validation_error(
+                    f"Unit rate exceeds maximum {MAX_RATE_PAISE} paise.",
+                    field="transcript",
+                    subcode="OUT_OF_RANGE_RATE",
+                )
+            first_op["unit_rate_paise"] = new_rate
+            draft_ops[0] = first_op
+            field_updated = True
+        elif first_kind in {"order_created", "progress_added"} and named_qty is not None:
+            first_op["quantity"] = _parse_int_token(named_qty.group(1))
+            draft_ops[0] = first_op
+            field_updated = True
+        elif first_kind == "order_created" and named_unit is not None:
+            first_op["unit"] = UNIT_SYNONYMS[named_unit.group(1).lower()]
+            draft_ops[0] = first_op
+            field_updated = True
+        elif first_kind == "order_created" and named_work is not None:
+            wtype = _extract_work_type(named_work.group(1))
+            if wtype != "piecework":
+                first_op["work_type"] = wtype
+                draft_ops[0] = first_op
+                field_updated = True
+        elif first_kind == "order_created" and named_name is not None:
+            cand = named_name.group(1).strip(" ,.-")
+            if cand.lower() not in _NON_CONTRACTOR_WORDS and cand.lower() not in {"karo", "maadi", "pannu"}:
+                first_op["contractor_alias"] = cand.capitalize() if cand.islower() else cand
+                draft_ops[0] = first_op
+                field_updated = True
+        elif first_kind == "order_created" and non_num_pair is not None:
+            old_tok = non_num_pair.group(1).strip().lower()
+            new_tok = non_num_pair.group(2).strip()
+            new_low = new_tok.lower()
+            if old_tok in UNIT_SYNONYMS and new_low in UNIT_SYNONYMS:
+                first_op["unit"] = UNIT_SYNONYMS[new_low]
+                draft_ops[0] = first_op
+                field_updated = True
+            elif _extract_work_type(new_low) != "piecework":
+                first_op["work_type"] = _extract_work_type(new_low)
+                draft_ops[0] = first_op
+                field_updated = True
+            elif (
+                new_low not in _NON_CONTRACTOR_WORDS
+                and new_low not in _CONFIRM_PHRASES
+                and new_low not in _CANCEL_PHRASES
+                and new_low not in {"batch", "rate", "unit", "work"}
+                and new_low not in UNIT_SYNONYMS
+            ):
+                first_op["contractor_alias"] = new_tok.capitalize() if new_tok.islower() else new_tok
+                draft_ops[0] = first_op
+                field_updated = True
+        elif first_kind == "delivery_classified":
+            slot_m = re.search(
+                r"\b(accepted|accept|rework|sudhar|rejected|reject)\s+(\d[\d,]*)\b",
+                lowered_c,
+            )
+            if slot_m is not None:
+                val = _parse_int_token(slot_m.group(2))
+                slot_k = slot_m.group(1)
+                if slot_k in {"accepted", "accept"}:
+                    first_op["accepted_qty"] = val
+                elif slot_k in {"rework", "sudhar"}:
+                    first_op["rework_qty"] = val
+                else:
+                    first_op["rejected_qty"] = val
+                rem = (
+                    int(first_op.get("delivered_qty", 0))
+                    - int(first_op.get("accepted_qty", 0))
+                    - int(first_op.get("rework_qty", 0))
+                    - int(first_op.get("rejected_qty", 0))
+                )
+                if rem >= 0:
+                    first_op["unaccounted_qty"] = rem
+                    draft_ops[0] = first_op
+                    field_updated = True
+
+    if field_updated:
+        target_op = draft_ops[target_idx]
+        kind = target_op.get("kind")
         projected_summary: OrderReconciliationSummary | dict[str, Any] | None = None
         expected_version: int | None = None
 
+        target_order_dict: dict[str, Any] | None = None
         if kind == "order_created" and target_op.get("quantity") and target_op.get("unit_rate_paise"):
             qty = int(target_op["quantity"])
             rate = int(target_op["unit_rate_paise"])
@@ -1838,6 +2223,7 @@ def _handle_draft_followup_or_correction(
             )
         elif req.active_order_id is not None:
             order_dict = _fetch_order(conn, req.workspace_id, req.active_order_id)
+            target_order_dict = order_dict
             expected_version = int(order_dict["version"])
             eff_events = _fetch_order_events(conn, str(order_dict["id"]), effective_only=True)
             validated_ops = [
@@ -1847,21 +2233,66 @@ def _handle_draft_followup_or_correction(
                 for op in draft_ops
             ]
             if all(op is not None for op in validated_ops):
-                projected_summary, _, _ = _preview_projected_summary(
-                    order_dict,
-                    eff_events,
-                    validated_ops,  # type: ignore[arg-type]
-                    ClockWrapper(today_ist),
-                )
+                try:
+                    projected_summary, _, unsupported_msg = _preview_projected_summary(
+                        order_dict,
+                        eff_events,
+                        validated_ops,  # type: ignore[arg-type]
+                        ClockWrapper(today_ist),
+                    )
+                except ApiError as val_exc:
+                    return VoiceParseResponse(
+                        intent="clarify",
+                        locale=locale,
+                        workflow_stage="validation_failed",
+                        resolved_order_id=req.active_order_id,
+                        operations=[],
+                        uncertain_fields=["conflicting_quantities"],
+                        clarification_prompt=_localized_text(
+                            locale, val_exc.message, val_exc.message, val_exc.message
+                        ),
+                        requires_confirmation=True,
+                    )
+                if unsupported_msg is not None:
+                    return VoiceParseResponse(
+                        intent="clarify",
+                        locale=locale,
+                        workflow_stage="validation_failed",
+                        resolved_order_id=req.active_order_id,
+                        operations=[],
+                        clarification_prompt=_localized_text(
+                            locale, unsupported_msg, unsupported_msg, unsupported_msg
+                        ),
+                        requires_confirmation=True,
+                    )
 
+        sig = compute_draft_signature(draft_ops, req.active_order_id, expected_version)
+        facts = build_read_back_facts(
+            locale=locale,
+            operations=draft_ops,
+            target_order=target_order_dict,
+            projected_summary=projected_summary,
+            draft_signature=sig,
+        )
         return VoiceParseResponse(
             intent="correct_draft",
             locale=locale,
+            workflow_stage="ready_for_read_back",
             resolved_order_id=req.active_order_id,
             expected_order_version=expected_version,
             operations=draft_ops,
             projected_summary=projected_summary,
+            clarification_prompt=_localized_text(
+                locale,
+                f"Draft updated ({facts['resulting_balance_display']}). Please complete fresh read-back and confirm.",
+                f"ड्राफ़्ट बदल गया ({facts['resulting_balance_display']})। कृपया फिर से सुनकर/जांचकर पक्का करें।",
+                f"வரைவு மாற்றப்பட்டது ({facts['resulting_balance_display']}). மீண்டும் சரிபார்த்து உறுதிப்படுத்தவும்.",
+                kn_text=f"ಡ್ರಾಫ್ಟ್ ಬದಲಾಗಿದೆ ({facts['resulting_balance_display']}). ದಯವಿಟ್ಟು ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ ದೃಢೀಕರಿಸಿ.",
+            ),
+            read_back_facts=facts,
+            draft_signature=sig,
             requires_confirmation=True,
+            suggested_quick_replies=_quick_confirm_chips(locale),
         )
 
     # 2. Clarification follow-up for pending `"kal"` date or incomplete `order_created`
@@ -1886,19 +2317,38 @@ def _handle_draft_followup_or_correction(
                     missing.append("payment_due_date_ist")
                 if first_op.get("contractor_alias") is None:
                     missing.append("contractor_alias")
+                op_obj = OrderCreatedOp.model_validate(first_op)
+                proj = _build_create_order_summary(
+                    qty,
+                    rate,
+                    str(first_op.get("unit") or "piece"),
+                    first_op.get("payment_due_date_ist"),
+                    today_ist,
+                )
+                sig = compute_draft_signature([op_obj], None, None)
+                facts = build_read_back_facts(
+                    locale=locale,
+                    operations=[op_obj],
+                    target_order=None,
+                    projected_summary=proj,
+                    draft_signature=sig,
+                )
                 return VoiceParseResponse(
                     intent="create_order",
                     locale=locale,
-                    operations=[OrderCreatedOp.model_validate(first_op)],
-                    projected_summary=_build_create_order_summary(
-                        qty,
-                        rate,
-                        str(first_op.get("unit") or "piece"),
-                        first_op.get("payment_due_date_ist"),
-                        today_ist,
+                    workflow_stage="ready_for_read_back",
+                    operations=[op_obj],
+                    projected_summary=proj,
+                    clarification_prompt=LocalizedTextDTO(
+                        locale=locale,
+                        text=facts["read_back_text"],
+                        speech_text=facts["read_back_speech_text"],
                     ),
+                    read_back_facts=facts,
+                    draft_signature=sig,
                     missing_fields=missing,
                     requires_confirmation=True,
+                    suggested_quick_replies=_quick_confirm_chips(locale),
                 )
 
     if first_op.get("kind") == "order_created" and first_op.get("unit_rate_paise") is None:
@@ -1927,19 +2377,38 @@ def _handle_draft_followup_or_correction(
                     missing.append("payment_due_date_ist")
                 if first_op.get("contractor_alias") is None:
                     missing.append("contractor_alias")
+                op_obj = OrderCreatedOp.model_validate(first_op)
+                proj = _build_create_order_summary(
+                    qty,
+                    unit_rate,
+                    str(first_op.get("unit") or "piece"),
+                    first_op.get("payment_due_date_ist"),
+                    today_ist,
+                )
+                sig = compute_draft_signature([op_obj], None, None)
+                facts = build_read_back_facts(
+                    locale=locale,
+                    operations=[op_obj],
+                    target_order=None,
+                    projected_summary=proj,
+                    draft_signature=sig,
+                )
                 return VoiceParseResponse(
                     intent="create_order",
                     locale=locale,
-                    operations=[OrderCreatedOp.model_validate(first_op)],
-                    projected_summary=_build_create_order_summary(
-                        qty,
-                        unit_rate,
-                        str(first_op.get("unit") or "piece"),
-                        first_op.get("payment_due_date_ist"),
-                        today_ist,
+                    workflow_stage="ready_for_read_back",
+                    operations=[op_obj],
+                    projected_summary=proj,
+                    clarification_prompt=LocalizedTextDTO(
+                        locale=locale,
+                        text=facts["read_back_text"],
+                        speech_text=facts["read_back_speech_text"],
                     ),
+                    read_back_facts=facts,
+                    draft_signature=sig,
                     missing_fields=missing,
                     requires_confirmation=True,
+                    suggested_quick_replies=_quick_confirm_chips(locale),
                 )
 
     return None
@@ -2210,6 +2679,75 @@ def _parse_order_created_op(
     return op, missing_fields, uncertain, clarify_prompt, preference_applied
 
 
+def _extract_payment_received_op(
+    search_text: str, full_lowered: str
+) -> tuple[bool, PaymentReceivedOp | None]:
+    """Scan a slice of text for an explicit payment receipt without false pending-only triggers."""
+    payment_cues = (
+        "advance",
+        "peshgi",
+        "munpanam",
+        "mile",
+        "mila",
+        "mili",
+        "got",
+        "received",
+        "paid",
+        "vaanginen",
+        "vandhadhu",
+        "payment",
+    )
+    slice_lowered = search_text.lower()
+    has_pending_only = (
+        any(tok in slice_lowered for tok in ("pending", "baaki"))
+        and not any(
+            tok in slice_lowered
+            for tok in ("mile", "mila", "mili", "got", "received", "paid", "vaanginen", "vandhadhu")
+        )
+    )
+    if not any(tok in slice_lowered for tok in payment_cues) or has_pending_only:
+        return False, None
+
+    amt_match = re.search(
+        r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|"
+        r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\b",
+        search_text,
+        re.IGNORECASE,
+    )
+    if amt_match is None:
+        amt_match = re.search(
+            r"(?:advance|payment|received|paid|got|mile|mila|mili|vaanginen)\D{0,10}(\d[\d,]*(?:\.\d+)?)|"
+            r"(\d[\d,]*(?:\.\d+)?)\D{0,10}(?:advance|payment|received|paid|got|mile|mila|mili|vaanginen)",
+            search_text,
+            re.IGNORECASE,
+        )
+    if amt_match is None:
+        return True, None
+
+    raw_amt = amt_match.group(1) or amt_match.group(2)
+    if "advance" in full_lowered or "peshgi" in full_lowered or "munpanam" in full_lowered:
+        payment_kind = "advance"
+    elif any(tok in full_lowered for tok in ("final", "poora", "full")):
+        payment_kind = "final"
+    else:
+        payment_kind = "partial"
+    return True, PaymentReceivedOp(
+        amount_paise=_parse_paise_token(raw_amt),
+        payment_kind=payment_kind,  # type: ignore[arg-type]
+    )
+
+
+def _strip_matched_spans(text: str, matches: list[re.Match[str] | None]) -> str:
+    """Replace matched delivery clauses with spaces so payment scanning never steals piece counts."""
+    chars = list(text)
+    for m in matches:
+        if m is None:
+            continue
+        for idx in range(m.start(), m.end()):
+            chars[idx] = " "
+    return "".join(chars)
+
+
 def _parse_existing_order_ops(
     canonical_text: str,
     original_text: str,
@@ -2253,7 +2791,9 @@ def _parse_existing_order_ops(
             ),
         )
 
-    # 2. Delivery classification (`record_delivery`)
+    # 2. Delivery classification (`record_delivery`, optionally bundled atomically with payment/expense)
+    delivery_op: DeliveryClassifiedOp | None = None
+    non_delivery_text = canonical_text
     delivery_cues = (
         "accept",
         "accepted",
@@ -2290,7 +2830,7 @@ def _parse_existing_order_ops(
             acc_m = re.search(r"accept(?:ed)?\s*(\d[\d,]*(?:\.\d+)?)", canonical_text, re.IGNORECASE)
 
         rew_m = re.search(
-            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rework|correction|sudhar|thirutham)\b",
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:returned\s+(?:for\s+)?|for\s+)?(?:rework|correction|sudhar|thirutham)\b",
             canonical_text,
             re.IGNORECASE,
         )
@@ -2302,7 +2842,7 @@ def _parse_existing_order_ops(
             )
 
         rej_m = re.search(
-            r"(\d[\d,]*(?:\.\d+)?)\s*(?:reject(?:ed)?|kharab|cancel)\b",
+            r"(\d[\d,]*(?:\.\d+)?)\s*(?:returned\s+as\s+)?(?:reject(?:ed)?|kharab|cancel)\b",
             canonical_text,
             re.IGNORECASE,
         )
@@ -2321,12 +2861,18 @@ def _parse_existing_order_ops(
                 re.IGNORECASE,
             )
 
-        if deliv_m and acc_m:
-            delivered_qty = _parse_int_token(deliv_m.group(1))
+        has_explicit_split_buckets = any(m is not None for m in (rew_m, rej_m, unacc_m))
+        if acc_m and (deliv_m is not None or has_explicit_split_buckets):
             accepted_qty = _parse_int_token(acc_m.group(1))
             rework_qty = _parse_int_token(rew_m.group(1)) if rew_m else 0
             rejected_qty = _parse_int_token(rej_m.group(1)) if rej_m else 0
-            remainder = delivered_qty - accepted_qty - rework_qty - rejected_qty
+            explicit_unacc = _parse_int_token(unacc_m.group(1)) if unacc_m else None
+            if deliv_m is not None:
+                delivered_qty = _parse_int_token(deliv_m.group(1))
+                remainder = delivered_qty - accepted_qty - rework_qty - rejected_qty
+            else:
+                remainder = explicit_unacc if explicit_unacc is not None else 0
+                delivered_qty = accepted_qty + rework_qty + rejected_qty + remainder
 
             if remainder < 0:
                 return (
@@ -2350,47 +2896,39 @@ def _parse_existing_order_ops(
                         ),
                     ),
                 )
-            if unacc_m is not None:
-                explicit_unacc = _parse_int_token(unacc_m.group(1))
-                if explicit_unacc != remainder:
-                    return (
-                        "clarify",
-                        [],
-                        [],
-                        ["delivery_quantities"],
-                        _localized_text(
-                            locale,
-                            (
-                                f"Counts ({accepted_qty} accepted + {rework_qty} rework + {rejected_qty} rejected + "
-                                f"{explicit_unacc} unaccounted) do not add up to delivered ({delivered_qty})."
-                            ),
-                            (
-                                f"संख्या ({accepted_qty} सही + {rework_qty} सुधार + {rejected_qty} रिजेक्ट + "
-                                f"{explicit_unacc} कम) कुल डिलीवर ({delivered_qty}) से मेल नहीं खाती।"
-                            ),
-                            (
-                                f"எண்ணிக்கைகள் ({accepted_qty} ஓகே + {rework_qty} திருத்தம் + {rejected_qty} நிராகரிப்பு + "
-                                f"{explicit_unacc} குறைவு) மொத்த டெலிவரி ({delivered_qty}) உடன் பொருந்தவில்லை."
-                            ),
+            if explicit_unacc is not None and explicit_unacc != remainder:
+                return (
+                    "clarify",
+                    [],
+                    [],
+                    ["delivery_quantities"],
+                    _localized_text(
+                        locale,
+                        (
+                            f"Counts ({accepted_qty} accepted + {rework_qty} rework + {rejected_qty} rejected + "
+                            f"{explicit_unacc} unaccounted) do not add up to delivered ({delivered_qty})."
                         ),
-                    )
-            return (
-                "record_delivery",
-                [
-                    DeliveryClassifiedOp(
-                        delivered_qty=delivered_qty,
-                        accepted_qty=accepted_qty,
-                        rework_qty=rework_qty,
-                        rejected_qty=rejected_qty,
-                        unaccounted_qty=remainder,
-                    )
-                ],
-                [],
-                [],
-                None,
+                        (
+                            f"संख्या ({accepted_qty} सही + {rework_qty} सुधार + {rejected_qty} रिजेक्ट + "
+                            f"{explicit_unacc} कम) कुल डिलीवर ({delivered_qty}) से मेल नहीं खाती।"
+                        ),
+                        (
+                            f"எண்ணிக்கைகள் ({accepted_qty} ஓகே + {rework_qty} திருத்தம் + {rejected_qty} நிராகரிப்பு + "
+                            f"{explicit_unacc} குறைவு) மொத்த டெலிவரி ({delivered_qty}) உடன் பொருந்தவில்லை."
+                        ),
+                    ),
+                )
+            delivery_op = DeliveryClassifiedOp(
+                delivered_qty=delivered_qty,
+                accepted_qty=accepted_qty,
+                rework_qty=rework_qty,
+                rejected_qty=rejected_qty,
+                unaccounted_qty=remainder,
             )
-
-        if deliv_m and not acc_m:
+            non_delivery_text = _strip_matched_spans(
+                canonical_text, [deliv_m, acc_m, rew_m, rej_m, unacc_m]
+            )
+        elif deliv_m and not acc_m:
             return (
                 "clarify",
                 [],
@@ -2403,17 +2941,40 @@ def _parse_existing_order_ops(
                     "டெலிவரி செய்ததில் எத்தனை ஓகே, திருத்தம் அல்லது நிராகரிப்பு ஆனது?",
                 ),
             )
-        if acc_m and not deliv_m:
+        elif acc_m and not deliv_m:
+            acc_only_qty = _parse_int_token(acc_m.group(1))
+            if any(tok in lowered for tok in ("additional", "more", "extra", "aur")):
+                return (
+                    "clarify",
+                    [],
+                    ["delivered_qty"],
+                    ["accepted_mode"],
+                    _localized_text(
+                        locale,
+                        (
+                            f"You mentioned {acc_only_qty} additional accepted. Confirm total delivered & "
+                            "accepted counts or use the delivery Correct flow so pieces are not double-counted."
+                        ),
+                        (
+                            f"आपने {acc_only_qty} अतिरिक्त स्वीकृत बताए। दोबारा गिनती से बचने के लिए कुल "
+                            "डिलीवरी व स्वीकृत संख्या की पुष्टि करें।"
+                        ),
+                        (
+                            f"கூடுதலாக {acc_only_qty} ஏற்றுக்கொள்ளப்பட்டதைச் சொன்னீர்கள். இரட்டைப் பதிவு "
+                            "தவிர்க்க மொத்த டெலிவரி மற்றும் ஏற்ற எண்ணிக்கையை உறுதிப்படுத்தவும்."
+                        ),
+                    ),
+                )
             return (
                 "clarify",
                 [],
                 ["delivered_qty"],
-                [],
+                ["accepted_mode"],
                 _localized_text(
                     locale,
-                    "How many total pieces were delivered in this batch?",
-                    "कुल कितने पीस/जोड़ी डिलीवर किए गए थे?",
-                    "மொத்தம் எத்தனை பீஸ்/ஜோடி டெலிவரி செய்யப்பட்டது?",
+                    f"Does {acc_only_qty} accepted mean the total accepted out of a delivery, or {acc_only_qty} additional accepted?",
+                    f"क्या {acc_only_qty} स्वीकार होने का मतलब डिलीवरी में से कुल स्वीकार संख्या है, या {acc_only_qty} और अतिरिक्त स्वीकार हुए हैं?",
+                    f"{acc_only_qty} ஏற்றுக்கொண்டது என்பது டெலிவரியில் மொத்த ஏற்ற எண்ணிக்கையா, அல்லது கூடுதலாக {acc_only_qty} ஏற்றுக்கொள்ளப்பட்டதா?",
                 ),
             )
 
@@ -2540,66 +3101,23 @@ def _parse_existing_order_ops(
                 ),
             )
 
-    if progress_op is not None and expense_op is not None:
-        operations.extend([progress_op, expense_op])
-        return "bundle", operations, [], uncertain_fields, clarify_prompt
+    # 4. Payment received (`record_payment`, standalone or bundled with delivery/progress/expense)
+    saw_payment_cue, payment_op = _extract_payment_received_op(non_delivery_text, lowered)
+
+    combined_ops: list[ConfirmedOperation] = [
+        op for op in (progress_op, delivery_op, payment_op, expense_op) if op is not None
+    ]
+    if len(combined_ops) > 1:
+        return "bundle", combined_ops, [], uncertain_fields, clarify_prompt
+    if delivery_op is not None:
+        return "record_delivery", [delivery_op], [], [], None
     if progress_op is not None:
         return "update_progress", [progress_op], [], uncertain_fields, clarify_prompt
     if expense_op is not None:
         return "record_expense", [expense_op], [], [], None
-
-    # 4. Payment received (`record_payment`) — guard against `"payment pending"` without received verb
-    payment_cues = (
-        "advance",
-        "peshgi",
-        "munpanam",
-        "mile",
-        "mila",
-        "mili",
-        "received",
-        "paid",
-        "vaanginen",
-        "vandhadhu",
-        "payment",
-    )
-    has_pending_only = (
-        any(tok in lowered for tok in ("pending", "baaki"))
-        and not any(tok in lowered for tok in ("mile", "mila", "mili", "received", "paid", "vaanginen", "vandhadhu"))
-    )
-    if any(tok in lowered for tok in payment_cues) and not has_pending_only:
-        amt_match = re.search(
-            r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)|"
-            r"(\d[\d,]*(?:\.\d+)?)\s*(?:rupaye|rupees|rupee|rs\.?|rubai)\b",
-            canonical_text,
-            re.IGNORECASE,
-        )
-        if amt_match is None:
-            amt_match = re.search(
-                r"(?:advance|payment|received|paid|mile|mila|mili|vaanginen)\D{0,10}(\d[\d,]*(?:\.\d+)?)|"
-                r"(\d[\d,]*(?:\.\d+)?)\D{0,10}(?:advance|payment|received|paid|mile|mila|mili|vaanginen)",
-                canonical_text,
-                re.IGNORECASE,
-            )
-        if amt_match:
-            raw_amt = amt_match.group(1) or amt_match.group(2)
-            if "advance" in lowered or "peshgi" in lowered or "munpanam" in lowered:
-                payment_kind = "advance"
-            elif any(tok in lowered for tok in ("final", "poora", "full")):
-                payment_kind = "final"
-            else:
-                payment_kind = "partial"
-            return (
-                "record_payment",
-                [
-                    PaymentReceivedOp(
-                        amount_paise=_parse_paise_token(raw_amt),
-                        payment_kind=payment_kind,  # type: ignore[arg-type]
-                    )
-                ],
-                [],
-                [],
-                None,
-            )
+    if payment_op is not None:
+        return "record_payment", [payment_op], [], [], None
+    if saw_payment_cue:
         return (
             "clarify",
             [],
@@ -2697,10 +3215,12 @@ def _format_summary_answer(
         hourly_en = f"Effective hourly: {format_inr_paise(ps.effective_hourly_paise)}/hr."
         hourly_hi = f"प्रति घंटा कमाई: {format_inr_paise(ps.effective_hourly_paise)}/घंटा।"
         hourly_ta = f"மணி நேர வருமானம்: {format_inr_paise(ps.effective_hourly_paise)}/மணி."
+        hourly_kn = f"ಪ್ರತಿ ಗಂಟೆ ಗಳಿಕೆ: {format_inr_paise(ps.effective_hourly_paise)}/ಗಂಟೆ."
     else:
         hourly_en = "Working hours not recorded."
         hourly_hi = "काम के घंटे दर्ज नहीं हैं।"
         hourly_ta = "வேலை நேரம் பதிவு செய்யப்படவில்லை."
+        hourly_kn = "ಕೆಲಸದ ಗಂಟೆಗಳು ದಾಖಲಾಗಿಲ್ಲ."
 
     en_text = (
         f"Accepted gross: {format_inr_paise(ps.accepted_gross_paise)}, "
@@ -2723,27 +3243,47 @@ def _format_summary_answer(
         f"நிகர பணம்: {format_inr_paise(ps.net_cash_paise)}. "
         f"மொத்த பாக்கி: {format_inr_paise(outstanding)}. {hourly_ta}"
     )
-    return _localized_text(locale, en_text, hi_text, ta_text)
+    kn_text = (
+        f"ಸ್ವೀಕರಿಸಿದ ಕೆಲಸ: {format_inr_paise(ps.accepted_gross_paise)}, "
+        f"ಖರ್ಚು: {format_inr_paise(ps.expenses_paise)}, "
+        f"ನಿವ್ವಳ ಗಳಿಕೆ: {format_inr_paise(ps.net_earned_paise)}, "
+        f"ನಿವ್ವಳ ನಗದು: {format_inr_paise(ps.net_cash_paise)}. "
+        f"ಒಟ್ಟು ಬಾಕಿ: {format_inr_paise(outstanding)}. {hourly_kn}"
+    )
+    return _localized_text(locale, en_text, hi_text, ta_text, kn_text=kn_text)
 
 
 def _format_balance_answer(locale: str, summary_dto: OrderReconciliationSummary) -> LocalizedTextDTO:
-    """Format server order balance reconciliation strictly in the requested locale."""
+    """Format server order pending work and pending payment reconciliation in the requested locale."""
     en_text = (
-        f"According to your records: accepted gross {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"According to your records: {summary_dto.completed_qty} of {summary_dto.assigned_qty} completed "
+        f"({summary_dto.remaining_to_complete_qty} pending work; {summary_dto.rework_qty} rework); "
+        f"accepted gross {format_inr_paise(summary_dto.accepted_gross_paise)}, "
         f"received {format_inr_paise(summary_dto.net_received_paise)}, "
         f"outstanding balance {format_inr_paise(summary_dto.outstanding_paise)}."
     )
     hi_text = (
-        f"आपके रिकॉर्ड के अनुसार: स्वीकृत काम {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"आपके रिकॉर्ड के अनुसार: {summary_dto.assigned_qty} में से {summary_dto.completed_qty} पूरा "
+        f"({summary_dto.remaining_to_complete_qty} काम बाकी; {summary_dto.rework_qty} सुधार); "
+        f"स्वीकृत काम {format_inr_paise(summary_dto.accepted_gross_paise)}, "
         f"प्राप्त {format_inr_paise(summary_dto.net_received_paise)}, "
         f"बकाया {format_inr_paise(summary_dto.outstanding_paise)}।"
     )
     ta_text = (
-        f"உங்கள் பதிவின்படி: ஏற்றுக்கொண்ட வேலை {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"உங்கள் பதிவின்படி: {summary_dto.assigned_qty}-ல் {summary_dto.completed_qty} முடிந்தது "
+        f"({summary_dto.remaining_to_complete_qty} மீதி வேலை; {summary_dto.rework_qty} திருத்தம்); "
+        f"ஏற்றுக்கொண்ட வேலை {format_inr_paise(summary_dto.accepted_gross_paise)}, "
         f"பெற்ற தொகை {format_inr_paise(summary_dto.net_received_paise)}, "
         f"பாக்கி தொகை {format_inr_paise(summary_dto.outstanding_paise)}."
     )
-    return _localized_text(locale, en_text, hi_text, ta_text)
+    kn_text = (
+        f"ನಿಮ್ಮ ದಾಖಲೆಯ ಪ್ರಕಾರ: {summary_dto.assigned_qty} ರಲ್ಲಿ {summary_dto.completed_qty} ಪೂರ್ಣವಾಗಿದೆ "
+        f"({summary_dto.remaining_to_complete_qty} ಬಾಕಿ ಕೆಲಸ; {summary_dto.rework_qty} ತಿದ್ದುಪಡಿ); "
+        f"ಸ್ವೀಕರಿಸಿದ ಕೆಲಸ {format_inr_paise(summary_dto.accepted_gross_paise)}, "
+        f"ಪಡೆದದ್ದು {format_inr_paise(summary_dto.net_received_paise)}, "
+        f"ಬಾಕಿ ಹಣ {format_inr_paise(summary_dto.outstanding_paise)}."
+    )
+    return _localized_text(locale, en_text, hi_text, ta_text, kn_text=kn_text)
 
 
 def parse_voice_draft(
@@ -2803,6 +3343,7 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="cancel",
                 locale=locale,
+                workflow_stage="cancelled",
                 resolved_order_id=req.active_order_id,
                 requires_confirmation=False,
             )
@@ -2811,9 +3352,47 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="confirm",
                 locale=locale,
+                workflow_stage="confirmed",
                 resolved_order_id=req.active_order_id,
                 requires_confirmation=False,
             )
+
+        # 1b. Pending structured clarification follow-up from `conversation_context`
+        req_ctx = req.conversation_context or {}
+        pending_clarif_ctx = req_ctx.get("clarification_context")
+        if isinstance(pending_clarif_ctx, dict) and pending_clarif_ctx.get("ambiguity_kind"):
+            clarif_resp = resolve_clarification_reply(
+                conn=conn,
+                workspace_id=req.workspace_id,
+                clarification_ctx=pending_clarif_ctx,
+                reply_text=canonical_text,
+                locale=locale,
+                active_orders=active_orders,
+                active_order_id=req.active_order_id,
+                today_ist=today_ist,
+                preview_fn=_preview_projected_summary,
+                build_order_summary_fn=_build_create_order_summary,
+                build_candidates_fn=_build_candidate_orders,
+                clock_wrapper=ClockWrapper(today_ist),
+                fetch_order_events_fn=_fetch_order_events,
+            )
+            if clarif_resp is not None:
+                return clarif_resp
+            if (
+                pending_clarif_ctx.get("ambiguity_kind") == "unclear_unit"
+                and pending_clarif_ctx.get("original_text")
+            ):
+                orig_clarif = str(pending_clarif_ctx["original_text"])
+                unk_u = str(pending_clarif_ctx.get("unknown_unit") or "")
+                chosen_u = canonical_text.strip().lower()
+                replaced = (
+                    re.sub(rf"\b{re.escape(unk_u)}\b", chosen_u, orig_clarif, flags=re.IGNORECASE)
+                    if unk_u
+                    else f"{orig_clarif} {chosen_u}"
+                )
+                original_text = replaced
+                normalized_text = _normalize_utterance(original_text)
+                canonical_text = _to_canonical_matching_text(normalized_text)
 
         # 2. Active draft self-correction (F11) or pending clarification follow-up
         draft_followup = _handle_draft_followup_or_correction(
@@ -2832,6 +3411,20 @@ def parse_voice_draft(
         nav_resp = _detect_navigation_command(lowered, original_text, locale)
         if nav_resp is not None:
             return nav_resp
+
+        # 2b. Required semantic ambiguity detection (e.g. "I got 30,000 for 10 pairs", "15 returned", mixed/unclear units)
+        if not any(tok in lowered for tok in ("balance", "baaki", "summary", "kamaya", "earnings")):
+            ambig_resp = detect_ambiguous_initial_intent(
+                canonical_text=work_text,
+                original_text=original_text,
+                locale=locale,
+                extract_unit_fn=_extract_unit,
+                extract_contractor_fn=_extract_contractor_alias,
+                extract_work_type_fn=_extract_work_type,
+                active_orders=active_orders,
+            )
+            if ambig_resp is not None:
+                return ambig_resp
 
         # 3. Unsupported explicit split-rate / rate amendment
         if any(
@@ -2872,11 +3465,14 @@ def parse_voice_draft(
                 "earnings",
                 "summary",
                 "mera hisab",
+                "eshtu galiside",
+                "nanna galike",
+                "indina lekka",
             )
         ):
-            if any(re.search(rf"\b{t}\b", lowered) for t in ("aaj", "today", "indru")):
+            if any(re.search(rf"\b{t}\b", lowered) for t in ("aaj", "today", "indru", "indu")):
                 period = "today"
-            elif any(re.search(rf"\b{t}\b", lowered) for t in ("mahine", "mahina", "month")):
+            elif any(re.search(rf"\b{t}\b", lowered) for t in ("mahine", "mahina", "month", "tingalu")):
                 period = "this_month"
             else:
                 period = "all"
@@ -2894,13 +3490,21 @@ def parse_voice_draft(
                 requires_confirmation=False,
             )
 
-        # 5. Query balance (`query_balance`) — never misclassify `baaki 65 jodi complete`
+        # 5. Query balance (`query_balance`) — covers both pending work and pending payment
         balance_phrases = (
             "paisa baaki",
+            "kaam baaki",
             "kitna baaki",
+            "kitna kaam baaki",
+            "pending work",
+            "work pending",
+            "kelasa baaki",
+            "duddu baaki",
+            "eshtu baaki",
             "baaki evvalavu",
             "evvalavu baaki",
             "evvalavu paaki",
+            "evvalavu velai baaki",
             "paaki ullathu",
             "baaki ullathu",
             "balance",
@@ -2945,6 +3549,7 @@ def parse_voice_draft(
                             "Multiple active orders exist. Which order do you want to check?",
                             "एक से ज़्यादा चालू ऑर्डर हैं। आप किस ऑर्डर का हिसाब देखना चाहते हैं?",
                             "ஒன்றுக்கு மேற்பட்ட ஆர்டர்கள் உள்ளன. எந்த ஆர்டரின் கணக்கைப் பார்க்க வேண்டும்?",
+                            kn_text="ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಕೆಲಸದ ಬ್ಯಾಚ್‌ಗಳಿವೆ. ನೀವು ಯಾವ ಬ್ಯಾಚ್ ವಿವರ ನೋಡಬೇಕು?",
                         ),
                         requires_confirmation=False,
                     )
@@ -2957,6 +3562,7 @@ def parse_voice_draft(
                         "No active order found in this passbook yet.",
                         "इस पासबुक में अभी कोई चालू ऑर्डर नहीं है।",
                         "இந்த பாஸ்புக்கில் இன்னும் செயலில் உள்ள ஆர்டர் இல்லை.",
+                        kn_text="ಈ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಸಕ್ರಿಯ ಬ್ಯಾಚ್ ಇಲ್ಲ.",
                     ),
                     requires_confirmation=False,
                 )
@@ -3049,10 +3655,16 @@ def parse_voice_draft(
                 return VoiceParseResponse(
                     intent="clarify",
                     locale=locale,
+                    workflow_stage="needs_clarification",
                     operations=[parsed_op],
                     missing_fields=missing_fields,
                     uncertain_fields=uncertain_fields,
                     clarification_prompt=clarify_prompt,
+                    clarification_context={
+                        "ambiguity_kind": "missing_order_fields",
+                        "missing_fields": missing_fields,
+                        "partial_op": parsed_op,
+                    },
                     requires_confirmation=True,
                     preference_applied=preference_applied,
                     suggested_quick_replies=_quick_confirm_chips(locale, include_rate_chips=include_rate),
@@ -3070,16 +3682,6 @@ def parse_voice_draft(
                     "आपने लगभग संख्या बोली है। कृपया सटीक पीस गिनती और दर की पुष्टि करें।",
                     "நீங்கள் தோராயமான எண்ணைச் சொன்னீர்கள். சரியான எண்ணிக்கை மற்றும் விலையை உறுதிப்படுத்தவும்.",
                 )
-            if clarify_prompt is None:
-                rate_fmt = format_inr_paise(parsed_op.unit_rate_paise)
-                ctr_suffix = f" ({parsed_op.contractor_alias})" if parsed_op.contractor_alias else ""
-                clarify_prompt = _build_confirm_prompt(
-                    locale,
-                    f"{parsed_op.quantity} {parsed_op.unit}s {parsed_op.work_type} at {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
-                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
-                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix}",
-                    saved_pref_note=preference_applied,
-                )
             preview_summary = _build_create_order_summary(
                 parsed_op.quantity,
                 parsed_op.unit_rate_paise,
@@ -3087,9 +3689,29 @@ def parse_voice_draft(
                 parsed_op.payment_due_date_ist,
                 today_ist,
             )
+            sig = compute_draft_signature([parsed_op], None, None)
+            facts = build_read_back_facts(
+                locale=locale,
+                operations=[parsed_op],
+                target_order=None,
+                projected_summary=preview_summary,
+                draft_signature=sig,
+            )
+            if clarify_prompt is None:
+                rate_fmt = format_inr_paise(parsed_op.unit_rate_paise)
+                ctr_suffix = f" ({parsed_op.contractor_alias})" if parsed_op.contractor_alias else ""
+                bal_txt = facts["resulting_balance_display"]
+                clarify_prompt = _build_confirm_prompt(
+                    locale,
+                    f"{parsed_op.quantity} {parsed_op.unit}s {parsed_op.work_type} at {rate_fmt}/{parsed_op.unit}{ctr_suffix} — {bal_txt}",
+                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix} — {bal_txt}",
+                    f"{parsed_op.quantity} {parsed_op.unit} {parsed_op.work_type} {rate_fmt}/{parsed_op.unit}{ctr_suffix} — {bal_txt}",
+                    saved_pref_note=preference_applied,
+                )
             return VoiceParseResponse(
                 intent="clarify" if uncertain_fields else "create_order",
                 locale=locale,
+                workflow_stage="needs_clarification" if uncertain_fields else "ready_for_read_back",
                 resolved_order_id=None,
                 expected_order_version=None,
                 operations=[parsed_op],
@@ -3097,6 +3719,8 @@ def parse_voice_draft(
                 missing_fields=missing_fields,
                 uncertain_fields=uncertain_fields,
                 clarification_prompt=clarify_prompt,
+                read_back_facts=facts if not uncertain_fields else None,
+                draft_signature=sig if not uncertain_fields else None,
                 requires_confirmation=True,
                 preference_applied=preference_applied,
                 suggested_quick_replies=[] if uncertain_fields else _quick_confirm_chips(locale),
@@ -3144,9 +3768,31 @@ def parse_voice_draft(
             work_text, original_text, locale
         )
         if not operations:
+            if "accepted_mode" in uncertain_fields:
+                acc_m = re.search(r"(\d[\d,]*)", work_text)
+                acc_val = int(acc_m.group(1).replace(",", "")) if acc_m else 0
+                inferred_wt = _extract_work_type(work_text)
+                inferred_ctr = _extract_contractor_alias(original_text) or _extract_contractor_alias(work_text)
+                cand_order = None
+                if len(active_orders) == 1:
+                    cand_order = active_orders[0]
+                elif req.active_order_id:
+                    cand_order = next((o for o in active_orders if str(o["id"]) == req.active_order_id), None)
+                return detect_accepted_only_ambiguity(
+                    canonical_text=work_text,
+                    original_text=original_text,
+                    locale=locale,
+                    accepted_qty=acc_val,
+                    unit=_extract_unit(work_text),
+                    contractor_alias=inferred_ctr,
+                    work_type=inferred_wt,
+                    resolved_order=cand_order,
+                )
+
             return VoiceParseResponse(
                 intent="clarify",
                 locale=locale,
+                workflow_stage="needs_clarification",
                 resolved_order_id=req.active_order_id if has_open_draft else None,
                 operations=preserved_open_ops if has_open_draft else [],
                 missing_fields=missing_fields,
@@ -3164,6 +3810,7 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="clarify",
                 locale=locale,
+                workflow_stage="needs_clarification",
                 resolved_order_id=req.active_order_id,
                 operations=operations,
                 uncertain_fields=["quantity_or_amount"],
@@ -3176,6 +3823,49 @@ def parse_voice_draft(
                 requires_confirmation=True,
             )
 
+        # For unlabelled payments ("Got 1000") across multiple batches without explicit batch name, always disambiguate
+        has_named_filter = any(
+            o.get("contractor_alias_snap")
+            and re.search(rf"\b{re.escape(str(o['contractor_alias_snap']).strip().lower())}\b", lowered)
+            for o in active_orders
+        ) or (_extract_work_type(work_text) != "piecework")
+        if (
+            intent == "record_payment"
+            and len(active_orders) >= 2
+            and not has_named_filter
+            and not (req.conversation_context or {}).get("order_disambiguated")
+        ):
+            amt_txt = format_inr_paise(operations[0].amount_paise)  # type: ignore[union-attr]
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                workflow_stage="needs_clarification",
+                resolved_order_id=None,
+                expected_order_version=None,
+                candidate_orders=_build_candidate_orders(active_orders),
+                operations=operations,
+                missing_fields=["order_id"],
+                uncertain_fields=["batch_allocation"],
+                clarification_prompt=_localized_text(
+                    locale,
+                    f"Got {amt_txt} — which batch is this payment for, or is it a split / payment allocation?",
+                    f"{amt_txt} मिले — यह भुगतान किस बैच के लिए है, या अलग-अलग बैच में बँटवारा है?",
+                    f"{amt_txt} கிடைத்தது — இது எந்தத் தொகுதிக்கான பணம், அல்லது பிரித்துப் பகிர வேண்டுமா?",
+                ),
+                clarification_context={
+                    "ambiguity_kind": "batch_selection",
+                    "pending_operation": operations[0].model_dump(mode="json"),
+                },
+                clarification_options=[
+                    ClarificationOptionDTO(
+                        id="split_allocation",
+                        label="Payment allocation across batches",
+                        reply_text="Split allocation",
+                    )
+                ],
+                requires_confirmation=True,
+            )
+
         # Resolve target active order (`F14` preserves extracted `operations` when ambiguous)
         target_order, candidates = _resolve_target_order(
             conn, req, active_orders, work_text, original_text
@@ -3185,6 +3875,7 @@ def parse_voice_draft(
                 return VoiceParseResponse(
                     intent="clarify",
                     locale=locale,
+                    workflow_stage="needs_clarification",
                     resolved_order_id=None,
                     expected_order_version=None,
                     candidate_orders=_build_candidate_orders(candidates),
@@ -3196,11 +3887,16 @@ def parse_voice_draft(
                         "एक से ज़्यादा चालू ऑर्डर हैं। कृपया चुनें कि किस ऑर्डर में जोड़ना है।",
                         "ஒன்றுக்கு மேற்பட்ட செயலில் உள்ள ஆர்டர்கள் உள்ளன. எந்த ஆர்டரைப் புதுப்பிக்க வேண்டும் எனத் தேர்ந்தெடுக்கவும்.",
                     ),
+                    clarification_context={
+                        "ambiguity_kind": "batch_selection",
+                        "pending_operation": operations[0].model_dump(mode="json"),
+                    },
                     requires_confirmation=True,
                 )
             return VoiceParseResponse(
                 intent="clarify",
                 locale=locale,
+                workflow_stage="needs_clarification",
                 operations=operations,
                 missing_fields=["order_id"],
                 clarification_prompt=_localized_text(
@@ -3219,6 +3915,7 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="unsupported",
                 locale=locale,
+                workflow_stage="validation_failed",
                 resolved_order_id=str(target_order["id"]),
                 expected_order_version=int(target_order["version"]),
                 operations=operations,
@@ -3237,6 +3934,13 @@ def parse_voice_draft(
                         "தானியங்கி மாற்றம் செய்யப்படாது."
                     ),
                 ),
+                clarification_options=[
+                    ClarificationOptionDTO(
+                        id=order_unit,
+                        label=f"Use order unit ({order_unit})",
+                        reply_text=order_unit,
+                    )
+                ],
                 requires_confirmation=False,
             )
 
@@ -3245,6 +3949,7 @@ def parse_voice_draft(
             return VoiceParseResponse(
                 intent="clarify",
                 locale=locale,
+                workflow_stage="needs_clarification",
                 resolved_order_id=str(target_order["id"]),
                 expected_order_version=int(target_order["version"]),
                 operations=operations,
@@ -3259,13 +3964,32 @@ def parse_voice_draft(
                 requires_confirmation=True,
             )
 
-        projected_summary, warnings, unsupported_msg = _preview_projected_summary(
-            target_order, eff_events, operations, clock
-        )
+        try:
+            projected_summary, warnings, unsupported_msg = _preview_projected_summary(
+                target_order, eff_events, operations, clock
+            )
+        except ApiError as validation_exc:
+            return VoiceParseResponse(
+                intent="clarify",
+                locale=locale,
+                workflow_stage="validation_failed",
+                resolved_order_id=str(target_order["id"]),
+                expected_order_version=int(target_order["version"]),
+                operations=[],
+                uncertain_fields=["conflicting_quantities"],
+                clarification_prompt=_localized_text(
+                    locale,
+                    validation_exc.message,
+                    validation_exc.message,
+                    validation_exc.message,
+                ),
+                requires_confirmation=True,
+            )
         if unsupported_msg is not None:
             return VoiceParseResponse(
                 intent="unsupported",
                 locale=locale,
+                workflow_stage="validation_failed",
                 resolved_order_id=str(target_order["id"]),
                 expected_order_version=int(target_order["version"]),
                 operations=operations,
@@ -3279,34 +4003,32 @@ def parse_voice_draft(
                 requires_confirmation=False,
             )
 
-        op_summary_bits: list[str] = []
-        for op_item in operations:
-            if op_item.kind == "progress_added":
-                op_summary_bits.append(f"{op_item.quantity} {order_unit} completed")
-            elif op_item.kind == "expense_recorded":
-                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} expense")
-            elif op_item.kind == "payment_received":
-                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} received")
-            elif op_item.kind == "payment_refunded":
-                op_summary_bits.append(f"{format_inr_paise(op_item.amount_paise)} refunded")
-            elif op_item.kind == "delivery_classified":
-                op_summary_bits.append(
-                    f"{op_item.delivered_qty} delivered ({op_item.accepted_qty} accepted)"
-                )
-        batch_label = str(target_order["work_type"])
-        if target_order["contractor_alias_snap"]:
-            batch_label = f"{batch_label} ({target_order['contractor_alias_snap']})"
-        summary_text = f"{', '.join(op_summary_bits)} for {batch_label}"
+        sig = compute_draft_signature(
+            operations,
+            str(target_order["id"]),
+            int(target_order["version"]),
+        )
+        facts = build_read_back_facts(
+            locale=locale,
+            operations=operations,
+            target_order=target_order,
+            projected_summary=projected_summary,
+            draft_signature=sig,
+        )
+        summary_text = facts["read_back_text"]
         ready_prompt = _build_confirm_prompt(locale, summary_text, summary_text, summary_text)
 
         return VoiceParseResponse(
             intent=intent,  # type: ignore[arg-type]
             locale=locale,
+            workflow_stage="ready_for_read_back",
             resolved_order_id=str(target_order["id"]),
             expected_order_version=int(target_order["version"]),
             operations=operations,
             projected_summary=projected_summary,
             clarification_prompt=ready_prompt,
+            read_back_facts=facts,
+            draft_signature=sig,
             warnings=warnings,
             requires_confirmation=True,
             suggested_quick_replies=_quick_confirm_chips(locale),

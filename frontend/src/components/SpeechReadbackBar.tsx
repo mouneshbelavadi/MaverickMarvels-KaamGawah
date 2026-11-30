@@ -28,6 +28,8 @@ export interface SpeechReadbackBarProps {
   onBeforeSpeak?: () => void;
   /** Optional lifecycle hooks when playback starts/ends. */
   onSpeakingChange?: (speaking: boolean) => void;
+  /** Optional callback fired ONLY when genuine speech playback completes cleanly. */
+  onReadbackCompleted?: () => void;
 }
 
 /**
@@ -45,6 +47,7 @@ export function SpeechReadbackBar({
   onMutedChange,
   onBeforeSpeak,
   onSpeakingChange,
+  onReadbackCompleted,
 }: SpeechReadbackBarProps) {
   const voiceCopy = getVoiceCopy(locale);
   const [internalMuted, setInternalMuted] = useState<boolean>(false);
@@ -88,6 +91,7 @@ export function SpeechReadbackBar({
       onEnd: () => {
         stopRef.current = null;
         updateSpeaking(false);
+        onReadbackCompleted?.();
       },
       onError: () => {
         stopRef.current = null;

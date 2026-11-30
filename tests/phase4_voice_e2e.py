@@ -108,15 +108,23 @@ _MOCK_SPEECH_INIT_SCRIPT = """
   Object.defineProperty(window, "speechSynthesis", {
     configurable: true,
     value: {
+      speaking: false,
       getVoices() { return window.__kgSpeechMock.voices; },
       addEventListener() {},
       removeEventListener() {},
-      cancel() { window.__kgSpeechMock.cancelCount += 1; },
+      cancel() {
+        window.__kgSpeechMock.cancelCount += 1;
+        this.speaking = false;
+      },
       speak(utt) {
         window.__kgSpeechMock.speakCount += 1;
         window.__kgSpeechMock.spokenTexts.push({ text: utt.text, lang: utt.lang });
+        this.speaking = true;
         if (utt.onstart) setTimeout(() => { if (typeof utt.onstart === "function") utt.onstart(new Event("start")); }, 5);
-        if (utt.onend) setTimeout(() => { if (typeof utt.onend === "function") utt.onend(new Event("end")); }, 40);
+        if (utt.onend) setTimeout(() => {
+          this.speaking = false;
+          if (typeof utt.onend === "function") utt.onend(new Event("end"));
+        }, 80);
       }
     }
   });
@@ -180,7 +188,7 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             # Self-correction ("100 nahi, 120 jodi") replaces 100 -> 120 (never 220)
             page.get_by_role("button", name="बोलने के लिए टैप करें").click()
             page.evaluate('window.__kgSpeechMock.emitResult("100 nahi, 120 jodi", true)')
-            page.locator(".kg-voice-panel .kg-review-summary").get_by_text("120").wait_for(state="visible", timeout=5000)
+            page.locator(".kg-voice-panel .kg-review-list").get_by_text("120").wait_for(state="visible", timeout=5000)
             assert "220" not in page.locator(".kg-voice-panel .kg-review-summary").inner_text()
 
             # Uncertain assent ("theek hai") must NOT commit!
@@ -247,6 +255,50 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             )
             page.get_by_role("button", name="Review Entry").click()
             page.locator("text=Confirm or choose the date").wait_for(state="visible", timeout=5000)
+            page.get_by_role("button", name="Cancel").first.click()
+
+            # 6. Phase 4 adapter hardening:
+            # 6a. TTS playback cancels active mic cleanly & drops echoed recognition result while speaking
+            page.get_by_role("button", name="Tap to Speak").click()
+            page.locator(".kg-voice-transcript-box").wait_for(state="visible", timeout=5000)
+            page.get_by_role("button", name="Hear What I Can Do").click()
+            page.evaluate('window.__kgSpeechMock.emitResult("New order 999 pairs", true)')
+            page.wait_for_timeout(120)
+            assert page.locator(".kg-voice-transcript-box").count() == 0, "Listening must stop when TTS speaks"
+            assert page.locator(".kg-voice-panel .kg-review-summary").count() == 0, "Echoed TTS audio must not become a command"
+
+            # 6b. Stop Listening flushes non-final interim transcript cleanly instead of hanging in listening
+            page.get_by_role("button", name="Tap to Speak").click()
+            page.evaluate('window.__kgSpeechMock.emitResult("New order 25 pairs 18 rupees per pair", false)')
+            page.get_by_role("button", name="Stop Listening").click()
+            page.locator(".kg-voice-panel .kg-review-summary").wait_for(state="visible", timeout=5000)
+            assert "25" in page.locator(".kg-voice-panel .kg-review-list").inner_text()
+            page.get_by_role("button", name="Cancel").first.click()
+
+            # 6c. Language-not-supported, network (must disclose connectivity requirement), and interruption errors
+            for err_code, expected_substr in (
+                ("language-not-supported", "does not support"),
+                ("network", "active connection"),
+                ("aborted", "interrupted"),
+            ):
+                page.get_by_role("button", name="Tap to Speak").click()
+                page.evaluate(f'window.__kgSpeechMock.emitError("{err_code}")')
+                alert_box = page.locator(".kg-voice-panel [role='alert']")
+                alert_box.wait_for(state="visible", timeout=5000)
+                assert expected_substr in alert_box.inner_text().lower()
+
+            # Dismiss 2-failure fallback card before voice language switch test
+            if page.locator(".kg-voice-fallback-card").count() > 0:
+                page.locator(".kg-voice-panel").get_by_role("button", name="Cancel").first.click()
+
+            # 6d. Screen-reader state badge checks + voice switch to Kannada (kn-IN) + field edit
+            status_badge = page.locator(".kg-voice-status-row [role='status']").first
+            stage_badge = page.get_by_test_id("workflow-stage-badge")
+            assert stage_badge.get_attribute("role") == "status"
+            page.get_by_label("Type or paste what you want to record").fill("Kannada dalli")
+            page.get_by_role("button", name="Review Entry").click()
+            page.wait_for_timeout(150)
+            assert "ಮಾತನಾಡಲು" in status_badge.inner_text()
 
             page.screenshot(path=str(screenshot_dir / "voice-panel-desktop.png"), full_page=True)
 

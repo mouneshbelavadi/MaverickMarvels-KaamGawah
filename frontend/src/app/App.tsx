@@ -624,6 +624,7 @@ export function App() {
             onResetDemo={handleResetDemo}
             onSwitchBatch={() => setIsBatchSwitcherOpen(true)}
             onDraftSaved={handleDraftSaved}
+            onRefreshWorkspace={refreshWorkspace}
           />
         );
       case "work":

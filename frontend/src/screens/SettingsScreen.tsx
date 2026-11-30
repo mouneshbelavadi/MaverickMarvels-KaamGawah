@@ -18,14 +18,20 @@ import {
 import { StatusBanner } from "../components/StatusBanner";
 import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
 import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
+import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   getStrings,
   LOCALE_METADATA,
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from "../i18n/strings";
+import { probeVoiceCapabilities } from "../voice/capabilities";
 import { clearAllPendingAudioItems } from "../voice/pendingQueue";
-import { speakLocalizedText, stopAllSpeechSynthesis } from "../voice/speechAdapter";
+import {
+  cancelActiveRecognitionSessions,
+  speakLocalizedText,
+  stopAllSpeechSynthesis,
+} from "../voice/speechAdapter";
 import { clearAppShellCaches } from "../voice/swRegistration";
 
 /** Props for the clean worker-facing Settings screen (`/settings`). */
@@ -99,11 +105,13 @@ export function SettingsScreen({
 
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
+  const voiceCopy = getVoiceCopy(locale);
   const authChat = getAuthAndChatCopy(locale);
   const simple = authChat.simpleSettings;
   const loginCopy = authChat.login;
   const chatCopy = authChat.chat;
   const sectionCopy = SETTINGS_SECTION_COPY[locale];
+  const voiceCapabilities = probeVoiceCapabilities(locale);
 
   const [prefWorkType, setPrefWorkType] = useState<string>(
     workerProfile?.default_work_type || "stitching",
@@ -127,6 +135,7 @@ export function SettingsScreen({
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [resetError, setResetError] = useState<ApiClientError | null>(null);
   const [isSpeakingGuide, setIsSpeakingGuide] = useState<boolean>(false);
+  const [speechHelpNotice, setSpeechHelpNotice] = useState<string | null>(null);
 
   async function handleSavePreferences(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -191,6 +200,7 @@ export function SettingsScreen({
   }
 
   function handleHearHelp(): void {
+    setSpeechHelpNotice(null);
     if (isSpeakingGuide) {
       stopAllSpeechSynthesis();
       setIsSpeakingGuide(false);
@@ -200,12 +210,19 @@ export function SettingsScreen({
       text: chatCopy.spokenAppHelp,
       locale,
       muted: false,
+      onBeforeSpeak: cancelActiveRecognitionSessions,
       onStart: () => setIsSpeakingGuide(true),
       onEnd: () => setIsSpeakingGuide(false),
-      onError: () => setIsSpeakingGuide(false),
+      onError: () => {
+        setIsSpeakingGuide(false);
+        setSpeechHelpNotice(voiceCopy.ttsVoiceMissingNote);
+      },
     });
     if (!res.started) {
       setIsSpeakingGuide(false);
+      if (res.reason === "voice_unavailable_for_locale" || res.reason === "unsupported") {
+        setSpeechHelpNotice(voiceCopy.ttsVoiceMissingNote);
+      }
     }
   }
 
@@ -272,6 +289,18 @@ export function SettingsScreen({
               </span>
             </button>
           </div>
+          {speechHelpNotice || !voiceCapabilities.ttsVoiceAvailableForLocale ? (
+            <p className="kg-field-hint" role="status">
+              {speechHelpNotice ?? voiceCopy.ttsVoiceMissingNote}
+            </p>
+          ) : null}
+          <p className="kg-field-hint">
+            {!voiceCapabilities.isSecureContext
+              ? voiceCopy.micUnavailableInsecure
+              : !voiceCapabilities.sttSupported
+                ? voiceCopy.micUnsupportedBrowser
+                : voiceCopy.micReadyLabel}
+          </p>
         </div>
       </section>
 

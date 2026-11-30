@@ -613,6 +613,9 @@ export function EarningsScreen({
                 <span className="kg-metric-value kg-money">
                   {formatInrFromPaise(periodSummary.accepted_gross_paise)}
                 </span>
+                <span className="kg-field-hint">
+                  {copy.earnings.zone1Confirmed.acceptedEarnedHint}
+                </span>
               </div>
 
               <div className="kg-metric-tile">
@@ -621,6 +624,9 @@ export function EarningsScreen({
                 </span>
                 <span className="kg-metric-value kg-money">
                   {formatInrFromPaise(periodSummary.net_received_paise)}
+                </span>
+                <span className="kg-field-hint">
+                  {copy.earnings.zone1Confirmed.receivedHint}
                 </span>
                 {periodSummary.refunded_paise > 0 ? (
                   <span className="kg-field-hint">
@@ -645,6 +651,9 @@ export function EarningsScreen({
                     </span>
                     <span className="kg-metric-value kg-money">
                       {formatInrFromPaise(standing.total_outstanding_paise)}
+                    </span>
+                    <span className="kg-field-hint">
+                      {copy.earnings.zone1Confirmed.outstandingHint}
                     </span>
                     <span className="kg-field-hint">
                       {localCopy.activeOrdersLabel}:{" "}

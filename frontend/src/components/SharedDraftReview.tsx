@@ -51,6 +51,7 @@ import {
   parseRupeesInputToPaise,
 } from "../utils/format";
 import { useModalFocus } from "../utils/useModalFocus";
+import { cancelActiveRecognitionSessions } from "../voice/speechAdapter";
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -450,8 +451,8 @@ function buildInitialFormValues(
   const rawPaymentKind =
     paymentOp?.payment_kind ??
     (targetEvent?.event_kind === "payment_received" &&
-    targetEvent.payment_kind &&
-    targetEvent.payment_kind !== "refund"
+      targetEvent.payment_kind &&
+      targetEvent.payment_kind !== "refund"
       ? targetEvent.payment_kind
       : undefined) ??
     "partial";
@@ -466,7 +467,7 @@ function buildInitialFormValues(
     (effectivePreset === "create_order"
       ? orderCreatedOp?.note
       : effectivePreset === "progress_expense_bundle" ||
-          effectivePreset === "progress_added"
+        effectivePreset === "progress_added"
         ? progressOp?.note
         : effectivePreset === "delivery_classified"
           ? deliveryOp?.note
@@ -987,16 +988,16 @@ export function SharedDraftReview({
     );
     const shouldStartReview = Boolean(
       session.startInReview &&
-        session.prefillOperations &&
-        session.prefillOperations.length > 0,
+      session.prefillOperations &&
+      session.prefillOperations.length > 0,
     );
     const validation = shouldStartReview
       ? buildAndValidateOperations(
-          initialVals,
-          effectivePreset,
-          isCorrection,
-          copy,
-        )
+        initialVals,
+        effectivePreset,
+        isCorrection,
+        copy,
+      )
       : null;
 
     if (shouldStartReview && validation?.ok) {
@@ -1072,6 +1073,37 @@ export function SharedDraftReview({
     }
   }, [step]);
 
+  // Detect background batch changes while reviewing so stale facts trigger fresh review
+  useEffect(() => {
+    if (
+      step !== "review" ||
+      awaitingRefreshSync ||
+      isSaving ||
+      staleVersionError ||
+      expectedOrderVersion === null ||
+      effectivePreset === "create_order"
+    ) {
+      return;
+    }
+    const latestOrder = orders.find((item) => item.order.id === formValues.selectedOrderId);
+    if (latestOrder && latestOrder.order.version !== expectedOrderVersion) {
+      setStaleVersionError({
+        message: copy.draftReview.staleVersionBody,
+        serverVersion: latestOrder.order.version,
+      });
+    }
+  }, [
+    step,
+    awaitingRefreshSync,
+    isSaving,
+    staleVersionError,
+    expectedOrderVersion,
+    effectivePreset,
+    orders,
+    formValues.selectedOrderId,
+    copy.draftReview.staleVersionBody,
+  ]);
+
   // Update expectedOrderVersion ONLY after the user deliberately clicked Refresh.
   useEffect(() => {
     if (!awaitingRefreshSync) {
@@ -1087,6 +1119,7 @@ export function SharedDraftReview({
       staleVersionError?.serverVersion ??
       expectedOrderVersion;
     setExpectedOrderVersion(nextVersion);
+    setIdempotencyKey(createClientIdempotencyKey("kg"));
     setStaleVersionError(null);
     setSupersededError(null);
     setSubmitError(null);
@@ -1251,10 +1284,10 @@ export function SharedDraftReview({
         ...(isCreate
           ? {}
           : {
-              order_id: formValues.selectedOrderId,
-              expected_order_version:
-                expectedOrderVersion ?? selectedOrder?.order.version ?? null,
-            }),
+            order_id: formValues.selectedOrderId,
+            expected_order_version:
+              expectedOrderVersion ?? selectedOrder?.order.version ?? null,
+          }),
         operations: opsToSubmit,
         confirmed_by_user: true,
         save_transcript: Boolean(
@@ -2089,7 +2122,7 @@ export function SharedDraftReview({
             </div>
 
             {deliveryRemainderHint !== null &&
-            String(deliveryRemainderHint) !== formValues.unaccountedQty.trim() ? (
+              String(deliveryRemainderHint) !== formValues.unaccountedQty.trim() ? (
               <div className="kg-action-group">
                 <button
                   type="button"
@@ -2563,6 +2596,16 @@ export function SharedDraftReview({
   }
 
   function buildReviewSpeechSummary(ops: ConfirmedOperation[]): string {
+    const firstOrderOp = ops.find((op): op is OrderCreatedOp => op.kind === "order_created");
+    const person =
+      firstOrderOp?.contractor_alias ??
+      selectedOrder?.order.contractor_alias ??
+      copy.common.notSet;
+    const batch = firstOrderOp
+      ? formatWorkTypeLabel(firstOrderOp.work_type, locale)
+      : selectedOrder
+        ? formatWorkTypeLabel(selectedOrder.order.work_type, locale)
+        : copy.common.notSet;
     const parts = ops.map((op) => {
       switch (op.kind) {
         case "order_created":
@@ -2583,26 +2626,61 @@ export function SharedDraftReview({
           return `${copy.eventKinds.discrepancy_noted}: ${op.amount_paise ? formatInrFromPaise(op.amount_paise) : ""} ${op.note}`;
       }
     });
-    return parts.join(". ");
+    return `${batch} (${person}). ${parts.join(". ")}`;
   }
 
   function renderReviewBody() {
     const ops = reviewedOperations ?? [];
     const voiceCopy = getVoiceCopy(locale);
     const reviewLabels = REVIEW_SECTION_LABELS[locale];
+    const firstOrderOp = ops.find((op): op is OrderCreatedOp => op.kind === "order_created");
+    const reviewPerson =
+      firstOrderOp?.contractor_alias ??
+      selectedOrder?.order.contractor_alias ??
+      copy.common.notSet;
+    const reviewRate = firstOrderOp
+      ? `${formatInrFromPaise(firstOrderOp.unit_rate_paise)}/${formatUnitLabel(firstOrderOp.unit, locale)}`
+      : selectedOrder
+        ? `${formatInrFromPaise(selectedOrder.order.agreed_rate_paise)}/${formatUnitLabel(selectedOrder.order.unit, locale)}`
+        : copy.common.notSet;
+    const reviewCurrentBalance = selectedOrder
+      ? selectedOrder.summary.advance_or_credit_paise > 0
+        ? `${copy.earnings.zone1Confirmed.advanceCredit}: ${formatInrFromPaise(selectedOrder.summary.advance_or_credit_paise)}`
+        : `${copy.earnings.zone1Confirmed.outstanding}: ${formatInrFromPaise(selectedOrder.summary.outstanding_paise)}`
+      : firstOrderOp
+        ? `${copy.earnings.zone3Conditional.orderPotentialValue}: ${formatInrFromPaise(firstOrderOp.quantity * firstOrderOp.unit_rate_paise)}`
+        : copy.common.notSet;
     return (
       <div className="kg-modal-body">
-        {effectivePreset !== "create_order" && selectedOrder ? (
-          <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
-            <span className="kg-field-label">
-              {copy.draftReview.fields.batchOrder.label}
-            </span>
-            <p style={{ fontWeight: 700 }}>
-              {formatWorkTypeLabel(selectedOrder.order.work_type, locale)} —{" "}
-              {selectedOrder.order.contractor_alias || copy.common.notSet}
-            </p>
+        <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
+          <div className="kg-form-grid">
+            <div>
+              <span className="kg-field-label">
+                {copy.draftReview.fields.batchOrder.label}
+              </span>
+              <p style={{ fontWeight: 700 }}>
+                {firstOrderOp
+                  ? `${formatWorkTypeLabel(firstOrderOp.work_type, locale)}`
+                  : selectedOrder
+                    ? `${formatWorkTypeLabel(selectedOrder.order.work_type, locale)}`
+                    : copy.common.notSet}{" "}
+                — {reviewPerson}
+              </p>
+            </div>
+            <div>
+              <span className="kg-field-label">
+                {copy.draftReview.fields.unitRateRupees.label}
+              </span>
+              <p style={{ fontWeight: 700 }}>{reviewRate}</p>
+            </div>
+            <div>
+              <span className="kg-field-label">
+                {copy.earnings.zone1Confirmed.outstanding}
+              </span>
+              <p style={{ fontWeight: 700 }}>{reviewCurrentBalance}</p>
+            </div>
           </div>
-        ) : null}
+        </div>
 
         {session.rawTranscript ? (
           <div className="kg-transcript">
@@ -2639,6 +2717,7 @@ export function SharedDraftReview({
             text={buildReviewSpeechSummary(ops)}
             locale={locale}
             buttonLabel={voiceCopy.readSummaryBtn}
+            onBeforeSpeak={cancelActiveRecognitionSessions}
           />
         </div>
       </div>

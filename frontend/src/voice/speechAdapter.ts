@@ -63,6 +63,7 @@ type WindowWithSpeechRecognition = Window & {
 export type VoiceAdapterErrorCode =
   | "insecure_context"
   | "unsupported"
+  | "language_not_supported"
   | "not_allowed"
   | "no_speech"
   | "audio_capture"
@@ -144,8 +145,34 @@ export type SpeakLocalizedTextResult =
     };
 
 let nextRecognitionSessionId = 1;
+let activeRecognitionController: SpeechCaptureController | null = null;
 let activeSpeechSynthesisSessionId = 0;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speechSynthesisPlaying = false;
+
+/** Returns true whenever browser TTS is actively speaking so recognition ignores self-audio. */
+export function isSpeechSynthesisActive(): boolean {
+  if (speechSynthesisPlaying) {
+    return true;
+  }
+  if (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    window.speechSynthesis
+  ) {
+    return Boolean(window.speechSynthesis.speaking);
+  }
+  return false;
+}
+
+/** Cancels any active recognition session cleanly (used before speech synthesis starts). */
+export function cancelActiveRecognitionSessions(): void {
+  if (activeRecognitionController) {
+    const controller = activeRecognitionController;
+    activeRecognitionController = null;
+    controller.cancel();
+  }
+}
 
 function getSpeechRecognitionConstructor(): BrowserSpeechRecognitionConstructor | null {
   if (typeof window === "undefined") {
@@ -172,6 +199,9 @@ function normalizeRecognitionErrorCode(rawError?: string): VoiceAdapterErrorCode
       return "audio_capture";
     case "network":
       return "network";
+    case "language-not-supported":
+    case "bad-grammar":
+      return "language_not_supported";
     case "aborted":
       return "aborted";
     default:
@@ -300,13 +330,21 @@ export function startBrowserRecognitionSession(
     };
   }
 
+  stopAllSpeechSynthesis();
+  cancelActiveRecognitionSessions();
+
   const recognition = new RecognitionCtor();
   const sessionId = nextRecognitionSessionId++;
   let active = true;
+  let stopRequested = false;
 
   const cleanup = (): void => {
     active = false;
+    stopRequested = false;
     detachRecognitionListeners(recognition);
+    if (activeRecognitionController?.sessionId === sessionId) {
+      activeRecognitionController = null;
+    }
   };
 
   recognition.lang = options.locale;
@@ -322,7 +360,7 @@ export function startBrowserRecognitionSession(
   };
 
   recognition.onresult = (event: SpeechRecognitionEventLike) => {
-    if (!active) {
+    if (!active || isSpeechSynthesisActive()) {
       return;
     }
     const extracted = extractRecognitionTranscripts(event.results);
@@ -362,14 +400,17 @@ export function startBrowserRecognitionSession(
       return active;
     },
     stop(): void {
-      if (!active) {
+      if (!active || stopRequested) {
         return;
       }
-      cleanup();
+      // Keep listeners attached until recognition flushes its final onresult/onend
+      // so tapping Stop does not discard the phrase the worker just finished saying.
+      stopRequested = true;
       try {
         recognition.stop();
       } catch {
-        // Ignore browser state errors when recognition has already halted.
+        cleanup();
+        options.onEnd?.(sessionId);
       }
     },
     cancel(): void {
@@ -384,6 +425,8 @@ export function startBrowserRecognitionSession(
       }
     },
   };
+
+  activeRecognitionController = controller;
 
   try {
     recognition.start();
@@ -419,6 +462,7 @@ function clearActiveUtteranceHandlers(utterance: SpeechSynthesisUtterance): void
  */
 export function stopAllSpeechSynthesis(): void {
   activeSpeechSynthesisSessionId += 1;
+  speechSynthesisPlaying = false;
   if (activeUtterance) {
     clearActiveUtteranceHandlers(activeUtterance);
     activeUtterance = null;
@@ -464,8 +508,10 @@ export function speakLocalizedText(
     return { started: false, reason: "empty_text" as const };
   }
 
-  // Allow caller to stop any active microphone capture before speech output begins.
+  // Stop active microphone capture before speech output starts so synthesized
+  // audio is never captured as a new user voice command.
   options.onBeforeSpeak?.();
+  cancelActiveRecognitionSessions();
 
   // Invalidate prior utterance callbacks and cancel queued speech before speaking.
   stopAllSpeechSynthesis();
@@ -478,6 +524,7 @@ export function speakLocalizedText(
   utterance.lang = options.locale;
   utterance.voice = matchedVoice;
   activeUtterance = utterance;
+  speechSynthesisPlaying = true;
 
   const stop = (): void => {
     if (!isCurrentSession()) {
@@ -490,6 +537,7 @@ export function speakLocalizedText(
     if (!isCurrentSession()) {
       return;
     }
+    speechSynthesisPlaying = true;
     options.onStart?.();
   };
 
@@ -498,6 +546,7 @@ export function speakLocalizedText(
       return;
     }
     activeSpeechSynthesisSessionId += 1;
+    speechSynthesisPlaying = false;
     clearActiveUtteranceHandlers(utterance);
     if (activeUtterance === utterance) {
       activeUtterance = null;
@@ -510,6 +559,7 @@ export function speakLocalizedText(
       return;
     }
     activeSpeechSynthesisSessionId += 1;
+    speechSynthesisPlaying = false;
     clearActiveUtteranceHandlers(utterance);
     if (activeUtterance === utterance) {
       activeUtterance = null;
@@ -526,6 +576,7 @@ export function speakLocalizedText(
   } catch (error) {
     if (isCurrentSession()) {
       activeSpeechSynthesisSessionId += 1;
+      speechSynthesisPlaying = false;
       clearActiveUtteranceHandlers(utterance);
       if (activeUtterance === utterance) {
         activeUtterance = null;

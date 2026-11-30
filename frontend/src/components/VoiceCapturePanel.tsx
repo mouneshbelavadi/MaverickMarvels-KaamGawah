@@ -21,7 +21,7 @@ import {
 } from "../i18n/passbookCopy";
 import { getStrings, isSupportedLocale, type SupportedLocale } from "../i18n/strings";
 import { getResilienceCopy } from "../i18n/resilienceCopy";
-import { getVoiceCopy } from "../i18n/voiceCopy";
+import { getPhase2WorkflowCopy, getVoiceCopy } from "../i18n/voiceCopy";
 import { formatInrFromPaise, formatIstDateLabel } from "../utils/format";
 import {
   probeVoiceCapabilities,
@@ -36,7 +36,9 @@ import {
   type VoiceAdapterErrorCode,
 } from "../voice/speechAdapter";
 import {
+  buildClientDraftSignature,
   createInitialVoiceState,
+  hasCompletedReadBackOrReview,
   voiceReducer,
 } from "../voice/voiceStateMachine";
 import {
@@ -123,8 +125,16 @@ function formatAdapterFailureMessage(
       return voiceCopy.micUnavailableInsecure;
     case "unsupported":
       return voiceCopy.micUnsupportedBrowser;
+    case "language_not_supported":
+      return voiceCopy.micLanguageUnsupported;
     case "not_allowed":
       return voiceCopy.micDeniedRecovery;
+    case "audio_capture":
+      return voiceCopy.micHardwareUnavailable;
+    case "network":
+      return voiceCopy.micNetworkError;
+    case "aborted":
+      return voiceCopy.micInterruptedMessage;
     case "no_speech":
       return voiceCopy.noSpeechMessage;
     default:
@@ -184,6 +194,7 @@ export interface VoiceCapturePanelProps {
     warnings: WarningDTO[];
     message: string;
   }) => void;
+  onRefreshWorkspace?: () => Promise<void>;
 }
 
 interface ChatTurn {
@@ -210,6 +221,7 @@ export function VoiceCapturePanel({
   onNavigateTab,
   onLocaleChange,
   onDraftSaved,
+  onRefreshWorkspace,
 }: VoiceCapturePanelProps) {
   const headingId = useId();
   const manualInputId = useId();
@@ -219,6 +231,7 @@ export function VoiceCapturePanel({
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
   const voiceCopy = getVoiceCopy(locale);
+  const phase2Copy = getPhase2WorkflowCopy(locale);
   const chatCopy = getAuthAndChatCopy(locale).chat;
   const localLabels = VOICE_JOURNAL_LABELS[locale];
 
@@ -240,6 +253,9 @@ export function VoiceCapturePanel({
 
   const captureRef = useRef<SpeechCaptureController | null>(null);
   const parseAbortRef = useRef<AbortController | null>(null);
+  const stopFlushTimerRef = useRef<number | null>(null);
+  const confirmInFlightRef = useRef<boolean>(false);
+  const recalcInFlightRef = useRef<boolean>(false);
   const sessionRef = useRef<number>(voiceState.sessionId);
   sessionRef.current = voiceState.sessionId;
   const voiceStateRef = useRef(voiceState);
@@ -252,8 +268,16 @@ export function VoiceCapturePanel({
     });
   }, [locale]);
 
+  function clearStopFlushTimer(): void {
+    if (stopFlushTimerRef.current !== null && typeof window !== "undefined") {
+      window.clearTimeout(stopFlushTimerRef.current);
+      stopFlushTimerRef.current = null;
+    }
+  }
+
   useEffect(() => {
     return () => {
+      clearStopFlushTimer();
       captureRef.current?.cancel();
       captureRef.current = null;
       parseAbortRef.current?.abort();
@@ -263,9 +287,20 @@ export function VoiceCapturePanel({
   }, [locale]);
 
   function stopMicCaptureOnly(): void {
+    clearStopFlushTimer();
     if (captureRef.current) {
       captureRef.current.cancel();
       captureRef.current = null;
+    }
+  }
+
+  function pauseMicForSpeechOutput(): void {
+    const hadCapture = Boolean(captureRef.current);
+    stopMicCaptureOnly();
+    const st = voiceStateRef.current.status;
+    if (hadCapture || st === "listening" || st === "requesting_permission") {
+      sessionRef.current = voiceStateRef.current.sessionId + 1;
+      dispatch({ type: "PAUSE_MIC_FOR_SPEECH" });
     }
   }
 
@@ -274,62 +309,143 @@ export function VoiceCapturePanel({
     textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  async function recalculateDraftForOrder(
+    targetOrderId: string,
+    ops: ConfirmedOperation[],
+  ): Promise<void> {
+    if (recalcInFlightRef.current || ops.length === 0) {
+      return;
+    }
+    recalcInFlightRef.current = true;
+    const targetSessionId = voiceStateRef.current.sessionId + 1;
+    sessionRef.current = targetSessionId;
+    const origTranscript = voiceStateRef.current.transcript.trim() || "recalculate";
+    dispatch({
+      type: "SUBMIT_TRANSCRIPT",
+      transcript: origTranscript,
+    });
+    try {
+      const result = await parseVoiceDraft({
+        transcript: origTranscript,
+        locale,
+        active_order_id: targetOrderId,
+        current_draft: { operations: ops },
+        conversation_context: {
+          recalculate_draft: true,
+          order_disambiguated: true,
+        },
+      });
+      if (sessionRef.current !== targetSessionId) {
+        return;
+      }
+      if (!result.ok) {
+        dispatch({
+          type: "SAVE_FAILED",
+          errorCode: result.error.code,
+          errorMessage:
+            result.error.message || strings.diagnostics.errors.apiFallback,
+        });
+        return;
+      }
+      setDraftIdempotencyKey(createClientIdempotencyKey("voice"));
+      setSaveErrorBanner(null);
+      dispatch({
+        type: "PARSE_RESOLVED",
+        sessionId: targetSessionId,
+        response: result.data,
+      });
+    } finally {
+      recalcInFlightRef.current = false;
+    }
+  }
+
   async function executeVoiceConfirm(
     parseResult: VoiceParseResponse,
     rawTranscript: string,
+    confirmationSource: "touch" | "voice" = "touch",
   ): Promise<void> {
+    if (confirmInFlightRef.current) {
+      return;
+    }
     const ops = extractConfirmedOps(parseResult.operations);
     if (!parseResult.requires_confirmation || ops.length === 0) {
       return;
     }
 
-    setSaveErrorBanner(null);
-    dispatch({ type: "MARK_SAVING" });
-
-    const targetOrderId =
-      parseResult.resolved_order_id ?? activeOrder?.order.id ?? null;
-    const targetOrderMatch = targetOrderId
-      ? orders.find((o) => o.order.id === targetOrderId)
-      : undefined;
-    const expectedVersion =
-      parseResult.expected_order_version ?? targetOrderMatch?.order.version ?? null;
-
-    const isCreate = ops.some((op) => op.kind === "order_created");
-    const response = await confirmEvents({
-      idempotency_key: draftIdempotencyKey,
-      order_id: isCreate ? null : targetOrderId,
-      expected_order_version: isCreate ? null : expectedVersion,
-      operations: ops,
-      confirmed_by_user: true,
-      save_transcript: saveTranscriptOptIn,
-      raw_transcript: saveTranscriptOptIn ? rawTranscript : null,
-    });
-
-    if (!response.ok) {
-      const err: ApiClientError = response.error;
-      setSaveErrorBanner(
-        `${err.message || strings.diagnostics.errors.apiFallback} (${passbookCopy.draftReview.failedSaveRetainedNote})`,
-      );
-      dispatch({
-        type: "VOICE_FAILURE",
-        errorCode: err.code,
-        errorMessage: err.message,
-      });
+    const latestState = voiceStateRef.current;
+    const allowSpokenDirect = confirmationSource === "voice";
+    if (!allowSpokenDirect && !hasCompletedReadBackOrReview(latestState)) {
+      dispatch({ type: "CONFIRM_DRAFT", allowSpokenDirect: false });
+      setSaveErrorBanner(phase2Copy.readBackRequiredHint);
       return;
     }
 
-    dispatch({ type: "MARK_SAVED" });
-    setDraftIdempotencyKey(createClientIdempotencyKey("voice"));
-    setManualTranscript("");
-    setSaveErrorBanner(null);
+    confirmInFlightRef.current = true;
+    try {
+      dispatch({ type: "CONFIRM_DRAFT", allowSpokenDirect });
+      setSaveErrorBanner(null);
+      dispatch({ type: "MARK_SAVING" });
 
-    const workLabel = formatWorkTypeLabel(response.data.order.work_type, locale);
-    onDraftSaved?.({
-      order: response.data.order,
-      summary: response.data.summary,
-      warnings: response.data.warnings,
-      message: `${passbookCopy.draftReview.savedOnServerPrefix}: ${workLabel}`,
-    });
+      const targetOrderId =
+        parseResult.resolved_order_id ?? activeOrder?.order.id ?? null;
+      const targetOrderMatch = targetOrderId
+        ? orders.find((o) => o.order.id === targetOrderId)
+        : undefined;
+      const expectedVersion =
+        parseResult.expected_order_version ?? targetOrderMatch?.order.version ?? null;
+
+      const isCreate = ops.some((op) => op.kind === "order_created");
+      const response = await confirmEvents({
+        idempotency_key: draftIdempotencyKey,
+        order_id: isCreate ? null : targetOrderId,
+        expected_order_version: isCreate ? null : expectedVersion,
+        operations: ops,
+        confirmed_by_user: true,
+        save_transcript: saveTranscriptOptIn,
+        raw_transcript: saveTranscriptOptIn ? rawTranscript : null,
+      });
+
+      if (!response.ok) {
+        const err: ApiClientError = response.error;
+        if (err.code === "STALE_VERSION" && targetOrderId) {
+          const msg = `${passbookCopy.draftReview.staleVersionTitle}: ${passbookCopy.draftReview.staleVersionBody}`;
+          setSaveErrorBanner(msg);
+          dispatch({
+            type: "STALE_BATCH_DETECTED",
+            message: msg,
+          });
+          if (onRefreshWorkspace) {
+            await onRefreshWorkspace();
+          }
+          await recalculateDraftForOrder(targetOrderId, ops);
+          return;
+        }
+        const errText = `${err.message || strings.diagnostics.errors.apiFallback} (${passbookCopy.draftReview.failedSaveRetainedNote})`;
+        setSaveErrorBanner(errText);
+        dispatch({
+          type: "SAVE_FAILED",
+          errorCode: err.code,
+          errorMessage: errText,
+          isValidationError: err.status === 422,
+        });
+        return;
+      }
+
+      dispatch({ type: "MARK_SAVED" });
+      setDraftIdempotencyKey(createClientIdempotencyKey("voice"));
+      setManualTranscript("");
+      setSaveErrorBanner(null);
+
+      const workLabel = formatWorkTypeLabel(response.data.order.work_type, locale);
+      onDraftSaved?.({
+        order: response.data.order,
+        summary: response.data.summary,
+        warnings: response.data.warnings,
+        message: `${passbookCopy.draftReview.savedOnServerPrefix}: ${workLabel}`,
+      });
+    } finally {
+      confirmInFlightRef.current = false;
+    }
   }
 
   async function parseTranscriptWithServer(
@@ -366,6 +482,14 @@ export function VoiceCapturePanel({
       priorOps.length > 0 &&
       Boolean(currentSnapshot.parseResult?.requires_confirmation);
 
+    const baseContext: Record<string, unknown> = {
+      ...(currentSnapshot.clarificationContext
+        ? { clarification_context: currentSnapshot.clarificationContext }
+        : {}),
+      ...(opts?.conversationContext ?? {}),
+      ...(opts?.overrideOrderId !== undefined ? { order_disambiguated: true } : {}),
+    };
+
     const result = await parseVoiceDraft(
       {
         transcript: trimmed,
@@ -378,9 +502,7 @@ export function VoiceCapturePanel({
               null),
         current_draft: hasOpenDraft ? { operations: priorOps } : null,
         conversation_context:
-          opts?.overrideOrderId !== undefined
-            ? { ...(opts.conversationContext ?? {}), order_disambiguated: true }
-            : (opts?.conversationContext ?? null),
+          Object.keys(baseContext).length > 0 ? baseContext : null,
       },
       controller.signal,
     );
@@ -456,7 +578,11 @@ export function VoiceCapturePanel({
         sessionId: targetSessionId,
         response: parsed,
       });
-      await executeVoiceConfirm(currentSnapshot.parseResult, currentSnapshot.transcript);
+      await executeVoiceConfirm(
+        currentSnapshot.parseResult,
+        currentSnapshot.transcript,
+        "voice",
+      );
       return;
     }
 
@@ -477,12 +603,39 @@ export function VoiceCapturePanel({
     });
   }
 
+  function flushInterimOrNoSpeech(targetSessionId: number): void {
+    clearStopFlushTimer();
+    captureRef.current = null;
+    if (sessionRef.current !== targetSessionId) {
+      return;
+    }
+    const snap = voiceStateRef.current;
+    if (snap.status !== "listening" && snap.status !== "requesting_permission") {
+      return;
+    }
+    const pendingText = snap.interimTranscript.trim();
+    if (pendingText) {
+      setManualTranscript(pendingText);
+      void parseTranscriptWithServer(pendingText, {
+        sessionIdOverride: targetSessionId,
+      });
+    } else {
+      dispatch({
+        type: "VOICE_FAILURE",
+        sessionId: targetSessionId,
+        errorCode: "no_speech",
+        errorMessage: voiceCopy.noSpeechMessage,
+      });
+    }
+  }
+
   function handleStartListening(): void {
     stopAllSpeechSynthesis();
     stopMicCaptureOnly();
     setSaveErrorBanner(null);
 
-    const nextSessionId = sessionRef.current + 1;
+    const nextSessionId = voiceStateRef.current.sessionId + 1;
+    sessionRef.current = nextSessionId;
     dispatch({ type: "BEGIN_MIC_REQUEST" });
 
     const capture = startBrowserRecognitionSession({
@@ -504,20 +657,31 @@ export function VoiceCapturePanel({
             interimTranscript: update.interimTranscript,
           });
         }
-        if (update.isFinal && update.transcript.trim()) {
+        if (update.isFinal) {
+          clearStopFlushTimer();
+          captureRef.current = null;
           const finalText = update.transcript.trim();
-          setManualTranscript(finalText);
-          stopMicCaptureOnly();
-          void parseTranscriptWithServer(finalText, {
-            sessionIdOverride: nextSessionId,
-          });
+          if (finalText) {
+            setManualTranscript(finalText);
+            void parseTranscriptWithServer(finalText, {
+              sessionIdOverride: nextSessionId,
+            });
+          } else {
+            dispatch({
+              type: "VOICE_FAILURE",
+              sessionId: nextSessionId,
+              errorCode: "no_speech",
+              errorMessage: voiceCopy.noSpeechMessage,
+            });
+          }
         }
       },
       onError: (code, message) => {
-        if (sessionRef.current !== nextSessionId || code === "aborted") {
+        clearStopFlushTimer();
+        captureRef.current = null;
+        if (sessionRef.current !== nextSessionId) {
           return;
         }
-        captureRef.current = null;
         dispatch({
           type: "VOICE_FAILURE",
           sessionId: nextSessionId,
@@ -526,7 +690,7 @@ export function VoiceCapturePanel({
         });
       },
       onEnd: () => {
-        captureRef.current = null;
+        flushInterimOrNoSpeech(nextSessionId);
       },
     });
 
@@ -549,8 +713,20 @@ export function VoiceCapturePanel({
   }
 
   function handleStopListening(): void {
-    captureRef.current?.stop();
-    captureRef.current = null;
+    const activeCapture = captureRef.current;
+    const snapSessionId = sessionRef.current;
+    if (!activeCapture) {
+      flushInterimOrNoSpeech(snapSessionId);
+      return;
+    }
+    clearStopFlushTimer();
+    activeCapture.stop();
+    if (typeof window !== "undefined") {
+      stopFlushTimerRef.current = window.setTimeout(() => {
+        captureRef.current?.cancel();
+        flushInterimOrNoSpeech(snapSessionId);
+      }, 650);
+    }
   }
 
   function handleCancelVoice(): void {
@@ -559,6 +735,7 @@ export function VoiceCapturePanel({
     parseAbortRef.current = null;
     stopAllSpeechSynthesis();
     setSaveErrorBanner(null);
+    sessionRef.current = voiceStateRef.current.sessionId + 1;
     dispatch({ type: "CANCEL_TO_IDLE" });
   }
 
@@ -586,12 +763,96 @@ export function VoiceCapturePanel({
 
   const parsed = voiceState.parseResult;
   const draftOps = extractConfirmedOps(parsed?.operations);
+  const currentDraftSignature =
+    voiceState.draftSignature ??
+    (parsed && draftOps.length > 0 ? buildClientDraftSignature(parsed) : null);
   const kalDates =
     parsed?.clarification_prompt?.text &&
-    (parsed.uncertain_fields.includes("delivery_due_date_ist") ||
-      parsed.uncertain_fields.includes("payment_due_date_ist"))
+      (parsed.uncertain_fields.includes("delivery_due_date_ist") ||
+        parsed.uncertain_fields.includes("payment_due_date_ist"))
       ? extractIsoDatesFromPrompt(parsed.clarification_prompt.text)
       : [];
+
+  const targetOrderForDraft =
+    parsed?.resolved_order_id
+      ? (orders.find((o) => o.order.id === parsed.resolved_order_id) ?? activeOrder)
+      : activeOrder;
+  const readBackFacts = parsed?.read_back_facts ?? null;
+  const firstOrderDraftOp = draftOps.find(
+    (op): op is Extract<ConfirmedOperation, { kind: "order_created" }> =>
+      op.kind === "order_created",
+  );
+  const resolvedPersonDisplay =
+    readBackFacts?.contractor_alias ??
+    firstOrderDraftOp?.contractor_alias ??
+    targetOrderForDraft?.order.contractor_alias ??
+    passbookCopy.common.notSet;
+  const resolvedBatchDisplay =
+    readBackFacts?.batch_label ??
+    (firstOrderDraftOp
+      ? `${formatWorkTypeLabel(firstOrderDraftOp.work_type, locale)} (${resolvedPersonDisplay})`
+      : targetOrderForDraft
+        ? `${formatWorkTypeLabel(targetOrderForDraft.order.work_type, locale)} (${resolvedPersonDisplay})`
+        : passbookCopy.common.notSet);
+  const resolvedUnitDisplay =
+    readBackFacts?.unit ??
+    firstOrderDraftOp?.unit ??
+    targetOrderForDraft?.order.unit ??
+    "piece";
+  const resolvedRateDisplay =
+    readBackFacts?.rate_display ??
+    (firstOrderDraftOp
+      ? `${formatInrFromPaise(firstOrderDraftOp.unit_rate_paise)}/${formatUnitLabel(firstOrderDraftOp.unit, locale)}`
+      : targetOrderForDraft
+        ? `${formatInrFromPaise(targetOrderForDraft.order.agreed_rate_paise)}/${formatUnitLabel(targetOrderForDraft.order.unit, locale)}`
+        : passbookCopy.common.notSet);
+  const resolvedBalanceDisplay =
+    readBackFacts?.resulting_balance_display ??
+    (targetOrderForDraft
+      ? formatInrFromPaise(targetOrderForDraft.summary.outstanding_paise)
+      : passbookCopy.common.notSet);
+
+  const ttsUnavailableForLocale =
+    voiceState.isMuted ||
+    !capabilities.ttsApiSupported ||
+    !capabilities.ttsVoiceAvailableForLocale;
+  const isReviewSatisfied = hasCompletedReadBackOrReview(voiceState);
+  const isReviewSectionOpen =
+    Boolean(parsed && draftOps.length > 0) &&
+    (voiceState.status === "reviewing_draft" ||
+      voiceState.status === "confirming" ||
+      voiceState.status === "saving" ||
+      voiceState.workflowStage === "validation_failed" ||
+      voiceState.workflowStage === "save_failed");
+
+  // Detect live changes to the target batch AFTER read-back and force recalculation
+  useEffect(() => {
+    if (
+      !isReviewSectionOpen ||
+      !parsed?.resolved_order_id ||
+      parsed.expected_order_version == null ||
+      voiceState.status === "saving" ||
+      recalcInFlightRef.current ||
+      confirmInFlightRef.current ||
+      draftOps.length === 0
+    ) {
+      return;
+    }
+    const liveMatch = orders.find((o) => o.order.id === parsed.resolved_order_id);
+    if (liveMatch && liveMatch.order.version !== parsed.expected_order_version) {
+      dispatch({
+        type: "STALE_BATCH_DETECTED",
+        message: passbookCopy.draftReview.staleVersionBody,
+      });
+      void recalculateDraftForOrder(liveMatch.order.id, draftOps);
+    }
+  }, [
+    isReviewSectionOpen,
+    orders,
+    parsed?.resolved_order_id,
+    parsed?.expected_order_version,
+    voiceState.status,
+  ]);
 
   const micCapabilityHint = !capabilities.isSecureContext
     ? voiceCopy.micUnavailableInsecure
@@ -600,7 +861,10 @@ export function VoiceCapturePanel({
       : voiceCopy.micReadyLabel;
 
   function buildDraftSummarySpeech(): string {
-    return draftOps
+    if (readBackFacts?.read_back_speech_text) {
+      return readBackFacts.read_back_speech_text;
+    }
+    const core = draftOps
       .map((op) => {
         switch (op.kind) {
           case "order_created":
@@ -622,6 +886,7 @@ export function VoiceCapturePanel({
         }
       })
       .join(". ");
+    return `${resolvedPersonDisplay}, ${resolvedBatchDisplay}, ${resolvedRateDisplay}, ${resolvedBalanceDisplay}. ${core}`;
   }
 
   function handleQuickReplyChip(chip: string): void {
@@ -636,7 +901,7 @@ export function VoiceCapturePanel({
       parsed &&
       draftOps.length > 0
     ) {
-      void executeVoiceConfirm(parsed, voiceState.transcript);
+      void executeVoiceConfirm(parsed, voiceState.transcript, "touch");
       return;
     }
     if (
@@ -660,11 +925,10 @@ export function VoiceCapturePanel({
       parsed &&
       draftOps.length > 0
     ) {
+      dispatch({ type: "APPLY_DRAFT_CORRECTION" });
       onOpenDraft({
         preset: intentToDraftPreset(parsed.intent, draftOps),
-        targetOrder: parsed.resolved_order_id
-          ? (orders.find((o) => o.order.id === parsed.resolved_order_id) ?? activeOrder)
-          : activeOrder,
+        targetOrder: targetOrderForDraft,
         prefillOperations: draftOps,
         rawTranscript: voiceState.transcript,
         saveTranscript: saveTranscriptOptIn,
@@ -682,23 +946,39 @@ export function VoiceCapturePanel({
       text: chatCopy.spokenAppHelp,
     };
     setChatMessages((prev) => [...prev, nextMsg].slice(-6));
-    speakLocalizedText({
+    const res = speakLocalizedText({
       text: chatCopy.spokenAppHelp,
       locale,
       muted: voiceState.isMuted,
-      onBeforeSpeak: () => stopMicCaptureOnly(),
+      onBeforeSpeak: pauseMicForSpeechOutput,
+      onStart: () => dispatch({ type: "SPEECH_STARTED", notice: chatCopy.spokenAppHelp }),
+      onEnd: () => dispatch({ type: "SPEECH_ENDED" }),
+      onError: () => dispatch({ type: "SPEECH_ENDED" }),
     });
+    if (!res.started && res.reason !== "muted") {
+      setSaveErrorBanner(voiceCopy.ttsVoiceMissingNote);
+    }
   }
 
   return (
     <section className="kg-voice-panel" aria-labelledby={headingId}>
       <div className="kg-voice-status-row">
-        <span className="kg-pill kg-pill--info" id={statusId} role="status" aria-live="polite">
-          {isListening ? (
-            <span className="kg-recording-dot kg-recording-dot--active" aria-hidden="true" />
-          ) : null}
-          <span>{voiceCopy.statusBadges[voiceState.status]}</span>
-        </span>
+        <div className="kg-action-group" style={{ gap: "var(--kg-space-2)", alignItems: "center" }}>
+          <span className="kg-pill kg-pill--info" id={statusId} role="status" aria-live="polite">
+            {isListening ? (
+              <span className="kg-recording-dot kg-recording-dot--active" aria-hidden="true" />
+            ) : null}
+            <span>{voiceCopy.statusBadges[voiceState.status]}</span>
+          </span>
+          <span
+            className={voiceState.workflowStage === "idle" ? "kg-sr-only" : "kg-stage-step"}
+            data-testid="workflow-stage-badge"
+            role="status"
+            aria-live="polite"
+          >
+            {phase2Copy.stageBadges[voiceState.workflowStage]}
+          </span>
+        </div>
         <button
           type="button"
           className="kg-btn kg-btn--ghost"
@@ -896,15 +1176,60 @@ export function VoiceCapturePanel({
         </div>
       ) : null}
 
-      {/* Clarification Card (Multi-Order / "kal" IST Dates / Missing Slots) */}
-      {voiceState.status === "clarifying" && parsed?.clarification_prompt ? (
+      {/* Clarification Card (Multi-Order / Ambiguity / "kal" IST Dates / Missing Slots) */}
+      {(voiceState.status === "clarifying" ||
+        (voiceState.workflowStage === "validation_failed" && !isReviewSectionOpen)) &&
+        parsed?.clarification_prompt ? (
         <StatusBanner
           tone="caution"
-          title={voiceCopy.statusBadges.clarifying}
+          title={
+            voiceState.workflowStage === "validation_failed"
+              ? phase2Copy.stageBadges.validation_failed
+              : voiceCopy.statusBadges.clarifying
+          }
           body={parsed.clarification_prompt.text}
           locale={locale}
           role="status"
         >
+          {voiceState.clarificationContext || activeOrder ? (
+            <div className="kg-section-compact" style={{ gap: "var(--kg-space-1)" }}>
+              <p className="kg-field-hint">
+                <strong>{phase2Copy.confirmedContextHeading}:</strong>{" "}
+                {typeof voiceState.clarificationContext?.contractor_alias === "string"
+                  ? `${voiceState.clarificationContext.contractor_alias}`
+                  : activeOrder?.order.contractor_alias || passbookCopy.common.notSet}
+                {" · "}
+                {typeof voiceState.clarificationContext?.work_type === "string"
+                  ? formatWorkTypeLabel(voiceState.clarificationContext.work_type, locale)
+                  : activeOrder
+                    ? formatWorkTypeLabel(activeOrder.order.work_type, locale)
+                    : passbookCopy.common.notSet}
+                {typeof voiceState.clarificationContext?.quantity === "number"
+                  ? ` · ${voiceState.clarificationContext.quantity}`
+                  : ""}
+                {typeof voiceState.clarificationContext?.amount_paise === "number"
+                  ? ` · ${formatInrFromPaise(voiceState.clarificationContext.amount_paise)}`
+                  : ""}
+              </p>
+            </div>
+          ) : null}
+
+          {voiceState.clarificationOptions.length > 0 ? (
+            <div className="kg-filter-row" role="group" aria-label={voiceCopy.statusBadges.clarifying}>
+              {voiceState.clarificationOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  disabled={isBusy}
+                  onClick={() => void parseTranscriptWithServer(opt.reply_text)}
+                >
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {voiceState.clarificationCandidates.length > 0 ? (
             <div className="kg-section-compact">
               <p className="kg-field-label">{voiceCopy.chooseBatchHeading}</p>
@@ -923,6 +1248,9 @@ export function VoiceCapturePanel({
                     <span>
                       {formatWorkTypeLabel(cand.work_type, locale)} ·{" "}
                       {cand.contractor_alias || passbookCopy.common.notSet}
+                      {cand.agreed_rate_paise
+                        ? ` · ${formatInrFromPaise(cand.agreed_rate_paise)}/${cand.unit || "piece"}`
+                        : ""}
                     </span>
                   </button>
                 ))}
@@ -964,7 +1292,9 @@ export function VoiceCapturePanel({
             </div>
           ) : null}
 
-          {parsed.suggested_quick_replies && parsed.suggested_quick_replies.length > 0 ? (
+          {voiceState.clarificationOptions.length === 0 &&
+            parsed.suggested_quick_replies &&
+            parsed.suggested_quick_replies.length > 0 ? (
             <div className="kg-filter-row">
               {parsed.suggested_quick_replies.map((chip) => (
                 <button
@@ -981,9 +1311,22 @@ export function VoiceCapturePanel({
         </StatusBanner>
       ) : null}
 
-      {/* Inline Draft Review Separating "You said" & Extracted Meaning */}
-      {voiceState.status === "reviewing_draft" && parsed && draftOps.length > 0 ? (
-        <>
+      {/* Inline Draft Review Separating "You said", Explicit Read-Back Facts, & Exact Confirmation */}
+      {isReviewSectionOpen && parsed && draftOps.length > 0 ? (
+        <div
+          className="kg-review-summary"
+          role="region"
+          aria-label={voiceCopy.statusBadges.reviewing_draft}
+          aria-live="polite"
+        >
+          <div className="kg-section-header">
+            <h3>{voiceCopy.statusBadges.reviewing_draft}</h3>
+            <span className="kg-pill kg-pill--worker">
+              <CheckCircleIcon size={16} />
+              <span>{passbookCopy.common.workerReportedBadge}</span>
+            </span>
+          </div>
+
           {voiceState.transcript ? (
             <div className="kg-transcript">
               <p className="kg-field-label">{localLabels.youSaid}</p>
@@ -993,34 +1336,66 @@ export function VoiceCapturePanel({
             </div>
           ) : null}
 
-          <div
-            className="kg-review-summary"
-            role="region"
-            aria-label={voiceCopy.statusBadges.reviewing_draft}
-            aria-live="polite"
-          >
-            <div className="kg-section-header">
-              <h3>{voiceCopy.statusBadges.reviewing_draft}</h3>
-              <span className="kg-pill kg-pill--worker">
-                <CheckCircleIcon size={16} />
-                <span>{passbookCopy.common.workerReportedBadge}</span>
-              </span>
+          {parsed.clarification_prompt?.text ? (
+            <p style={{ fontWeight: 700, color: "var(--kg-primary-soft-ink)" }}>
+              {parsed.clarification_prompt.text}
+            </p>
+          ) : null}
+
+          <p className="kg-field-label">{localLabels.extractedMeaning}</p>
+
+          <div className="kg-form-grid" data-testid="readback-facts-grid">
+            <div>
+              <span className="kg-field-label">{phase2Copy.personLabel}</span>
+              <p style={{ fontWeight: 700 }}>{resolvedPersonDisplay}</p>
             </div>
+            <div>
+              <span className="kg-field-label">{phase2Copy.batchLabel}</span>
+              <p style={{ fontWeight: 700 }}>{resolvedBatchDisplay}</p>
+            </div>
+            <div>
+              <span className="kg-field-label">{phase2Copy.rateLabel}</span>
+              <p style={{ fontWeight: 700 }}>{resolvedRateDisplay}</p>
+            </div>
+            <div>
+              <span className="kg-field-label">{phase2Copy.unitLabel}</span>
+              <p style={{ fontWeight: 700 }}>{formatUnitLabel(resolvedUnitDisplay, locale)}</p>
+            </div>
+            <div>
+              <span className="kg-field-label">{phase2Copy.resultingBalanceLabel}</span>
+              <p style={{ fontWeight: 700 }}>{resolvedBalanceDisplay}</p>
+            </div>
+          </div>
 
-            {parsed.clarification_prompt?.text ? (
-              <p style={{ fontWeight: 700, color: "var(--kg-primary-soft-ink)" }}>
-                {parsed.clarification_prompt.text}
-              </p>
-            ) : null}
-
-            <p className="kg-field-label">{localLabels.extractedMeaning}</p>
-
-          {saveErrorBanner ? (
+          {saveErrorBanner ||
+            ((voiceState.workflowStage === "validation_failed" ||
+              voiceState.workflowStage === "save_failed") &&
+              voiceState.errorMessage) ? (
             <StatusBanner
               tone="warning"
-              title={saveErrorBanner}
+              title={saveErrorBanner ?? voiceState.errorMessage ?? ""}
               locale={locale}
               role="alert"
+              actions={
+                voiceState.errorCode === "STALE_VERSION" &&
+                  parsed.resolved_order_id ? (
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    disabled={isBusy}
+                    onClick={async () => {
+                      if (onRefreshWorkspace) {
+                        await onRefreshWorkspace();
+                      }
+                      if (parsed.resolved_order_id) {
+                        await recalculateDraftForOrder(parsed.resolved_order_id, draftOps);
+                      }
+                    }}
+                  >
+                    <span>{passbookCopy.draftReview.refreshOrderAction}</span>
+                  </button>
+                ) : undefined
+              }
             />
           ) : null}
 
@@ -1048,6 +1423,65 @@ export function VoiceCapturePanel({
 
           <p className="kg-field-hint">{voiceCopy.spokenConfirmHint}</p>
 
+          <SpeechReadbackBar
+            text={buildDraftSummarySpeech()}
+            locale={locale}
+            buttonLabel={voiceCopy.readSummaryBtn}
+            muted={voiceState.isMuted}
+            onMutedChange={(m) => dispatch({ type: "TOGGLE_MUTE", muted: m })}
+            onBeforeSpeak={pauseMicForSpeechOutput}
+            onSpeakingChange={(speaking) =>
+              dispatch({ type: speaking ? "SPEECH_STARTED" : "SPEECH_ENDED" })
+            }
+            onReadbackCompleted={() => {
+              if (currentDraftSignature) {
+                dispatch({
+                  type: "COMPLETE_SPOKEN_READBACK",
+                  draftSignature: currentDraftSignature,
+                });
+                setSaveErrorBanner(null);
+              }
+            }}
+          />
+
+          {ttsUnavailableForLocale ? (
+            <p className="kg-field-hint" role="status">
+              <InfoIcon size={16} />{" "}
+              <span>{phase2Copy.speechUnavailableDisclosure}</span>
+            </p>
+          ) : null}
+
+          {voiceState.readBackCompletedForSignature &&
+            voiceState.readBackCompletedForSignature === currentDraftSignature ? (
+            <p className="kg-field-hint" role="status" style={{ color: "var(--kg-ink)" }}>
+              <CheckCircleIcon size={16} />{" "}
+              <span>{phase2Copy.readBackCompletedNote}</span>
+            </p>
+          ) : null}
+
+          <label className="kg-checkbox-row">
+            <input
+              type="checkbox"
+              checked={
+                Boolean(currentDraftSignature) &&
+                voiceState.accessibleReviewForSignature === currentDraftSignature
+              }
+              onChange={(e) => {
+                if (currentDraftSignature) {
+                  dispatch({
+                    type: "SET_ACCESSIBLE_REVIEW",
+                    draftSignature: currentDraftSignature,
+                    checked: e.target.checked,
+                  });
+                  if (e.target.checked) {
+                    setSaveErrorBanner(null);
+                  }
+                }
+              }}
+            />
+            <span>{phase2Copy.accessibleReviewCheckboxLabel}</span>
+          </label>
+
           <label className="kg-checkbox-row">
             <input
               type="checkbox"
@@ -1060,21 +1494,13 @@ export function VoiceCapturePanel({
             </span>
           </label>
 
-          <SpeechReadbackBar
-            text={buildDraftSummarySpeech()}
-            locale={locale}
-            buttonLabel={voiceCopy.readSummaryBtn}
-            muted={voiceState.isMuted}
-            onMutedChange={(m) => dispatch({ type: "TOGGLE_MUTE", muted: m })}
-            onBeforeSpeak={() => stopMicCaptureOnly()}
-          />
-
           <div className="kg-action-group">
             <button
               type="button"
               className="kg-btn kg-btn--primary"
               disabled={isBusy}
-              onClick={() => void executeVoiceConfirm(parsed, voiceState.transcript)}
+              aria-describedby={!isReviewSatisfied ? statusId : undefined}
+              onClick={() => void executeVoiceConfirm(parsed, voiceState.transcript, "touch")}
             >
               <CheckCircleIcon size={20} />
               <span>{passbookCopy.draftReview.confirmAction}</span>
@@ -1083,19 +1509,17 @@ export function VoiceCapturePanel({
               type="button"
               className="kg-btn kg-btn--secondary"
               disabled={isBusy}
-              onClick={() =>
+              onClick={() => {
+                dispatch({ type: "APPLY_DRAFT_CORRECTION" });
                 onOpenDraft({
                   preset: intentToDraftPreset(parsed.intent, draftOps),
-                  targetOrder: parsed.resolved_order_id
-                    ? (orders.find((o) => o.order.id === parsed.resolved_order_id) ??
-                      activeOrder)
-                    : activeOrder,
+                  targetOrder: targetOrderForDraft,
                   prefillOperations: draftOps,
                   rawTranscript: voiceState.transcript,
                   saveTranscript: saveTranscriptOptIn,
                   startInReview: false,
-                })
-              }
+                });
+              }}
             >
               <AlertTriangleIcon size={20} />
               <span>{passbookCopy.common.editCorrect}</span>
@@ -1110,7 +1534,6 @@ export function VoiceCapturePanel({
             </button>
           </div>
         </div>
-        </>
       ) : null}
 
       {/* Read-Only Query Answer Card */}
@@ -1141,7 +1564,10 @@ export function VoiceCapturePanel({
             buttonLabel={voiceCopy.readBalanceBtn}
             muted={voiceState.isMuted}
             onMutedChange={(m) => dispatch({ type: "TOGGLE_MUTE", muted: m })}
-            onBeforeSpeak={() => stopMicCaptureOnly()}
+            onBeforeSpeak={pauseMicForSpeechOutput}
+            onSpeakingChange={(speaking) =>
+              dispatch({ type: speaking ? "SPEECH_STARTED" : "SPEECH_ENDED" })
+            }
           />
         </div>
       ) : null}
