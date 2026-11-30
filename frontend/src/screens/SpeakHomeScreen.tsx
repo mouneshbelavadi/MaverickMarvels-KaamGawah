@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   parseVoiceDraft,
   type ApiClientError,
@@ -12,15 +12,18 @@ import {
   type OrderWithSummary,
   type VoiceParseResponse,
   type WarningDTO,
+  type WorkEventDTO,
 } from "../api/client";
 import { buildWorkOrderPath, navigateTo } from "../app/router";
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
+  HistoryClockIcon,
   PassbookIcon,
   RupeeWalletIcon,
   SettingsIcon,
   ShieldIcon,
+  SwitchArrowsIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
 import { PendingQueuePanel } from "../components/PendingQueuePanel";
@@ -32,16 +35,10 @@ import {
   getPassbookCopy,
   type SampleUtteranceItem,
 } from "../i18n/passbookCopy";
-import {
-  getStrings,
-  LOCALE_METADATA,
-  SUPPORTED_LOCALES,
-  type AppStrings,
-  type SupportedLocale,
-} from "../i18n/strings";
-import { formatInrFromPaise } from "../utils/format";
+import { getStrings, type AppStrings, type SupportedLocale } from "../i18n/strings";
+import { formatInrFromPaise, formatIstDateLabel } from "../utils/format";
 
-/** Props for the root `/` Speak Home screen (`SpeakHomeScreen`). */
+/** Props for the Speaking Work Journal `/` home screen (`SpeakHomeScreen`). */
 export interface SpeakHomeScreenProps {
   locale: SupportedLocale;
   onLocaleChange: (nextLocale: SupportedLocale) => void;
@@ -53,6 +50,7 @@ export interface SpeakHomeScreenProps {
   onRefreshDiagnostics: () => void;
   orders: readonly OrderWithSummary[];
   activeOrder: OrderWithSummary | null;
+  recentEvents?: readonly WorkEventDTO[];
   isLoadingOrders: boolean;
   ordersError: ApiClientError | null;
   onOpenDraft: (session: DraftSessionInput) => void;
@@ -67,261 +65,187 @@ export interface SpeakHomeScreenProps {
 }
 
 interface SpeakHomeLocalCopy {
-  greetingEyebrow: string;
-  greetingHeading: string;
-  greetingSubtext: string;
-  welcomeLanguageHeading: string;
-  disclosureBullet1: string;
-  disclosureBullet2: string;
+  taskQuestion: string;
+  taskQuestionWithNamePrefix: string;
+  shortcuts: {
+    gotWork: string;
+    finishedWork: string;
+    deliveredWork: string;
+    gotPaid: string;
+  };
   quickActionsNeedBatch: string;
   quickActionsNeedSelection: string;
-  quickActionHints: {
-    newOrder: string;
-    progressExpense: string;
-    delivery: string;
-    payment: string;
-    expenseTimeNote: string;
-  };
   activeBatchHeading: string;
-  workTypeLabel: string;
+  completedOfAssignedTemplate: string;
+  acceptedCountTemplate: string;
   contractorLabel: string;
-  acceptedOfAssignedLabel: string;
   rateLabel: string;
   outstandingLabel: string;
-  openBatchDetailLabel: string;
+  recentActivityHeading: string;
+  recentActivityEmpty: string;
   ordersErrorTitle: string;
   confirmLoadDemoLabel: string;
   loadingDemoLabel: string;
   parsingSampleLabel: string;
   sampleParseNoticeTitle: string;
-  connectionCardHeading: string;
-  connectionReadyTitle: string;
-  connectionReadyBody: string;
-  connectionErrorTitle: string;
-  connectionOpenSettings: string;
 }
 
 const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "en-IN": {
-    greetingEyebrow: "Welcome to your passbook",
-    greetingHeading: "Namaste — Keep your piecework clear in your own words",
-    greetingSubtext:
-      "Every piece counts. Every rupee matters. Choose your language below, speak or type naturally, or tap any quick shortcut.",
-    welcomeLanguageHeading: "Choose your passbook language",
-    disclosureBullet1: "No employer login, no AI account, and no API keys needed.",
-    disclosureBullet2:
-      "Zero real worker records or fabricated balances are stored here.",
+    taskQuestion: "What work did you do?",
+    taskQuestionWithNamePrefix: "Namaste",
+    shortcuts: {
+      gotWork: "Got work",
+      finishedWork: "Finished work",
+      deliveredWork: "Delivered work",
+      gotPaid: "Got paid",
+    },
     quickActionsNeedBatch:
-      "Create your first work batch to enable progress, delivery, payment, and expense quick actions.",
+      "Create your first work batch to unlock progress, delivery, payment, and expense shortcuts.",
     quickActionsNeedSelection:
       "Select an active work batch to record progress, deliveries, payments, or expenses.",
-    quickActionHints: {
-      newOrder: "Pieces assigned, unit & rate",
-      progressExpense: "Completed pieces + optional thread cost",
-      delivery: "Accepted, rework, rejected & unaccounted",
-      payment: "Advance, partial, final or refund",
-      expenseTimeNote: "Material cost, work minutes or note",
-    },
-    activeBatchHeading: "Active Work Batch",
-    workTypeLabel: "Work type",
+    activeBatchHeading: "Active batch",
+    completedOfAssignedTemplate: "completed",
+    acceptedCountTemplate: "accepted",
     contractorLabel: "Contractor",
-    acceptedOfAssignedLabel: "Accepted / Assigned",
     rateLabel: "Agreed rate",
-    outstandingLabel: "Outstanding",
-    openBatchDetailLabel: "Open Batch Detail",
+    outstandingLabel: "Still to receive",
+    recentActivityHeading: "Last confirmed activity",
+    recentActivityEmpty: "No confirmed entries yet on this batch.",
     ordersErrorTitle: "Could not load work batches",
     confirmLoadDemoLabel: "Confirm & Load Sample",
-    loadingDemoLabel: "Loading sample...",
-    parsingSampleLabel: "Preparing draft from sample...",
+    loadingDemoLabel: "Loading sample…",
+    parsingSampleLabel: "Preparing draft from sample…",
     sampleParseNoticeTitle: "Sample phrase needs clarification",
-    connectionCardHeading: "Server & Keyless Readiness",
-    connectionReadyTitle: "Local passbook server is connected",
-    connectionReadyBody:
-      "SQLite storage and keyless capabilities responded cleanly with zero secrets required.",
-    connectionErrorTitle: "Could not confirm server readiness",
-    connectionOpenSettings: "Open diagnostics in Settings",
   },
   "hi-IN": {
-    greetingEyebrow: "आपकी पासबुक में स्वागत है",
-    greetingHeading: "नमस्ते — अपने काम और पैसों का साफ हिसाब रखें",
-    greetingSubtext:
-      "हर पीस की गिनती, हर रुपये का हिसाब। नीचे भाषा चुनें, बोलकर या टाइप करके, या आसान बटन से काम दर्ज करें।",
-    welcomeLanguageHeading: "अपनी पासबुक भाषा चुनें",
-    disclosureBullet1:
-      "कोई मालिक लॉगिन, AI खाता या API कुंजी की जरूरत नहीं है।",
-    disclosureBullet2:
-      "यहाँ कोई असली कारीगर डेटा या नकली कमाई नहीं दिखाई जाती।",
+    taskQuestion: "आज आपने कौन-सा काम किया?",
+    taskQuestionWithNamePrefix: "नमस्ते",
+    shortcuts: {
+      gotWork: "नया काम मिला",
+      finishedWork: "काम पूरा हुआ",
+      deliveredWork: "माल दिया (डिलीवरी)",
+      gotPaid: "पैसे मिले",
+    },
     quickActionsNeedBatch:
       "प्रगति, डिलीवरी, भुगतान और खर्च दर्ज करने के लिए पहले अपना पहला काम बैच बनाएँ।",
     quickActionsNeedSelection:
       "प्रगति, डिलीवरी, भुगतान या खर्च जोड़ने के लिए एक सक्रिय बैच चुनें।",
-    quickActionHints: {
-      newOrder: "मिले पीस, इकाई और तय रेट",
-      progressExpense: "तैयार पीस + धागा/सामान खर्च",
-      delivery: "स्वीकृत, सुधार, अस्वीकृत और हिसाब-बाकी",
-      payment: "एडवांस, आंशिक, अंतिम या रिफ़ंड",
-      expenseTimeNote: "खर्च, काम का समय या नोट",
-    },
-    activeBatchHeading: "सक्रिय काम बैच",
-    workTypeLabel: "काम का प्रकार",
+    activeBatchHeading: "सक्रिय बैच",
+    completedOfAssignedTemplate: "पूरा हुआ",
+    acceptedCountTemplate: "स्वीकृत",
     contractorLabel: "ठेकेदार",
-    acceptedOfAssignedLabel: "स्वीकृत / कुल काम",
     rateLabel: "तय रेट",
     outstandingLabel: "बाकी पैसा",
-    openBatchDetailLabel: "बैच विवरण खोलें",
+    recentActivityHeading: "पिछली पक्की एंट्रियाँ",
+    recentActivityEmpty: "इस बैच में अभी कोई पक्की एंट्री नहीं है।",
     ordersErrorTitle: "काम बैच लोड नहीं हो सके",
     confirmLoadDemoLabel: "पुष्टि करें और सैंपल लोड करें",
-    loadingDemoLabel: "सैंपल लोड हो रहा है...",
-    parsingSampleLabel: "सैंपल से ड्राफ्ट तैयार हो रहा है...",
+    loadingDemoLabel: "सैंपल लोड हो रहा है…",
+    parsingSampleLabel: "सैंपल से ड्राफ्ट तैयार हो रहा है…",
     sampleParseNoticeTitle: "सैंपल के लिए स्पष्टीकरण ज़रूरी है",
-    connectionCardHeading: "सर्वर और बिना-कुंजी तैयारी",
-    connectionReadyTitle: "स्थानीय पासबुक सर्वर जुड़ा हुआ है",
-    connectionReadyBody:
-      "SQLite डेटाबेस और बिना-कुंजी क्षमता जांच सफलतापूर्वक तैयार मिली।",
-    connectionErrorTitle: "सर्वर स्थिति की पुष्टि नहीं हो सकी",
-    connectionOpenSettings: "सेटिंग्स में पूरी जांच देखें",
   },
   "ta-IN": {
-    greetingEyebrow: "உங்கள் பாஸ்புக்கிற்கு வரவேற்கிறோம்",
-    greetingHeading: "வணக்கம் — உங்கள் வேலை மற்றும் வருமானக் கணக்கைத் தெளிவாக வையுங்கள்",
-    greetingSubtext:
-      "ஒவ்வொரு எண்ணிக்கையும் முக்கியம். ஒவ்வொரு ரூபாயும் முக்கியம். கீழே மொழியைத் தேர்ந்தெடுத்து, பேச்சு/தட்டச்சு, தொடு உள்ளீடு அல்லது மாதிரி வாக்கியங்கள் வழியாகப் பதிவு செய்யவும்.",
-    welcomeLanguageHeading: "உங்கள் பாஸ்புக் மொழியைத் தேர்ந்தெடுக்கவும்",
-    disclosureBullet1:
-      "முதலாளி உள்நுழைவு, AI கணக்கு அல்லது API சாவி எதுவும் தேவையில்லை.",
-    disclosureBullet2:
-      "உண்மையான தொழிலாளர் தரவோ போலியான வருமானமோ இங்கு சேமிக்கப்படவில்லை.",
+    taskQuestion: "இன்று என்ன வேலை செய்தீர்கள்?",
+    taskQuestionWithNamePrefix: "வணக்கம்",
+    shortcuts: {
+      gotWork: "புதிய வேலை கிடைத்தது",
+      finishedWork: "வேலை முடிந்தது",
+      deliveredWork: "பொருள் வழங்கியது",
+      gotPaid: "பணம் கிடைத்தது",
+    },
     quickActionsNeedBatch:
       "முன்னேற்றம், வழங்கல், பணம் மற்றும் செலவைப் பதிவு செய்ய முதலில் உங்கள் முதல் வேலைத் தொகுப்பை உருவாக்கவும்.",
     quickActionsNeedSelection:
       "முன்னேற்றம், வழங்கல், பணம் அல்லது செலவைச் சேர்க்க செயலில் உள்ள தொகுப்பைத் தேர்ந்தெடுக்கவும்.",
-    quickActionHints: {
-      newOrder: "கொடுத்த எண்ணிக்கை, அலகு & வீதம்",
-      progressExpense: "முடித்த வேலை + நூல்/பொருள் செலவு",
-      delivery: "ஏற்றது, திருத்தம், நிராகரிப்பு & கணக்கிலாதது",
-      payment: "முன்பணம், பகுதி, இறுதி அல்லது திருப்பம்",
-      expenseTimeNote: "பொருள் செலவு, வேலை நேரம் அல்லது குறிப்பு",
-    },
-    activeBatchHeading: "செயலில் உள்ள வேலைத் தொகுப்பு",
-    workTypeLabel: "வேலை வகை",
+    activeBatchHeading: "செயலில் உள்ள தொகுப்பு",
+    completedOfAssignedTemplate: "முடிந்தது",
+    acceptedCountTemplate: "ஏற்கப்பட்டவை",
     contractorLabel: "ஒப்பந்ததாரர்",
-    acceptedOfAssignedLabel: "ஏற்றது / மொத்தம்",
     rateLabel: "ஒப்புக்கொண்ட வீதம்",
-    outstandingLabel: "நிலுவைத் தொகை",
-    openBatchDetailLabel: "தொகுப்பு விவரத்தைத் திற",
+    outstandingLabel: "வர வேண்டிய நிலுவை",
+    recentActivityHeading: "கடைசி உறுதியான பதிவுகள்",
+    recentActivityEmpty: "இந்தத் தொகுப்பில் இன்னும் பதிவுகள் இல்லை.",
     ordersErrorTitle: "வேலைத் தொகுப்புகளை ஏற்ற முடியவில்லை",
     confirmLoadDemoLabel: "உறுதிசெய்து மாதிரியை ஏற்று",
-    loadingDemoLabel: "மாதிரி ஏற்றப்படுகிறது...",
-    parsingSampleLabel: "மாதிரியிலிருந்து வரைவு தயாராகிறது...",
+    loadingDemoLabel: "மாதிரி ஏற்றப்படுகிறது…",
+    parsingSampleLabel: "மாதிரியிலிருந்து வரைவு தயாராகிறது…",
     sampleParseNoticeTitle: "மாதிரி வாக்கியத்திற்குத் தெளிவு தேவை",
-    connectionCardHeading: "சேவையகம் மற்றும் சாவி-இல்லா தயார்நிலை",
-    connectionReadyTitle: "உள்ளூர் பாஸ்புக் சேவையகம் இணைக்கப்பட்டுள்ளது",
-    connectionReadyBody:
-      "SQLite சேமிப்பகமும் சாவி-இல்லா திறன்களும் சாவிகள் இன்றி தயாராக உள்ளன.",
-    connectionErrorTitle: "சேவையக நிலையை உறுதிப்படுத்த முடியவில்லை",
-    connectionOpenSettings: "அமைப்புகளில் முழு நிலையைத் திறக்கவும்",
   },
   "te-IN": {
-    greetingEyebrow: "మీ పాస్‌బుక్‌కు స్వాగతం",
-    greetingHeading: "నమస్కారం — మీ పనిని మీ మాటల్లో రికార్డ్ చేయండి",
-    greetingSubtext: "ప్రతి పీస్ లెక్కింపు, ప్రతి రూపాయి లెక్క. క్రింద భాషను ఎంచుకోండి, మాట్లాడండి లేదా టైప్ చేయండి.",
-    welcomeLanguageHeading: "మీ భాషను ఎంచుకోండి",
-    disclosureBullet1: "ఎలాంటి లాగిన్ లేదా API కీలు అవసరం లేదు.",
-    disclosureBullet2: "మీ వ్యక్తిగత రికార్డులు మీ పరికరంలోనే సురక్షితంగా ఉంటాయి.",
+    taskQuestion: "ఈరోజు ఏ పని చేశారు?",
+    taskQuestionWithNamePrefix: "నమస్కారం",
+    shortcuts: {
+      gotWork: "పని వచ్చింది",
+      finishedWork: "పని పూర్తయింది",
+      deliveredWork: "సరుకు ఇచ్చాము",
+      gotPaid: "డబ్బు వచ్చింది",
+    },
     quickActionsNeedBatch: "పని, డెలివరీ, చెల్లింపు నమోదు కోసం మొదటి పని బ్యాచ్‌ను సృష్టించండి.",
     quickActionsNeedSelection: "నమోదు చేయడానికి సక్రియ పని బ్యాచ్‌ను ఎంచుకోండి.",
-    quickActionHints: {
-      newOrder: "పీసులు, యూనిట్ మరియు రేటు",
-      progressExpense: "పూర్తయిన పీసులు + దారం ఖర్చు",
-      delivery: "ఆమోదించినవి, రీవర్క్ & లెక్క తేలనివి",
-      payment: "ముందస్తు, పాక్షిక లేదా పూర్తి చెల్లింపు",
-      expenseTimeNote: "ఖర్చు లేదా సమయం",
-    },
-    activeBatchHeading: "యాక్టివ్ పని బ్యాచ్",
-    workTypeLabel: "పని రకం",
+    activeBatchHeading: "యాక్టివ్ బ్యాచ్",
+    completedOfAssignedTemplate: "పూర్తయింది",
+    acceptedCountTemplate: "ఆమోదించినవి",
     contractorLabel: "కాంట్రాక్టర్",
-    acceptedOfAssignedLabel: "ఆమోదించినవి / కేటాయించినవి",
     rateLabel: "ఒప్పుకున్న రేటు",
-    outstandingLabel: "బాకీ మొత్తం",
-    openBatchDetailLabel: "బ్యాచ్ వివరాలు చూడండి",
+    outstandingLabel: "రావలసిన బాకీ",
+    recentActivityHeading: "ఇటీవలి నిర్ధారించిన నమోదులు",
+    recentActivityEmpty: "ఇంకా నిర్ధారించిన నమోదులు లేవు.",
     ordersErrorTitle: "పని బ్యాచ్‌లు లోడ్ కాలేదు",
     confirmLoadDemoLabel: "డెమో బ్యాచ్ లోడ్ చేయండి",
-    loadingDemoLabel: "లోడ్ అవుతోంది...",
-    parsingSampleLabel: "సమీక్షిస్తోంది...",
+    loadingDemoLabel: "లోడ్ అవుతోంది…",
+    parsingSampleLabel: "సమీక్షిస్తోంది…",
     sampleParseNoticeTitle: "మరింత స్పష్టత అవసరం",
-    connectionCardHeading: "సిస్టమ్ & భాష స్థితి",
-    connectionReadyTitle: "సర్వర్ సిద్ధంగా ఉంది",
-    connectionReadyBody: "స్థానిక డేటాబేస్ సిద్ధంగా ఉంది.",
-    connectionErrorTitle: "సర్వర్ స్థితి నిర్ధారించబడలేదు",
-    connectionOpenSettings: "సెట్టింగ్స్‌లో చూడండి",
   },
   "kn-IN": {
-    greetingEyebrow: "ನಿಮ್ಮ ಪಾಸ್‌ಬುಕ್‌ಗೆ ಸುಸ್ವಾಗತ",
-    greetingHeading: "ನಮಸ್ಕಾರ — ನಿಮ್ಮ ಕೆಲಸವನ್ನು ನಿಮ್ಮದೇ ಧ್ವನಿಯಲ್ಲಿ ದಾಖಲಿಸಿ",
-    greetingSubtext: "ಪ್ರತಿ ಪೀಸ್ ಎಣಿಕೆ, ಪ್ರತಿ ರೂಪಾಯಿ ಲೆಕ್ಕ. ಕೆಳಗೆ ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ, ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
-    welcomeLanguageHeading: "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-    disclosureBullet1: "ಯಾವುದೇ ಲಾಗಿನ್ ಅಥವಾ API ಕೀ ಅಗತ್ಯವಿಲ್ಲ.",
-    disclosureBullet2: "ನಿಮ್ಮ ವೈಯಕ್ತಿಕ ದಾಖಲೆಗಳು ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ.",
+    taskQuestion: "ಇಂದು ನೀವು ಯಾವ ಕೆಲಸ ಮಾಡಿದಿರಿ?",
+    taskQuestionWithNamePrefix: "ನಮಸ್ಕಾರ",
+    shortcuts: {
+      gotWork: "ಕೆಲಸ ಸಿಕ್ಕಿದೆ",
+      finishedWork: "ಕೆಲಸ ಮುಗಿದಿದೆ",
+      deliveredWork: "ಕೆಲಸ ಕೊಟ್ಟಿದ್ದೇವೆ",
+      gotPaid: "ಹಣ ಬಂದಿದೆ",
+    },
     quickActionsNeedBatch: "ಕೆಲಸ, ವಿತರಣೆ, ಪಾವತಿ ದಾಖಲಿಸಲು ಮೊದಲ ಬ್ಯಾಚ್ ಆರಂಭಿಸಿ.",
     quickActionsNeedSelection: "ದಾಖಲಿಸಲು ಸಕ್ರಿಯ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆಯ್ಕೆಮಾಡಿ.",
-    quickActionHints: {
-      newOrder: "ಪೀಸ್‌ಗಳು, ಘಟಕ ಮತ್ತು ದರ",
-      progressExpense: "ಮುಗಿದ ಪೀಸ್‌ಗಳು + ದಾರದ ವೆಚ್ಚ",
-      delivery: "ಸ್ವೀಕೃತ, ಮರುಕೆಲಸ & ಲೆಕ್ಕವಿಲ್ಲದವು",
-      payment: "ಮುಂಗಡ, ಭಾಗಶಃ ಅಥವಾ ಪೂರ್ಣ ಪಾವತಿ",
-      expenseTimeNote: "ವೆಚ್ಚ ಅಥವಾ ಸಮಯ",
-    },
-    activeBatchHeading: "ಸಕ್ರಿಯ ಕೆಲಸದ ಬ್ಯಾಚ್",
-    workTypeLabel: "ಕೆಲಸದ ವಿಧ",
+    activeBatchHeading: "ಸಕ್ರಿಯ ಬ್ಯಾಚ್",
+    completedOfAssignedTemplate: "ಪೂರ್ಣಗೊಂಡಿದೆ",
+    acceptedCountTemplate: "ಸ್ವೀಕೃತ",
     contractorLabel: "ಗುತ್ತಿಗೆದಾರರು",
-    acceptedOfAssignedLabel: "ಸ್ವೀಕೃತ / ನಿಗದಿಪಡಿಸಿದ್ದು",
     rateLabel: "ಒಪ್ಪಿದ ದರ",
-    outstandingLabel: "ಬಾಕಿ ಮೊತ್ತ",
-    openBatchDetailLabel: "ಬ್ಯಾಚ್ ವಿವರ ನೋಡಿ",
+    outstandingLabel: "ಬರಬೇಕಾದ ಬಾಕಿ",
+    recentActivityHeading: "ಕೊನೆಯ ದೃಢಪಡಿಸಿದ ದಾಖಲೆಗಳು",
+    recentActivityEmpty: "ಈ ಬ್ಯಾಚ್‌ನಲ್ಲಿ ಇನ್ನೂ ದಾಖಲೆಗಳಿಲ್ಲ.",
     ordersErrorTitle: "ಬ್ಯಾಚ್‌ಗಳು ಲೋಡ್ ಆಗಿಲ್ಲ",
     confirmLoadDemoLabel: "ಡೆಮೊ ಬ್ಯಾಚ್ ಲೋಡ್ ಮಾಡಿ",
-    loadingDemoLabel: "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
-    parsingSampleLabel: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+    loadingDemoLabel: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
+    parsingSampleLabel: "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
     sampleParseNoticeTitle: "ಹೆಚ್ಚಿನ ವಿವರಣೆ ಅಗತ್ಯವಿದೆ",
-    connectionCardHeading: "ಸಿಸ್ಟಮ್ & ಭಾಷೆಯ ಸ್ಥಿತಿ",
-    connectionReadyTitle: "ಸರ್ವರ್ ಸಂಪರ್ಕಗೊಂಡಿದೆ",
-    connectionReadyBody: "ಸ್ಥಳೀಯ ಡೇಟಾಬೇಸ್ ಸಿದ್ಧವಾಗಿದೆ.",
-    connectionErrorTitle: "ಸರ್ವರ್ ಸ್ಥಿತಿ ದೃಢಪಟ್ಟಿಲ್ಲ",
-    connectionOpenSettings: "ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ ನೋಡಿ",
   },
   "ml-IN": {
-    greetingEyebrow: "നിങ്ങളുടെ പാസ്ബുക്കിലേക്ക് സ്വാഗതം",
-    greetingHeading: "നമസ്കാരം — നിങ്ങളുടെ ജോലി സ്വന്തം ശബ്ദത്തിൽ രേഖപ്പെടുത്തുക",
-    greetingSubtext: "ഓരോ പീസിന്റെയും എണ്ണം, ഓരോ രൂപയുടെയും കണക്ക്. താഴെ ഭാഷ തിരഞ്ഞെടുക്കുക, സംസാരിക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.",
-    welcomeLanguageHeading: "നിങ്ങളുടെ ഭാഷ തിരഞ്ഞെടുക്കുക",
-    disclosureBullet1: "ലോഗിൻ വിവരങ്ങളോ API കീയോ ആവശ്യമില്ല.",
-    disclosureBullet2: "നിങ്ങളുടെ വിവരങ്ങൾ നിങ്ങളുടെ ഫോണിൽ സുരക്ഷിതമായിരിക്കും.",
+    taskQuestion: "ഇന്ന് എന്താണ് ജോലി ചെയ്തത്?",
+    taskQuestionWithNamePrefix: "നമസ്കാരം",
+    shortcuts: {
+      gotWork: "ജോലി ലഭിച്ചു",
+      finishedWork: "ജോലി തീർന്നു",
+      deliveredWork: "സാധനം നൽകി",
+      gotPaid: "പണം ലഭിച്ചു",
+    },
     quickActionsNeedBatch: "ജോലി, ഡെലിവറി, പേയ്‌മെന്റ് എന്നിവ രേഖപ്പെടുത്താൻ ആദ്യ ബാച്ച് തുടങ്ങുക.",
     quickActionsNeedSelection: "വിവരങ്ങൾ രേഖപ്പെടുത്താൻ സജീവ വർക്ക് ബാച്ച് തിരഞ്ഞെടുക്കുക.",
-    quickActionHints: {
-      newOrder: "പീസുകൾ, യൂണിറ്റ്, നിരക്ക്",
-      progressExpense: "തീർത്ത പീസുകൾ + നൂലിന്റെ ചെലവ്",
-      delivery: "അംഗീകരിച്ചത്, മാറ്റിവെച്ചത്",
-      payment: "അഡ്വാൻസ് അല്ലെങ്കിൽ മുഴുവൻ തുക",
-      expenseTimeNote: "ചെലവ് അല്ലെങ്കിൽ സമയം",
-    },
-    activeBatchHeading: "സജീവ വർക്ക് ബാച്ച്",
-    workTypeLabel: "ജോലി",
+    activeBatchHeading: "സജീവ ബാച്ച്",
+    completedOfAssignedTemplate: "പൂർത്തിയായി",
+    acceptedCountTemplate: "അംഗീകരിച്ചു",
     contractorLabel: "കോൺട്രാക്ടർ",
-    acceptedOfAssignedLabel: "അംഗീകരിച്ചത് / നൽകിയത്",
     rateLabel: "നിരക്ക്",
-    outstandingLabel: "ബാക്കി തുക",
-    openBatchDetailLabel: "ബാച്ച് വിവരങ്ങൾ കാണുക",
+    outstandingLabel: "ലഭിക്കാനുള്ള തുക",
+    recentActivityHeading: "അവസാനത്തെ സ്ഥിരീകരിച്ച രേഖകൾ",
+    recentActivityEmpty: "ഈ ബാച്ചിൽ ഇതുവരെ രേഖകളില്ല.",
     ordersErrorTitle: "ബാച്ചുകൾ ലോഡ് ചെയ്യാനായില്ല",
     confirmLoadDemoLabel: "ഡെമോ ബാച്ച് ലോഡ് ചെയ്യുക",
-    loadingDemoLabel: "ലോഡ് ചെയ്യുന്നു...",
-    parsingSampleLabel: "പരിശോധിക്കുന്നു...",
+    loadingDemoLabel: "ലോഡ് ചെയ്യുന്നു…",
+    parsingSampleLabel: "പരിശോധിക്കുന്നു…",
     sampleParseNoticeTitle: "വിശദീകരണം ആവശ്യമാണ്",
-    connectionCardHeading: "സിസ്റ്റം, ഭാഷ നില",
-    connectionReadyTitle: "സെർവർ ബന്ധിപ്പിച്ചു",
-    connectionReadyBody: "ലോക്കൽ ഡാറ്റാബേസ് തയ്യാറാണ്.",
-    connectionErrorTitle: "സെർവർ നില സ്ഥിരീകരിക്കാനായില്ല",
-    connectionOpenSettings: "ക്രമീകരണങ്ങളിൽ കാണുക",
   },
 };
 
@@ -366,14 +290,37 @@ function resolveSamplePreset(
   return "progress_expense_bundle";
 }
 
+function formatRecentEventSummary(
+  ev: WorkEventDTO,
+  unitLabel: string,
+): string {
+  switch (ev.event_kind) {
+    case "order_created":
+    case "order_amended":
+      return ev.quantity !== null
+        ? `${ev.quantity} ${unitLabel}${ev.unit_rate_paise ? ` @ ${formatInrFromPaise(ev.unit_rate_paise)}` : ""}`
+        : "";
+    case "progress_added":
+      return ev.quantity !== null ? `+${ev.quantity} ${unitLabel}` : "";
+    case "delivery_classified":
+      return `${ev.accepted_qty ?? 0} / ${ev.delivered_qty ?? 0} ${unitLabel}`;
+    case "payment_received":
+    case "payment_refunded":
+    case "expense_recorded":
+      return ev.amount_paise !== null ? formatInrFromPaise(ev.amount_paise) : "";
+    case "work_time_recorded":
+      return ev.duration_minutes !== null ? `${ev.duration_minutes}m` : "";
+    case "discrepancy_noted":
+      return ev.amount_paise !== null ? formatInrFromPaise(ev.amount_paise) : "";
+  }
+}
+
 /**
- * Root `/` Speak Home workspace (`SpeakHomeScreen`) for KaamGawah Phase 3.
+ * Root `/` Speaking Work Journal workspace (`SpeakHomeScreen`).
  *
- * Keeps the Phase 1 welcome + 3-locale switcher and diagnostics readiness,
- * adds the explicit Saved banner, an honest Phase-4-unavailable Speak card
- * paired with 5 large touch quick actions into `SharedDraftReview`, live
- * active-batch / empty-state cards (with explicit two-step demo seeding), and
- * labeled non-live sample phrase parsing via `/api/voice/parse`.
+ * Focuses directly on voice logging ("What work did you do?") paired cleanly on wide screens
+ * with the contextual Active Batch summary, recent confirmed entries, Pending Audio Queue,
+ * and labeled non-live Sample input testing.
  */
 export function SpeakHomeScreen({
   locale,
@@ -386,6 +333,7 @@ export function SpeakHomeScreen({
   onRefreshDiagnostics: _onRefreshDiagnostics,
   orders,
   activeOrder,
+  recentEvents = [],
   isLoadingOrders,
   ordersError,
   onOpenDraft,
@@ -393,7 +341,6 @@ export function SpeakHomeScreen({
   onSwitchBatch,
   onDraftSaved,
 }: SpeakHomeScreenProps) {
-  const greetingHeadingId = useId();
   const quickActionsHeadingId = useId();
   const quickActionsHintId = useId();
   const batchCardHeadingId = useId();
@@ -422,6 +369,19 @@ export function SpeakHomeScreen({
 
   const hasOrders = orders.length > 0;
   const orderDependentDisabled = !activeOrder;
+
+  const lastConfirmedEvents = useMemo(
+    () =>
+      recentEvents
+        .filter((ev) => ev.status === "effective")
+        .slice(-3)
+        .reverse(),
+    [recentEvents],
+  );
+
+  const heroTitle = workerName
+    ? `${copy.taskQuestionWithNamePrefix}, ${workerName} — ${copy.taskQuestion}`
+    : copy.taskQuestion;
 
   async function handleConfirmLoadDemo(): Promise<void> {
     if (isResettingDemo) {
@@ -505,7 +465,7 @@ export function SpeakHomeScreen({
     ) {
       setSampleNotice(
         parsed.clarification_prompt?.text ??
-        passbookCopy.draftReview.genericValidationError,
+          passbookCopy.draftReview.genericValidationError,
       );
       return;
     }
@@ -521,600 +481,495 @@ export function SpeakHomeScreen({
   }
 
   return (
-    <div className="kg-section">
+    <div className="kg-speak-layout">
+      {/* Left Column: Focal Voice Stage + 4 Concise Shortcuts */}
+      <div className="kg-speak-column">
+        <VoiceCapturePanel
+          locale={locale}
+          orders={orders}
+          activeOrder={activeOrder}
+          heroTitle={heroTitle}
+          onOpenDraft={onOpenDraft}
+          onNavigateTab={onNavigateTab}
+          onLocaleChange={onLocaleChange}
+          onDraftSaved={onDraftSaved}
+        />
 
-      <section className="kg-card kg-speak-welcome" aria-labelledby={greetingHeadingId}>
-        <div className="kg-welcome-row">
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", minWidth: 0 }}>
-            <h1 id={greetingHeadingId}>
-              {workerName ? `${workerName} — ${copy.greetingHeading}` : copy.greetingHeading}
-            </h1>
-            <p className="kg-field-hint" style={{ color: "var(--kg-ink-muted)" }}>
-              {copy.greetingSubtext}
-            </p>
+        <section className="kg-shortcuts-card" aria-labelledby={quickActionsHeadingId}>
+          <div className="kg-section-header">
+            <h2 id={quickActionsHeadingId}>
+              {passbookCopy.speakHome.quickActionsHeading}
+            </h2>
+            <button
+              type="button"
+              className="kg-btn kg-btn--ghost"
+              disabled={orderDependentDisabled}
+              onClick={() =>
+                onOpenDraft({
+                  preset: "expense_recorded",
+                  targetOrder: activeOrder,
+                })
+              }
+            >
+              <SettingsIcon size={18} />
+              <span>{passbookCopy.speakHome.quickActions.expenseTimeNote}</span>
+            </button>
           </div>
 
-          <div
-            className="kg-lang-group"
-            role="group"
-            aria-label={copy.welcomeLanguageHeading}
+          {orderDependentDisabled ? (
+            <p id={quickActionsHintId} className="kg-field-hint">
+              {hasOrders
+                ? copy.quickActionsNeedSelection
+                : copy.quickActionsNeedBatch}
+            </p>
+          ) : null}
+
+          <div className="kg-quick-grid">
+            <button
+              type="button"
+              className="kg-quick-tile"
+              onClick={() => onOpenDraft({ preset: "create_order" })}
+            >
+              <span className="kg-tile-icon" aria-hidden="true">
+                <PassbookIcon size={20} />
+              </span>
+              <div className="kg-tile-copy">
+                <span className="kg-tile-title">{copy.shortcuts.gotWork}</span>
+                <span className="kg-tile-sub">
+                  {passbookCopy.speakHome.quickActions.newOrder}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="kg-quick-tile"
+              disabled={orderDependentDisabled}
+              aria-describedby={orderDependentDisabled ? quickActionsHintId : undefined}
+              onClick={() =>
+                onOpenDraft({
+                  preset: "progress_expense_bundle",
+                  targetOrder: activeOrder,
+                })
+              }
+            >
+              <span className="kg-tile-icon" aria-hidden="true">
+                <CheckCircleIcon size={20} />
+              </span>
+              <div className="kg-tile-copy">
+                <span className="kg-tile-title">{copy.shortcuts.finishedWork}</span>
+                <span className="kg-tile-sub">
+                  {passbookCopy.speakHome.quickActions.progressExpense}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="kg-quick-tile"
+              disabled={orderDependentDisabled}
+              aria-describedby={orderDependentDisabled ? quickActionsHintId : undefined}
+              onClick={() =>
+                onOpenDraft({
+                  preset: "delivery_classified",
+                  targetOrder: activeOrder,
+                })
+              }
+            >
+              <span className="kg-tile-icon" aria-hidden="true">
+                <AlertTriangleIcon size={20} />
+              </span>
+              <div className="kg-tile-copy">
+                <span className="kg-tile-title">{copy.shortcuts.deliveredWork}</span>
+                <span className="kg-tile-sub">
+                  {passbookCopy.speakHome.quickActions.delivery}
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="kg-quick-tile"
+              disabled={orderDependentDisabled}
+              aria-describedby={orderDependentDisabled ? quickActionsHintId : undefined}
+              onClick={() =>
+                onOpenDraft({
+                  preset: "payment_received",
+                  targetOrder: activeOrder,
+                })
+              }
+            >
+              <span className="kg-tile-icon" aria-hidden="true">
+                <RupeeWalletIcon size={20} />
+              </span>
+              <div className="kg-tile-copy">
+                <span className="kg-tile-title">{copy.shortcuts.gotPaid}</span>
+                <span className="kg-tile-sub">
+                  {passbookCopy.speakHome.quickActions.payment}
+                </span>
+              </div>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Right Column: Contextual Active Batch, Recent Journal Activity, Offline Queue & Samples */}
+      <div className="kg-speak-column">
+        {isLoadingOrders && !hasOrders ? (
+          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+            <div
+              className="kg-skeleton"
+              aria-busy="true"
+              aria-label={passbookCopy.common.loading}
+              style={{ padding: "var(--kg-space-4)" }}
+            >
+              <p>{passbookCopy.common.loading}</p>
+            </div>
+          </section>
+        ) : ordersError && !hasOrders ? (
+          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+            <StatusBanner
+              tone="warning"
+              title={copy.ordersErrorTitle}
+              body={formatApiErrorSummary(ordersError, strings)}
+              locale={locale}
+              role="alert"
+            />
+            <div className="kg-action-group">
+              <button
+                type="button"
+                className="kg-btn kg-btn--primary"
+                onClick={() => onOpenDraft({ preset: "create_order" })}
+              >
+                <PassbookIcon size={20} />
+                <span>{passbookCopy.speakHome.createFirstBatch}</span>
+              </button>
+            </div>
+          </section>
+        ) : !hasOrders ? (
+          <section
+            className="kg-card kg-card--confirmed"
+            aria-labelledby={batchCardHeadingId}
           >
-            {SUPPORTED_LOCALES.map((code) => {
-              const meta = LOCALE_METADATA[code];
-              const isSelected = code === locale;
+            <div className="kg-section-header">
+              <span className="kg-pill kg-pill--worker">
+                <ShieldIcon size={18} />
+                <span>{strings.brand.workerOwnedBadge}</span>
+              </span>
+            </div>
+
+            <h2 id={batchCardHeadingId}>
+              {passbookCopy.workPassbook.emptyHeading}
+            </h2>
+            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+              {passbookCopy.workPassbook.emptyDescription}
+            </p>
+
+            <div className="kg-summary-grid">
+              <div className="kg-metric-tile">
+                <span className="kg-metric-label">{strings.emptyPassbook.earnedLabel}</span>
+                <span className="kg-summary-row-note">{strings.emptyPassbook.notRecordedValue}</span>
+              </div>
+              <div className="kg-metric-tile">
+                <span className="kg-metric-label">{strings.emptyPassbook.receivedLabel}</span>
+                <span className="kg-summary-row-note">{strings.emptyPassbook.notRecordedValue}</span>
+              </div>
+              <div className="kg-metric-tile">
+                <span className="kg-metric-label">{strings.emptyPassbook.outstandingLabel}</span>
+                <span className="kg-summary-row-note">{strings.emptyPassbook.notRecordedValue}</span>
+              </div>
+            </div>
+
+            {demoResetError ? (
+              <StatusBanner
+                tone="warning"
+                title={copy.ordersErrorTitle}
+                body={demoResetError}
+                locale={locale}
+                role="alert"
+              />
+            ) : null}
+
+            {demoConfirmOpen ? (
+              <div
+                className="kg-banner kg-banner--caution"
+                role="region"
+                aria-label={copy.confirmLoadDemoLabel}
+              >
+                <p style={{ color: "var(--kg-ink)" }}>
+                  {passbookCopy.speakHome.demoConfirmPrompt}
+                </p>
+                <div className="kg-action-group">
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--primary"
+                    disabled={isResettingDemo}
+                    onClick={() => {
+                      void handleConfirmLoadDemo();
+                    }}
+                  >
+                    <span>
+                      {isResettingDemo
+                        ? copy.loadingDemoLabel
+                        : copy.confirmLoadDemoLabel}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    disabled={isResettingDemo}
+                    onClick={() => {
+                      setDemoConfirmOpen(false);
+                      setDemoResetError(null);
+                    }}
+                  >
+                    <span>{passbookCopy.common.cancel}</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="kg-action-group">
+              <button
+                type="button"
+                className="kg-btn kg-btn--primary"
+                onClick={() => onOpenDraft({ preset: "create_order" })}
+              >
+                <PassbookIcon size={20} />
+                <span>{passbookCopy.speakHome.createFirstBatch}</span>
+              </button>
+
+              {!demoConfirmOpen ? (
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() => {
+                    setDemoResetError(null);
+                    setDemoConfirmOpen(true);
+                  }}
+                >
+                  <span>{passbookCopy.speakHome.loadDemoBatchLabel}</span>
+                </button>
+              ) : null}
+            </div>
+          </section>
+        ) : activeOrder ? (
+          <section
+            className="kg-journal-batch-card"
+            aria-labelledby={batchCardHeadingId}
+          >
+            <div className="kg-section-header">
+              <div>
+                <p className="kg-field-hint">{copy.activeBatchHeading}</p>
+                <h2 id={batchCardHeadingId}>
+                  {formatWorkTypeLabel(activeOrder.order.work_type, locale)} ·{" "}
+                  {activeOrder.order.contractor_alias?.trim() || passbookCopy.common.notSet}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={onSwitchBatch}
+              >
+                <SwitchArrowsIcon size={18} />
+                <span>{passbookCopy.common.switchBatchAction}</span>
+              </button>
+            </div>
+
+            <div className="kg-batch-balance-row">
+              <div>
+                <span className="kg-metric-label">{copy.outstandingLabel}</span>
+                <p className="kg-field-hint kg-num">
+                  {copy.rateLabel}:{" "}
+                  {formatInrFromPaise(activeOrder.order.agreed_rate_paise)} /{" "}
+                  {formatUnitLabel(activeOrder.order.unit, locale)}
+                </p>
+              </div>
+              <span className="kg-amount--hero kg-money">
+                {formatInrFromPaise(activeOrder.summary.outstanding_paise)}
+              </span>
+            </div>
+
+            {/* Completed progress and Accepted pieces shown separately */}
+            <div className="kg-progress-block">
+              <div className="kg-progress-meta kg-num">
+                <span>
+                  <strong>
+                    {activeOrder.summary.completed_qty} / {activeOrder.summary.assigned_qty}
+                  </strong>{" "}
+                  {formatUnitLabel(activeOrder.order.unit, locale)}{" "}
+                  {copy.completedOfAssignedTemplate}
+                </span>
+                <span>
+                  <strong>{activeOrder.summary.accepted_qty}</strong>{" "}
+                  {copy.acceptedCountTemplate}
+                </span>
+              </div>
+              <div className="kg-progress-track" aria-hidden="true">
+                <div
+                  className="kg-progress-fill"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        Math.round(
+                          (activeOrder.summary.completed_qty /
+                            Math.max(1, activeOrder.summary.assigned_qty)) *
+                            100,
+                        ),
+                      ),
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {activeOrder.flags.length > 0 ? (
+              <div className="kg-filter-row">
+                {activeOrder.flags.map((flag) => (
+                  <span key={flag.code} className="kg-pill kg-pill--caution">
+                    <AlertTriangleIcon size={16} />
+                    <span>{passbookCopy.flagCodes[flag.code]}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {/* Last confirmed journal entries */}
+            <div
+              className="kg-section-compact"
+              style={{
+                paddingTop: "var(--kg-space-3)",
+                borderTop: "1px solid var(--kg-border)",
+              }}
+            >
+              <div className="kg-section-header">
+                <span
+                  className="kg-field-label"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}
+                >
+                  <HistoryClockIcon size={18} />
+                  <span>{copy.recentActivityHeading}</span>
+                </span>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--ghost"
+                  onClick={() => navigateTo(buildWorkOrderPath(activeOrder.order.id))}
+                >
+                  <span>{passbookCopy.workPassbook.actions.inspectBatch}</span>
+                </button>
+              </div>
+
+              {lastConfirmedEvents.length > 0 ? (
+                <ul className="kg-recent-list">
+                  {lastConfirmedEvents.map((ev) => (
+                    <li key={ev.id} className="kg-recent-row">
+                      <span className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+                        {passbookCopy.eventKinds[ev.event_kind]}
+                      </span>
+                      <span className="kg-field-hint kg-num">
+                        {formatRecentEventSummary(
+                          ev,
+                          formatUnitLabel(activeOrder.order.unit, locale),
+                        )}{" "}
+                        · {formatIstDateLabel(ev.occurred_date_ist, "")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="kg-field-hint">{copy.recentActivityEmpty}</p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+            <p>{passbookCopy.common.noActiveBatch}</p>
+            <div className="kg-action-group">
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={onSwitchBatch}
+              >
+                <SwitchArrowsIcon size={18} />
+                <span>{passbookCopy.common.switchBatchAction}</span>
+              </button>
+              <button
+                type="button"
+                className="kg-btn kg-btn--primary"
+                onClick={() => onOpenDraft({ preset: "create_order" })}
+              >
+                <PassbookIcon size={20} />
+                <span>{passbookCopy.workPassbook.actions.newBatch}</span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        <PendingQueuePanel
+          locale={locale}
+          orders={orders}
+          activeOrder={activeOrder}
+          onOpenDraft={onOpenDraft}
+        />
+
+        <section className="kg-card" aria-labelledby={sampleHeadingId}>
+          <div className="kg-section-header">
+            <h2 id={sampleHeadingId}>{passbookCopy.speakHome.sampleSection.title}</h2>
+            <span className="kg-sample-tag">
+              {passbookCopy.speakHome.sampleSection.title}
+            </span>
+          </div>
+          <p className="kg-field-hint">
+            {passbookCopy.speakHome.sampleSection.disclaimer}
+          </p>
+
+          {sampleNotice ? (
+            <StatusBanner
+              tone="caution"
+              title={copy.sampleParseNoticeTitle}
+              body={sampleNotice}
+              locale={locale}
+              role="status"
+              actions={
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  onClick={() => setSampleNotice(null)}
+                >
+                  <span>{passbookCopy.common.close}</span>
+                </button>
+              }
+            />
+          ) : null}
+
+          <div className="kg-sample-grid">
+            {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
+              const isParsingThis = pendingSampleId === sample.id;
+              const isBusy = pendingSampleId !== null;
               return (
                 <button
-                  key={code}
+                  key={sample.id}
                   type="button"
-                  lang={code}
-                  aria-pressed={isSelected}
-                  className={
-                    isSelected ? "kg-lang-btn kg-lang-btn--active" : "kg-lang-btn"
-                  }
-                  onClick={() => onLocaleChange(code)}
+                  className="kg-sample-btn"
+                  disabled={isBusy}
+                  onClick={() => {
+                    void handleSampleClick(sample);
+                  }}
                 >
-                  <span>{meta.nativeLabel}</span>
+                  <span>
+                    {isParsingThis ? copy.parsingSampleLabel : sample.label}
+                  </span>
+                  <span className="kg-field-hint">{sample.transcript}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-      </section>
-
-      <div className="kg-section kg-desktop-split">
-        <div className="kg-section">
-          <VoiceCapturePanel
-            locale={locale}
-            orders={orders}
-            activeOrder={activeOrder}
-            onOpenDraft={onOpenDraft}
-            onNavigateTab={onNavigateTab}
-            onLocaleChange={onLocaleChange}
-            onDraftSaved={onDraftSaved}
-          />
-
-          <section className="kg-speak-hero" aria-labelledby={quickActionsHeadingId}>
-            <div className="kg-section" aria-labelledby={quickActionsHeadingId}>
-              <h2 id={quickActionsHeadingId}>
-                {passbookCopy.speakHome.quickActionsHeading}
-              </h2>
-
-              {orderDependentDisabled ? (
-                <p id={quickActionsHintId} className="kg-field-hint">
-                  {hasOrders
-                    ? copy.quickActionsNeedSelection
-                    : copy.quickActionsNeedBatch}
-                </p>
-              ) : null}
-
-              <div className="kg-quick-grid">
-                <button
-                  type="button"
-                  className="kg-quick-tile"
-                  onClick={() => onOpenDraft({ preset: "create_order" })}
-                >
-                  <span className="kg-tile-icon" aria-hidden="true">
-                    <PassbookIcon size={20} />
-                  </span>
-                  <div className="kg-tile-copy">
-                    <span className="kg-tile-title">
-                      {passbookCopy.speakHome.quickActions.newOrder}
-                    </span>
-                    <span className="kg-field-hint">
-                      {copy.quickActionHints.newOrder}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="kg-quick-tile"
-                  disabled={orderDependentDisabled}
-                  aria-describedby={
-                    orderDependentDisabled ? quickActionsHintId : undefined
-                  }
-                  onClick={() =>
-                    onOpenDraft({
-                      preset: "progress_expense_bundle",
-                      targetOrder: activeOrder,
-                    })
-                  }
-                >
-                  <span className="kg-tile-icon" aria-hidden="true">
-                    <CheckCircleIcon size={20} />
-                  </span>
-                  <div className="kg-tile-copy">
-                    <span className="kg-tile-title">
-                      {passbookCopy.speakHome.quickActions.progressExpense}
-                    </span>
-                    <span className="kg-field-hint">
-                      {copy.quickActionHints.progressExpense}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="kg-quick-tile"
-                  disabled={orderDependentDisabled}
-                  aria-describedby={
-                    orderDependentDisabled ? quickActionsHintId : undefined
-                  }
-                  onClick={() =>
-                    onOpenDraft({
-                      preset: "delivery_classified",
-                      targetOrder: activeOrder,
-                    })
-                  }
-                >
-                  <span className="kg-tile-icon" aria-hidden="true">
-                    <AlertTriangleIcon size={20} />
-                  </span>
-                  <div className="kg-tile-copy">
-                    <span className="kg-tile-title">
-                      {passbookCopy.speakHome.quickActions.delivery}
-                    </span>
-                    <span className="kg-field-hint">
-                      {copy.quickActionHints.delivery}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="kg-quick-tile"
-                  disabled={orderDependentDisabled}
-                  aria-describedby={
-                    orderDependentDisabled ? quickActionsHintId : undefined
-                  }
-                  onClick={() =>
-                    onOpenDraft({
-                      preset: "payment_received",
-                      targetOrder: activeOrder,
-                    })
-                  }
-                >
-                  <span className="kg-tile-icon" aria-hidden="true">
-                    <RupeeWalletIcon size={20} />
-                  </span>
-                  <div className="kg-tile-copy">
-                    <span className="kg-tile-title">
-                      {passbookCopy.speakHome.quickActions.payment}
-                    </span>
-                    <span className="kg-field-hint">
-                      {copy.quickActionHints.payment}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="kg-quick-tile"
-                  disabled={orderDependentDisabled}
-                  aria-describedby={
-                    orderDependentDisabled ? quickActionsHintId : undefined
-                  }
-                  onClick={() =>
-                    onOpenDraft({
-                      preset: "expense_recorded",
-                      targetOrder: activeOrder,
-                    })
-                  }
-                >
-                  <span className="kg-tile-icon" aria-hidden="true">
-                    <SettingsIcon size={20} />
-                  </span>
-                  <div className="kg-tile-copy">
-                    <span className="kg-tile-title">
-                      {passbookCopy.speakHome.quickActions.expenseTimeNote}
-                    </span>
-                    <span className="kg-field-hint">
-                      {copy.quickActionHints.expenseTimeNote}
-                    </span>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <div className="kg-section">
-          {isLoadingOrders && !hasOrders ? (
-            <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-              <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
-              <div
-                className="kg-skeleton"
-                aria-busy="true"
-                aria-label={passbookCopy.common.loading}
-                style={{ padding: "var(--kg-space-4)" }}
-              >
-                <p>{passbookCopy.common.loading}</p>
-              </div>
-            </section>
-          ) : ordersError && !hasOrders ? (
-            <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-              <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
-              <StatusBanner
-                tone="warning"
-                title={copy.ordersErrorTitle}
-                body={formatApiErrorSummary(ordersError, strings)}
-                locale={locale}
-                role="alert"
-              />
-              <div className="kg-action-group">
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--primary"
-                  onClick={() => onOpenDraft({ preset: "create_order" })}
-                >
-                  <PassbookIcon size={20} />
-                  <span>{passbookCopy.speakHome.createFirstBatch}</span>
-                </button>
-              </div>
-            </section>
-          ) : !hasOrders ? (
-            <section
-              className="kg-card kg-card--confirmed"
-              aria-labelledby={batchCardHeadingId}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "var(--kg-space-2)",
-                }}
-              >
-                <span className="kg-pill kg-pill--info">
-                  <PassbookIcon size={20} />
-                  <span>{passbookCopy.workPassbook.emptyHeading}</span>
-                </span>
-                <span className="kg-pill kg-pill--worker">
-                  <ShieldIcon size={20} />
-                  <span>{strings.brand.workerOwnedBadge}</span>
-                </span>
-              </div>
-
-              <h2 id={batchCardHeadingId}>
-                {passbookCopy.workPassbook.emptyHeading}
-              </h2>
-              <p>{passbookCopy.workPassbook.emptyDescription}</p>
-
-              <div className="kg-summary-grid">
-                <div className="kg-metric-tile">
-                  <span className="kg-metric-label">
-                    {strings.emptyPassbook.earnedLabel}
-                  </span>
-                  <span className="kg-summary-row-note">
-                    {strings.emptyPassbook.notRecordedValue}
-                  </span>
-                </div>
-                <div className="kg-metric-tile">
-                  <span className="kg-metric-label">
-                    {strings.emptyPassbook.receivedLabel}
-                  </span>
-                  <span className="kg-summary-row-note">
-                    {strings.emptyPassbook.notRecordedValue}
-                  </span>
-                </div>
-                <div className="kg-metric-tile">
-                  <span className="kg-metric-label">
-                    {strings.emptyPassbook.outstandingLabel}
-                  </span>
-                  <span className="kg-summary-row-note">
-                    {strings.emptyPassbook.notRecordedValue}
-                  </span>
-                </div>
-              </div>
-
-              <p className="kg-field-hint">
-                {strings.emptyPassbook.zeroBalanceNote}
-              </p>
-
-              {demoResetError ? (
-                <StatusBanner
-                  tone="warning"
-                  title={copy.ordersErrorTitle}
-                  body={demoResetError}
-                  locale={locale}
-                  role="alert"
-                />
-              ) : null}
-
-              {demoConfirmOpen ? (
-                <div
-                  className="kg-banner kg-banner--caution"
-                  role="region"
-                  aria-label={copy.confirmLoadDemoLabel}
-                >
-                  <p style={{ color: "var(--kg-ink)" }}>
-                    {passbookCopy.speakHome.demoConfirmPrompt}
-                  </p>
-                  <div className="kg-action-group">
-                    <button
-                      type="button"
-                      className="kg-btn kg-btn--primary"
-                      disabled={isResettingDemo}
-                      onClick={() => {
-                        void handleConfirmLoadDemo();
-                      }}
-                    >
-                      <span>
-                        {isResettingDemo
-                          ? copy.loadingDemoLabel
-                          : copy.confirmLoadDemoLabel}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="kg-btn kg-btn--secondary"
-                      disabled={isResettingDemo}
-                      onClick={() => {
-                        setDemoConfirmOpen(false);
-                        setDemoResetError(null);
-                      }}
-                    >
-                      <span>{passbookCopy.common.cancel}</span>
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="kg-action-group">
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--primary"
-                  onClick={() => onOpenDraft({ preset: "create_order" })}
-                >
-                  <PassbookIcon size={20} />
-                  <span>{passbookCopy.speakHome.createFirstBatch}</span>
-                </button>
-
-                {!demoConfirmOpen ? (
-                  <button
-                    type="button"
-                    className="kg-btn kg-btn--secondary"
-                    onClick={() => {
-                      setDemoResetError(null);
-                      setDemoConfirmOpen(true);
-                    }}
-                  >
-                    <span>{passbookCopy.speakHome.loadDemoBatchLabel}</span>
-                  </button>
-                ) : null}
-              </div>
-            </section>
-          ) : activeOrder ? (
-            <section
-              className="kg-batch-card kg-batch-card--active"
-              aria-labelledby={batchCardHeadingId}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: "var(--kg-space-2)",
-                }}
-              >
-                <span className="kg-pill kg-pill--info">
-                  <PassbookIcon size={20} />
-                  <span>{passbookCopy.workPassbook.activeBadge}</span>
-                </span>
-                <span className="kg-pill kg-pill--worker">
-                  <ShieldIcon size={20} />
-                  <span>{passbookCopy.common.workerReportedBadge}</span>
-                </span>
-                {activeOrder.order.is_demo_seed ? (
-                  <span className="kg-sample-tag">
-                    {passbookCopy.common.demoBadge}
-                  </span>
-                ) : null}
-              </div>
-
-              <h2 id={batchCardHeadingId}>
-                {formatWorkTypeLabel(activeOrder.order.work_type, locale)}
-              </h2>
-
-              <div className="kg-batch-hero-balance">
-                <span className="kg-metric-label">{copy.outstandingLabel}</span>
-                <span className="kg-amount--confirmed kg-money">
-                  {formatInrFromPaise(activeOrder.summary.outstanding_paise)}
-                </span>
-              </div>
-
-              <div className="kg-batch-progress-block">
-                <div className="kg-summary-row" style={{ borderBottom: 0, paddingBlock: 0 }}>
-                  <span className="kg-summary-row-label">
-                    {copy.acceptedOfAssignedLabel}
-                  </span>
-                  <span className="kg-num" style={{ fontWeight: 700 }}>
-                    {activeOrder.summary.accepted_qty} /{" "}
-                    {activeOrder.summary.assigned_qty}{" "}
-                    {formatUnitLabel(activeOrder.order.unit, locale)}
-                  </span>
-                </div>
-                <div className="kg-progress-track" aria-hidden="true">
-                  <div
-                    className="kg-progress-fill"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.max(
-                          0,
-                          Math.round(
-                            (activeOrder.summary.accepted_qty /
-                              Math.max(1, activeOrder.summary.assigned_qty)) *
-                            100,
-                          ),
-                        ),
-                      )}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="kg-summary-row">
-                <span className="kg-summary-row-label">
-                  {copy.workTypeLabel}
-                </span>
-                <span style={{ fontWeight: 600 }}>
-                  {formatWorkTypeLabel(activeOrder.order.work_type, locale)} (
-                  {formatUnitLabel(activeOrder.order.unit, locale)})
-                </span>
-              </div>
-
-              <div className="kg-summary-row">
-                <span className="kg-summary-row-label">
-                  {copy.contractorLabel}
-                </span>
-                <span style={{ fontWeight: 600 }}>
-                  {activeOrder.order.contractor_alias?.trim()
-                    ? activeOrder.order.contractor_alias
-                    : passbookCopy.common.notSet}
-                </span>
-              </div>
-
-              <div className="kg-summary-row">
-                <span className="kg-summary-row-label">{copy.rateLabel}</span>
-                <span className="kg-money" style={{ fontWeight: 600 }}>
-                  {formatInrFromPaise(activeOrder.order.agreed_rate_paise)}
-                </span>
-              </div>
-
-              {activeOrder.flags.length > 0 ? (
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "var(--kg-space-2)",
-                  }}
-                >
-                  {activeOrder.flags.map((flag) => (
-                    <span key={flag.code} className="kg-pill kg-pill--caution">
-                      <AlertTriangleIcon size={18} />
-                      <span>{passbookCopy.flagCodes[flag.code]}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="kg-action-group">
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={onSwitchBatch}
-                >
-                  <span>{passbookCopy.common.switchBatchAction}</span>
-                </button>
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--primary"
-                  onClick={() =>
-                    navigateTo(buildWorkOrderPath(activeOrder.order.id))
-                  }
-                >
-                  <RupeeWalletIcon size={20} />
-                  <span>{copy.openBatchDetailLabel}</span>
-                </button>
-              </div>
-            </section>
-          ) : (
-            <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-              <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
-              <p>{passbookCopy.common.noActiveBatch}</p>
-              <div className="kg-action-group">
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={onSwitchBatch}
-                >
-                  <span>{passbookCopy.common.switchBatchAction}</span>
-                </button>
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--primary"
-                  onClick={() => onOpenDraft({ preset: "create_order" })}
-                >
-                  <PassbookIcon size={20} />
-                  <span>{passbookCopy.workPassbook.actions.newBatch}</span>
-                </button>
-              </div>
-            </section>
-          )}
-
-          <PendingQueuePanel
-            locale={locale}
-            orders={orders}
-            activeOrder={activeOrder}
-            onOpenDraft={onOpenDraft}
-          />
-
-          <section className="kg-card" aria-labelledby={sampleHeadingId}>
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: "var(--kg-space-2)",
-              }}
-            >
-              <span className="kg-sample-tag">
-                {passbookCopy.speakHome.sampleSection.title}
-              </span>
-            </div>
-
-            <h2 id={sampleHeadingId}>
-              {passbookCopy.speakHome.sampleSection.title}
-            </h2>
-            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-              {passbookCopy.speakHome.sampleSection.disclaimer}
-            </p>
-
-            {sampleNotice ? (
-              <StatusBanner
-                tone="caution"
-                title={copy.sampleParseNoticeTitle}
-                body={sampleNotice}
-                locale={locale}
-                role="status"
-                actions={
-                  <button
-                    type="button"
-                    className="kg-btn kg-btn--secondary"
-                    onClick={() => setSampleNotice(null)}
-                  >
-                    <span>{passbookCopy.common.close}</span>
-                  </button>
-                }
-              />
-            ) : null}
-
-            <div className="kg-sample-grid">
-              {passbookCopy.speakHome.sampleSection.samples.map((sample) => {
-                const isParsingThis = pendingSampleId === sample.id;
-                const isBusy = pendingSampleId !== null;
-                return (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    className="kg-sample-btn"
-                    disabled={isBusy}
-                    onClick={() => {
-                      void handleSampleClick(sample);
-                    }}
-                  >
-                    <span>
-                      {isParsingThis ? copy.parsingSampleLabel : sample.label}
-                    </span>
-                    <span className="kg-field-hint">{sample.transcript}</span>
-                    <span className="kg-field-hint">{sample.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </div>
+        </section>
       </div>
     </div>
   );

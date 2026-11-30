@@ -10,6 +10,7 @@ import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
 import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
 import {
   BRAND_NAME,
+  BRAND_TAGLINE,
   LOCALE_METADATA,
   SUPPORTED_LOCALES,
   getDocumentLang,
@@ -34,7 +35,10 @@ export interface LoginScreenProps {
   locale: SupportedLocale;
   onLocaleChange: (nextLocale: SupportedLocale) => void;
   savedProfiles: readonly WorkerProfileDTO[];
-  onAuthenticated: (session: AuthSessionResponse, loadedDemo?: boolean) => Promise<void> | void;
+  onAuthenticated: (
+    session: AuthSessionResponse,
+    loadedDemo?: boolean,
+  ) => Promise<void> | void;
 }
 
 function cleanSpokenPersonName(rawTranscript: string): string {
@@ -51,6 +55,12 @@ function normalizeNumericDigits(raw: string, maxLen: number): string {
   return raw.replace(/\D/g, "").slice(0, maxLen);
 }
 
+/**
+ * Clean Cobalt & Porcelain Welcome / Local Passbook Profile Selector.
+ *
+ * Offers instant 6-language toggle, spoken onboarding instructions (never autoplaying),
+ * 1-tap saved profile selection, voice-dictated name entry, and one-tap Sample Account.
+ */
 export function LoginScreen({
   locale,
   onLocaleChange,
@@ -61,6 +71,7 @@ export function LoginScreen({
   const nameInputId = useId();
   const phoneInputId = useId();
   const pinInputId = useId();
+  const quickPinInputId = useId();
 
   const copy = getAuthAndChatCopy(locale).login;
   const passbookCopy = getPassbookCopy(locale);
@@ -293,14 +304,20 @@ export function LoginScreen({
   return (
     <div className="kg-login-page" lang={getDocumentLang(locale)}>
       <div className="kg-login-shell">
-        {/* Left Spotlight Hero Panel: Voice Guide + Brand + Quick Sample */}
         <section className="kg-login-hero" aria-label={BRAND_NAME}>
           <div className="kg-login-hero-top">
             <div className="kg-login-crest">
               <span className="kg-login-crest-icon" aria-hidden="true">
                 <PassbookIcon size={24} />
               </span>
-              <span className="kg-login-brand-name">{BRAND_NAME}</span>
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <span className="kg-login-brand-name" translate="no">
+                  {BRAND_NAME}
+                </span>
+                <span style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.85)" }}>
+                  {BRAND_TAGLINE}
+                </span>
+              </div>
             </div>
 
             <h1 id={headingId} className="kg-login-hero-title">
@@ -340,9 +357,7 @@ export function LoginScreen({
           </div>
         </section>
 
-        {/* Right Clean Form Surface */}
         <main className="kg-login-panel" aria-labelledby={headingId}>
-          {/* 6-Language Selector */}
           <div
             className="kg-lang-group"
             role="group"
@@ -365,9 +380,8 @@ export function LoginScreen({
             })}
           </div>
 
-          {/* 1-Tap Saved Account Chips if registered previously */}
           {savedProfiles.length > 0 ? (
-            <section className="kg-section">
+            <section className="kg-section-compact">
               <p className="kg-field-label">{copy.savedProfilesHeading}</p>
               <div className="kg-lang-group">
                 {savedProfiles.map((profile) => (
@@ -397,11 +411,12 @@ export function LoginScreen({
                   autoComplete="off"
                   onSubmit={(e) => void handleQuickProfilePinSubmit(e)}
                 >
-                  <p className="kg-field-label">
+                  <label className="kg-field-label" htmlFor={quickPinInputId}>
                     {selectedProfileForPin.name} — {copy.pinRequiredPrompt}
-                  </p>
+                  </label>
                   <div className="kg-action-group">
                     <input
+                      id={quickPinInputId}
                       type="tel"
                       name="kg_quick_pin_unlock"
                       inputMode="numeric"
@@ -436,7 +451,6 @@ export function LoginScreen({
             </section>
           ) : null}
 
-          {/* Segmented Account Mode Tabs */}
           <div className="kg-segmented-tabs" role="tablist">
             <button
               type="button"
@@ -560,9 +574,7 @@ export function LoginScreen({
 
             {errorMessage ? (
               <div className="kg-banner kg-banner--danger" role="alert">
-                <p className="kg-field-error" style={{ margin: 0 }}>
-                  {errorMessage}
-                </p>
+                <p className="kg-field-error">{errorMessage}</p>
               </div>
             ) : null}
 

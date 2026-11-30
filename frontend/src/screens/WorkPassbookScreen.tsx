@@ -19,11 +19,13 @@ import { buildWorkOrderPath, navigateTo, ROUTE_PATHS } from "../app/router";
 import {
   AlertCircleIcon,
   AlertTriangleIcon,
+  ArrowLeftIcon,
   CheckCircleIcon,
   InfoIcon,
   PassbookIcon,
   RupeeWalletIcon,
   ShieldIcon,
+  SwitchArrowsIcon,
 } from "../components/Icons";
 import type { DraftSessionInput } from "../components/SharedDraftReview";
 import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
@@ -112,7 +114,8 @@ interface WorkLocalCopy {
   grossLabel: string;
   refundedLabel: string;
   minutesUnit: string;
-  versionLabel: string;
+  allBatchesBackLabel: string;
+  selectedDetailLabel: string;
 }
 
 const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
@@ -164,7 +167,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "gross",
     refundedLabel: "refunded",
     minutesUnit: "min",
-    versionLabel: "Version",
+    allBatchesBackLabel: "All batches",
+    selectedDetailLabel: "Selected batch",
   },
   "hi-IN": {
     pageHeading: "काम पासबुक",
@@ -214,7 +218,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "कुल मिला",
     refundedLabel: "वापस किया",
     minutesUnit: "मिनट",
-    versionLabel: "संस्करण",
+    allBatchesBackLabel: "सभी बैच",
+    selectedDetailLabel: "चुना गया बैच",
   },
   "ta-IN": {
     pageHeading: "வேலைப் பாஸ்புக்",
@@ -264,7 +269,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "மொத்தம்",
     refundedLabel: "திருப்பியது",
     minutesUnit: "நிமிடம்",
-    versionLabel: "பதிப்பு",
+    allBatchesBackLabel: "அனைத்துத் தொகுப்புகள்",
+    selectedDetailLabel: "தேர்ந்தெடுத்த தொகுப்பு",
   },
   "te-IN": {
     pageHeading: "పని పాస్‌బుక్",
@@ -311,7 +317,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "మొత్తం",
     refundedLabel: "వాపసు",
     minutesUnit: "నిమి",
-    versionLabel: "వెర్షన్",
+    allBatchesBackLabel: "అన్ని బ్యాచ్‌లు",
+    selectedDetailLabel: "ఎంచుకున్న బ్యాచ్",
   },
   "kn-IN": {
     pageHeading: "ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್",
@@ -358,7 +365,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "ಒಟ್ಟು",
     refundedLabel: "ಮರುಪಾವತಿ",
     minutesUnit: "ನಿಮಿಷ",
-    versionLabel: "ಆವೃತ್ತಿ",
+    allBatchesBackLabel: "ಎಲ್ಲಾ ಬ್ಯಾಚ್‌ಗಳು",
+    selectedDetailLabel: "ಆಯ್ಕೆ ಮಾಡಿದ ಬ್ಯಾಚ್",
   },
   "ml-IN": {
     pageHeading: "വർക്ക് പാസ്ബുക്ക്",
@@ -405,7 +413,8 @@ const WORK_LOCAL_COPY: Record<SupportedLocale, WorkLocalCopy> = {
     grossLabel: "ആകെ",
     refundedLabel: "റീഫണ്ട്",
     minutesUnit: "മിനിറ്റ്",
-    versionLabel: "പതിപ്പ്",
+    allBatchesBackLabel: "എല്ലാ ബാച്ചുകളും",
+    selectedDetailLabel: "തിരഞ്ഞെടുത്ത ബാച്ച്",
   },
 };
 
@@ -788,9 +797,6 @@ function ReceiptPreviewModal({
                     {localCopy.receiptSourceLabel}: {receipt.record_source}
                   </span>
                 </span>
-                <span className="kg-field-hint kg-num">
-                  {localCopy.versionLabel} v{receipt.receipt_version}
-                </span>
               </div>
 
               {receipt.share_disclaimer ? (
@@ -1117,20 +1123,7 @@ export function WorkPassbookScreen({
     <div className="kg-section">
       {/* Page Heading & Top Controls */}
       <div className="kg-section-header">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "var(--kg-space-2)",
-          }}
-        >
-          <h1 id={pageHeadingId}>{localCopy.pageHeading}</h1>
-          <span className="kg-pill kg-pill--worker">
-            <ShieldIcon size={20} />
-            <span>{copy.common.workerReportedBadge}</span>
-          </span>
-        </div>
+        <h1 id={pageHeadingId}>{localCopy.pageHeading}</h1>
 
         <div className="kg-action-group">
           <button
@@ -1298,201 +1291,207 @@ export function WorkPassbookScreen({
         </section>
       ) : null}
 
-      {/* Batch List & Active Order Switcher */}
+      {/* Master-Detail Work Journal Layout */}
       {orders.length > 0 ? (
-        <section className="kg-section" aria-labelledby={batchListHeadingId}>
-          <div className="kg-section-header">
-            <h2 id={batchListHeadingId}>
-              {copy.workPassbook.batchListHeading} ({orders.length})
-            </h2>
-          </div>
+        <div className="kg-work-layout">
+          <section
+            className={
+              orderId && detailOrder
+                ? "kg-section kg-work-master--detail-open"
+                : "kg-section"
+            }
+            aria-labelledby={batchListHeadingId}
+          >
+            <div className="kg-section-header">
+              <h2 id={batchListHeadingId}>
+                {copy.workPassbook.batchListHeading} ({orders.length})
+              </h2>
+            </div>
 
-          <ul className="kg-batch-list">
-            {orders.map((item) => {
-              const isActive = item.order.id === activeOrderId;
-              const isInspecting = detailOrder?.id === item.order.id;
-              const unitLabel = formatUnitLabel(item.order.unit, locale);
-              const contractorText =
-                item.order.contractor_alias?.trim() || copy.common.notSet;
-              const deepLinkPath = buildWorkOrderPath(item.order.id);
+            <ul className="kg-batch-list">
+              {orders.map((item) => {
+                const isActive = item.order.id === activeOrderId;
+                const isInspecting = detailOrder?.id === item.order.id;
+                const unitLabel = formatUnitLabel(item.order.unit, locale);
+                const contractorText =
+                  item.order.contractor_alias?.trim() || copy.common.notSet;
+                const deepLinkPath = buildWorkOrderPath(item.order.id);
 
-              return (
-                <li
-                  key={item.order.id}
-                  className={
-                    isActive
-                      ? "kg-batch-card kg-batch-card--active"
-                      : "kg-batch-card"
-                  }
-                >
-                  <div className="kg-section-header">
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "var(--kg-space-1)",
-                        minWidth: 0,
-                      }}
-                    >
-                      <h3
+                return (
+                  <li
+                    key={item.order.id}
+                    className={
+                      isInspecting
+                        ? "kg-batch-row kg-batch-row--selected"
+                        : "kg-batch-row"
+                    }
+                  >
+                    <div className="kg-section-header">
+                      <div
                         style={{
-                          fontSize: "var(--kg-text-h2)",
-                          fontWeight: 700,
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "0.2rem",
+                          minWidth: 0,
                         }}
                       >
-                        {formatWorkTypeLabel(item.order.work_type, locale)}
-                      </h3>
-                      <p className="kg-field-hint">
-                        {localCopy.contractorLabel}: {contractorText}
-                      </p>
-                    </div>
+                        <h3
+                          style={{
+                            fontSize: "var(--kg-text-h2)",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {formatWorkTypeLabel(item.order.work_type, locale)}
+                        </h3>
+                        <p className="kg-field-hint kg-num">
+                          {contractorText} ·{" "}
+                          {formatInrFromPaise(item.order.agreed_rate_paise)} /{" "}
+                          {unitLabel}
+                        </p>
+                      </div>
 
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "var(--kg-space-2)",
-                      }}
-                    >
-                      {isActive ? (
-                        <span className="kg-pill kg-pill--confirmed">
-                          <CheckCircleIcon size={20} />
-                          <span>{copy.workPassbook.activeBadge}</span>
-                        </span>
-                      ) : null}
-                      <span className="kg-pill kg-pill--worker">
-                        <ShieldIcon size={20} />
-                        <span>{copy.common.workerReportedBadge}</span>
-                      </span>
-                      {item.order.is_demo_seed ? (
-                        <span className="kg-pill kg-pill--caution">
-                          <AlertTriangleIcon size={20} />
-                          <span>{copy.common.demoBadge}</span>
-                        </span>
-                      ) : null}
-                      {item.summary.is_overdue ? (
-                        <span className="kg-pill kg-pill--caution">
-                          <AlertTriangleIcon size={20} />
-                          <span>{copy.workPassbook.overdueBadge}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="kg-summary-grid">
-                    <div className="kg-metric-tile">
-                      <span className="kg-metric-label">
-                        {localCopy.acceptedSummaryLabel} /{" "}
-                        {localCopy.assignedLabel}
-                      </span>
-                      <span
-                        className="kg-num"
+                      <div
                         style={{
-                          fontSize: "var(--kg-text-h2)",
-                          fontWeight: 700,
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: "var(--kg-space-1)",
                         }}
                       >
-                        {item.summary.accepted_qty} / {item.order.assigned_qty}{" "}
+                        {isActive ? (
+                          <span className="kg-pill kg-pill--confirmed">
+                            <CheckCircleIcon size={20} />
+                            <span>{copy.workPassbook.activeBadge}</span>
+                          </span>
+                        ) : null}
+                        {item.order.is_demo_seed ? (
+                          <span className="kg-pill kg-pill--caution">
+                            <AlertTriangleIcon size={20} />
+                            <span>{copy.common.demoBadge}</span>
+                          </span>
+                        ) : null}
+                        {item.summary.is_overdue ? (
+                          <span className="kg-pill kg-pill--caution">
+                            <AlertTriangleIcon size={20} />
+                            <span>{copy.workPassbook.overdueBadge}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="kg-summary-row">
+                      <span className="kg-summary-row-label kg-num">
+                        {localCopy.completedProgressLabel}:{" "}
+                        <strong>
+                          {item.summary.completed_qty} / {item.order.assigned_qty}
+                        </strong>{" "}
                         {unitLabel}
                       </span>
-                      <span className="kg-field-hint kg-num">
-                        {localCopy.rateLabel}:{" "}
-                        {formatInrFromPaise(item.order.agreed_rate_paise)} /{" "}
-                        {unitLabel}
+                      <span className="kg-num">
+                        {localCopy.acceptedSummaryLabel}:{" "}
+                        <strong>{item.summary.accepted_qty}</strong> {unitLabel}
                       </span>
                     </div>
 
-                    <div className="kg-metric-tile">
-                      <span className="kg-metric-label">
+                    <div className="kg-summary-row">
+                      <span className="kg-summary-row-label">
                         {localCopy.outstandingLabel}
                       </span>
-                      <span
-                        className="kg-money"
-                        style={{
-                          fontSize: "var(--kg-text-h2)",
-                          fontWeight: 700,
+                      <strong className="kg-money">
+                        {formatInrFromPaise(item.summary.outstanding_paise)}
+                      </strong>
+                    </div>
+
+                    {item.summary.advance_or_credit_paise > 0 ? (
+                      <p className="kg-field-hint kg-money">
+                        {localCopy.advanceCreditLabel}:{" "}
+                        {formatInrFromPaise(
+                          item.summary.advance_or_credit_paise,
+                        )}
+                      </p>
+                    ) : null}
+
+                    <div className="kg-action-group">
+                      <button
+                        type="button"
+                        className={
+                          isActive
+                            ? "kg-btn kg-btn--secondary"
+                            : "kg-btn kg-btn--primary"
+                        }
+                        aria-pressed={isActive}
+                        onClick={() => onSelectOrder(item.order.id)}
+                      >
+                        <SwitchArrowsIcon size={20} />
+                        <span>
+                          {isActive
+                            ? copy.workPassbook.activeBadge
+                            : copy.workPassbook.actions.setActive}
+                        </span>
+                      </button>
+
+                      <a
+                        href={deepLinkPath}
+                        className="kg-btn kg-btn--secondary"
+                        aria-current={isInspecting ? "true" : undefined}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          onSelectOrder(item.order.id);
+                          navigateTo(deepLinkPath);
                         }}
                       >
-                        {formatInrFromPaise(item.summary.outstanding_paise)}
-                      </span>
-                      {item.summary.advance_or_credit_paise > 0 ? (
-                        <span className="kg-field-hint kg-money">
-                          {localCopy.advanceCreditLabel}:{" "}
-                          {formatInrFromPaise(
-                            item.summary.advance_or_credit_paise,
-                          )}
-                        </span>
-                      ) : (
-                        <span className="kg-field-hint kg-num">
-                          {localCopy.completedProgressLabel}:{" "}
-                          {item.summary.completed_qty} /{" "}
-                          {item.order.assigned_qty} {unitLabel}
-                        </span>
-                      )}
+                        <PassbookIcon size={20} />
+                        <span>{copy.workPassbook.actions.inspectBatch}</span>
+                      </a>
                     </div>
-                  </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-                  <div className="kg-action-group">
+          {/* Selected Order / Reconciliation Detail View */}
+          {detailOrder && detailSummary && selectedOrderWithSummary ? (
+            <section className="kg-section" aria-labelledby={detailHeadingId}>
+              <div className="kg-detail-transition-bar">
+                {orderId ? (
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--ghost"
+                    onClick={() => navigateTo(ROUTE_PATHS.work)}
+                  >
+                    <ArrowLeftIcon size={20} />
+                    <span>{localCopy.allBatchesBackLabel}</span>
+                  </button>
+                ) : (
+                  <span className="kg-field-label">
+                    {localCopy.selectedDetailLabel}
+                  </span>
+                )}
+                <span className="kg-field-hint">
+                  {formatWorkTypeLabel(detailOrder.work_type, locale)} ·{" "}
+                  {detailOrder.contractor_alias?.trim() || copy.common.notSet}
+                </span>
+              </div>
+
+              {/* Detail Load Error */}
+              {detailError ? (
+                <StatusBanner
+                  tone="warning"
+                  title={localCopy.detailErrorTitle}
+                  body={resolveApiErrorMessage(detailError, strings)}
+                  locale={locale}
+                  role="alert"
+                  actions={
                     <button
                       type="button"
-                      className={
-                        isActive
-                          ? "kg-btn kg-btn--secondary"
-                          : "kg-btn kg-btn--primary"
-                      }
-                      aria-pressed={isActive}
-                      onClick={() => onSelectOrder(item.order.id)}
-                    >
-                      <span>
-                        {isActive
-                          ? copy.workPassbook.activeBadge
-                          : copy.workPassbook.actions.setActive}
-                      </span>
-                    </button>
-
-                    <a
-                      href={deepLinkPath}
                       className="kg-btn kg-btn--secondary"
-                      aria-current={isInspecting ? "true" : undefined}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        onSelectOrder(item.order.id);
-                        navigateTo(deepLinkPath);
-                      }}
+                      onClick={onRefresh}
                     >
-                      <PassbookIcon size={20} />
-                      <span>{copy.workPassbook.actions.inspectBatch}</span>
-                    </a>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* Selected Order / Reconciliation Detail View */}
-      {detailOrder && detailSummary && selectedOrderWithSummary ? (
-        <section className="kg-section" aria-labelledby={detailHeadingId}>
-          {/* Detail Load Error */}
-          {detailError ? (
-            <StatusBanner
-              tone="warning"
-              title={localCopy.detailErrorTitle}
-              body={resolveApiErrorMessage(detailError, strings)}
-              locale={locale}
-              role="alert"
-              actions={
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={onRefresh}
-                >
-                  <span>{copy.common.retry}</span>
-                </button>
-              }
-            />
-          ) : null}
+                      <span>{copy.common.retry}</span>
+                    </button>
+                  }
+                />
+              ) : null}
 
           {/* Batch Metadata Header Card */}
           <div className="kg-card kg-card--confirmed">
@@ -2147,10 +2146,6 @@ export function WorkPassbookScreen({
                                 : copy.eventKinds.effective}
                             </span>
                           </span>
-                          <span className="kg-pill kg-pill--worker">
-                            <ShieldIcon size={20} />
-                            <span>{copy.common.workerReportedBadge}</span>
-                          </span>
                         </div>
                       </div>
 
@@ -2254,7 +2249,9 @@ export function WorkPassbookScreen({
               </ol>
             )}
           </section>
-        </section>
+            </section>
+          ) : null}
+        </div>
       ) : null}
 
       <ReceiptPreviewModal

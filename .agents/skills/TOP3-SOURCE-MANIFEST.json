@@ -1,0 +1,377 @@
+[
+  {
+    "Name": "ui-ux-pro-max",
+    "Commit": "11ca2b3bdd555649f278ee348c32a9302b24dcf1",
+    "Repository": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "UpstreamSkillPath": ".claude/skills/ui-ux-pro-max",
+    "Files": [
+      {
+        "SHA256": "15729D214B411A3D410AACAD357246F882FFD3C5F610F990CA4B4EA5CBED3BF8",
+        "Path": "SKILL.md"
+      },
+      {
+        "SHA256": "F502A372B25EBD186DC850A77462B1A7C0A95C02595122CD6D55A629739073AF",
+        "Path": "data\\app-interface.csv"
+      },
+      {
+        "SHA256": "50628E0361B3242A1CEC813BF04DA37FEE4FEADC4A89EC965E8641157C8B5C2B",
+        "Path": "data\\catalog-summary.json"
+      },
+      {
+        "SHA256": "9B14C3BE5133025CF234423EF1AE9A75DEB91D8BB5D6723B4464EB3DB3563112",
+        "Path": "data\\charts.csv"
+      },
+      {
+        "SHA256": "EBA57C51C5D45169C47B9703C6943DF7A4643210DDAF1C5E669592ECDBA661C5",
+        "Path": "data\\colors.csv"
+      },
+      {
+        "SHA256": "13D7E5145196210B659C49ACCABA05BBD8F2A3FFB6A88B088D5F82F1563B0B26",
+        "Path": "data\\data-provenance.json"
+      },
+      {
+        "SHA256": "7C35E410DD8B5853CA86C3E0E3D3CFB73DB1FFA3D9A2FA688C182BC44CD9A8D7",
+        "Path": "data\\google-font-licenses.json"
+      },
+      {
+        "SHA256": "D03194D2C35A2CDC4C6846DDDE9BEB54FDD1F81A3DDC80FEAD3C0BA2842B75FB",
+        "Path": "data\\google-fonts.csv"
+      },
+      {
+        "SHA256": "272CCF0EB60E50BA7AF55DE3EF5C195D92E1862D411B6CB80D81DEC4FE56DEEE",
+        "Path": "data\\icons.csv"
+      },
+      {
+        "SHA256": "9EFD4568DE12DC9E9E4C5B7C1743F3643243232D2DBB9257D30D88613D4BB8FC",
+        "Path": "data\\landing.csv"
+      },
+      {
+        "SHA256": "3FB68BBC79D118CA489851808E1B6EF02382594338643AFAB2741DAE0D539791",
+        "Path": "data\\motion.csv"
+      },
+      {
+        "SHA256": "81C37FB3583EB43A91E93F1A62C4DA3B4FF089624C06BFE53950B8205B54974D",
+        "Path": "data\\phosphor-icons-upstream.json"
+      },
+      {
+        "SHA256": "81768CC90EDCCBDD8BA023AD72CDC989A55D30FF606C93DED4E3B1CEE03209D3",
+        "Path": "data\\products.csv"
+      },
+      {
+        "SHA256": "4DC9B897A2150A8F30B4AD18F67EBC62074D1706BDE9849C189B7F511FB821D2",
+        "Path": "data\\react-performance.csv"
+      },
+      {
+        "SHA256": "F2E296BF0CF69DE76DF99435B8EB72EE9710ABDEC989A1F5B2BCECE5E2911302",
+        "Path": "data\\styles.csv"
+      },
+      {
+        "SHA256": "5C32783790714BAAA0F870131AACFF021B865495008ED8AB65E7DDF894862581",
+        "Path": "data\\typography.csv"
+      },
+      {
+        "SHA256": "68DB2D3FD8E127B829B95A24F7551EA42CA6F4A25DDB1DB41F77FE66BFDC2FB7",
+        "Path": "data\\ui-reasoning.csv"
+      },
+      {
+        "SHA256": "8358EFFCDB53CF013503E444D4355D4BC155F6B7B20D7BBBE7296114F96EDCA3",
+        "Path": "data\\ux-guidelines.csv"
+      },
+      {
+        "SHA256": "9FC11F2B1C9EFE6AAC4E0416F2A022389C1EE005551523FC6A776CD39494EB2C",
+        "Path": "data\\stacks\\angular.csv"
+      },
+      {
+        "SHA256": "85DDEBDA566B2814A6088140D06AF2B729D582D5DF73BA5F954A9009E17B3A5D",
+        "Path": "data\\stacks\\astro.csv"
+      },
+      {
+        "SHA256": "A7EA4A448BB26E50B8EB69F8C191ECB374AAA4DDEA6B39DEADF2AD5D482E71D9",
+        "Path": "data\\stacks\\avalonia.csv"
+      },
+      {
+        "SHA256": "BE5422F81892515EA4646460A7A77C95A4E22DB0D112B05D5885757FD5C16016",
+        "Path": "data\\stacks\\flutter.csv"
+      },
+      {
+        "SHA256": "4004DF03AF7CF4CDD635D7A2127F6DA4F94F6718AF6556BEE6BC2A14E6093CB8",
+        "Path": "data\\stacks\\html-tailwind.csv"
+      },
+      {
+        "SHA256": "F1D83197228E5265F80A8CB9598C03C76D4280BFB2804ACA6EEF841F5972B449",
+        "Path": "data\\stacks\\javafx.csv"
+      },
+      {
+        "SHA256": "3E39065AA4C08E88117905558979A6BAD799F691F72DC570B82B6D206B627A1D",
+        "Path": "data\\stacks\\jetpack-compose.csv"
+      },
+      {
+        "SHA256": "2491EE000953AE99B929BCF9A3937672A8C4E0CC89D4737E12CB5FBE6D46D96D",
+        "Path": "data\\stacks\\laravel.csv"
+      },
+      {
+        "SHA256": "ECE292708D2D4D41AAA6F339640F4FFC1ADF5D052A7D633CC0201D5A79307C37",
+        "Path": "data\\stacks\\nextjs.csv"
+      },
+      {
+        "SHA256": "9396A29E6563B0F179714A3D6B3E45CFE8488F36FBC96C9D7933E08179632B70",
+        "Path": "data\\stacks\\nuxt-ui.csv"
+      },
+      {
+        "SHA256": "EBE9BFE54CB1EE6E26C6776D72FA2290E7BA289D116AFD6857E4D68A21475BB4",
+        "Path": "data\\stacks\\nuxtjs.csv"
+      },
+      {
+        "SHA256": "71599EEF817B14410DFE8580D477943BB270F36FAB0BDDD8A71F3DDE81E4DDF2",
+        "Path": "data\\stacks\\pyside6-qss.csv"
+      },
+      {
+        "SHA256": "1F7C99EA422ECD84BA3B0DF5920C25F315CA9F3A15CF862A9A7183ED50E9A5E9",
+        "Path": "data\\stacks\\react-native.csv"
+      },
+      {
+        "SHA256": "6A4CB8E26393AFE21F5A5EC171C6ED1C9438B46A5330923CC3D83BC99406CEE6",
+        "Path": "data\\stacks\\react.csv"
+      },
+      {
+        "SHA256": "14D303B0ADEF425C388367E6825B92808CACBC0846E554889507C288B9E8E53D",
+        "Path": "data\\stacks\\shadcn.csv"
+      },
+      {
+        "SHA256": "59AF6AB78A0550313489441FFFE17D7317DE5A819AA992B1E2DCA73ECB0A82D6",
+        "Path": "data\\stacks\\svelte.csv"
+      },
+      {
+        "SHA256": "29B62817ABFC03A0789180247CE98AC6FE00B7E54632C328C71AF707E68D6915",
+        "Path": "data\\stacks\\swiftui.csv"
+      },
+      {
+        "SHA256": "D690C41D86D87747D6B7BE6E6E8CD95432D31EDB31F19497C0E56E8997B35CFC",
+        "Path": "data\\stacks\\threejs.csv"
+      },
+      {
+        "SHA256": "A52939B4C3C0FA604AB91D32216B7DBA28FCD7B4B03A2E7F46B79749E3241228",
+        "Path": "data\\stacks\\uno.csv"
+      },
+      {
+        "SHA256": "BA334D0F2F478D73A7D80528B940F9E2F4EC6A8A7ACAFAE92D69F0FB10837170",
+        "Path": "data\\stacks\\uwp.csv"
+      },
+      {
+        "SHA256": "BB492B870B5BC7ABFF86DFEBE73ADAD36C811A10907709F6A2DA19C388F4EDBF",
+        "Path": "data\\stacks\\vue.csv"
+      },
+      {
+        "SHA256": "0A2B7A991ADC8F126A31A953B8AD211A8162889FCC4E66C1484328847B206849",
+        "Path": "data\\stacks\\winui.csv"
+      },
+      {
+        "SHA256": "1B98DDC6354F7E3F05071679DAE1C1F49DBDA7639E48D5CEB2378E82CD3E2594",
+        "Path": "data\\stacks\\wpf.csv"
+      },
+      {
+        "SHA256": "B64961A5F324BF0C480DD06C6154787298C4BAA6D07FDCD8DAB1FEE7058C09F8",
+        "Path": "references\\pro-rules.md"
+      },
+      {
+        "SHA256": "94515B8B3B977E455B2BE18A04565232B788082244AF82EEDA04EE249344CF6C",
+        "Path": "references\\quick-reference.md"
+      },
+      {
+        "SHA256": "F220BDA3495AE27B8630DE6F0EEA23496ECAEC9BDDD35551CDA82442B53203A8",
+        "Path": "scripts\\core.py"
+      },
+      {
+        "SHA256": "DEC9D095ADE855BB9C70BDAAA5FD195AD796821DE86AD422B9F4FD4606824F60",
+        "Path": "scripts\\design_system.py"
+      },
+      {
+        "SHA256": "142AC5EF0AD16B0A30AB6943F6E2EBB5FC0B6A03724BC0F152EE81FA248826DA",
+        "Path": "scripts\\preview.py"
+      },
+      {
+        "SHA256": "094C8D35E7E69B243F57C4BE5D61096634F8E2144FA03AFD2B18C5F97DE1CFFB",
+        "Path": "scripts\\reasoning_contract.py"
+      },
+      {
+        "SHA256": "8EF972627644DAEFD582AF66072C6BF02A6D5E3037A0FB528F7CA4DDF044488A",
+        "Path": "scripts\\search.py"
+      },
+      {
+        "SHA256": "CB692F782404ED7AC64673F95433C9C5BCAC9AE13ACD0A9BBA13DF6274BD266D",
+        "Path": "scripts\\validate_data.py"
+      },
+      {
+        "SHA256": "2CF2D4F97C1EDF6E5F2ABF57E1D5032DC5FD746ACAD1042C6C1814E5FEA1DC59",
+        "Path": "scripts\\tests\\test_ambient_motion.py"
+      },
+      {
+        "SHA256": "8F006F97BE04669A8C08AEC20FCEA3C02F54D0E047CBFFB4F962B78D1F66A3F4",
+        "Path": "scripts\\tests\\test_catalog_refresh.py"
+      },
+      {
+        "SHA256": "273E1843CF64E129B7CA964B36C44BF7BB364D83E30D0A14E9522C3980264AD6",
+        "Path": "scripts\\tests\\test_catalog_summary_line_endings.py"
+      },
+      {
+        "SHA256": "C1E58089471D86667656C2453DA49B4ADCAC1E81D6E84EADDCC4A39FDE509EE8",
+        "Path": "scripts\\tests\\test_core_data_quality.py"
+      },
+      {
+        "SHA256": "3DAA819C7CDC08D16705523DAFA0C71C9447F93D98467107550A6E725315C3DF",
+        "Path": "scripts\\tests\\test_core.py"
+      },
+      {
+        "SHA256": "3C0BF09A1BE6BB0999F39A9E36B43D4D2F7CBC0F0976F34FE9D14FAC34A5168E",
+        "Path": "scripts\\tests\\test_data_contracts.py"
+      },
+      {
+        "SHA256": "164DA8C0BC101E37AF82302607AD8B0F209C7C56B99D1242E31BF28D9F5D389D",
+        "Path": "scripts\\tests\\test_design_system_mode.py"
+      },
+      {
+        "SHA256": "4A79BD96F399A6D90AE23AF100B64B4FCAFA80EE35158BB1FE072EB46DBB6268",
+        "Path": "scripts\\tests\\test_design_system_preview.py"
+      },
+      {
+        "SHA256": "0F9EFC89B66A360933F0E748BBB0FF1A1845F74249632A29B50964825DBE3C6C",
+        "Path": "scripts\\tests\\test_design_system_stack.py"
+      },
+      {
+        "SHA256": "18FCF0BAA618A40E69A9E60B777FDED627426860376718791C1864B2B625ED30",
+        "Path": "scripts\\tests\\test_design_system_tokens.py"
+      },
+      {
+        "SHA256": "8F6A754EAAAA7FA8CE2C9C41AB25853AD082493B3C8BEC96184059AE2A29665C",
+        "Path": "scripts\\tests\\test_form_error_handling.py"
+      },
+      {
+        "SHA256": "F7EC5FC7B5817804CD434515C08D5BFBE51D3FE640F16ABF6AF758D7AC56CEFD",
+        "Path": "scripts\\tests\\test_ime_composition.py"
+      },
+      {
+        "SHA256": "3AD5FF47F0B8894BEAF986A7F1E6F45BE7DC6DCE729034DF5BDF4E2AF97030DA",
+        "Path": "scripts\\tests\\test_map_guidance.py"
+      },
+      {
+        "SHA256": "AAE32D4585F377603452AC802BFA54815E1F08422F694B0DD612840D71ED6AEB",
+        "Path": "scripts\\tests\\test_map_product_types.py"
+      },
+      {
+        "SHA256": "7FA718A4DC5472FDBE6767EB0FB08E660F9DDAD8E27669CB9716E6E950B9857C",
+        "Path": "scripts\\tests\\test_native_desktop_stack_freshness.py"
+      },
+      {
+        "SHA256": "B5AEF6BBDEFD7B72CA3D23F6331A13671CF40ECBE3FBB20CB735C201E78F8F5A",
+        "Path": "scripts\\tests\\test_relevance_evaluator.py"
+      },
+      {
+        "SHA256": "A7679CB8C6C46F795CE1B49E827448BB88E6DE14DB1480B4D47ADE57301CDB1B",
+        "Path": "scripts\\tests\\test_rtl_support.py"
+      },
+      {
+        "SHA256": "E9DDD562C16D577675707D9534A01B5237B6A4960A5FFFA15C920D9A5B2858E2",
+        "Path": "scripts\\tests\\test_skill_script_paths.py"
+      },
+      {
+        "SHA256": "B8144B61B881408CE639601B06B22E300DE81BF097E7C28A654236F7CAD5188C",
+        "Path": "scripts\\tests\\test_style_taxonomy.py"
+      },
+      {
+        "SHA256": "DA649F4C3E7CA751B8B5C76495C411F9EFD137B78F17CA6E4AD35D831A8326B7",
+        "Path": "scripts\\tests\\test_text_layout_resilience.py"
+      },
+      {
+        "SHA256": "4EC543F358D9A325885795BE3367809A302C42DF9B68489F8EA8200941B41C00",
+        "Path": "scripts\\tests\\test_web_stack_freshness.py"
+      },
+      {
+        "SHA256": "F1CAB931DC0FE61C8E668FBF8B16AE0D3A7374FC9DB3481B49624E42AA8A4097",
+        "Path": "scripts\\tests\\fixtures\\relevance-baseline.json"
+      },
+      {
+        "SHA256": "D28CC1C1A95E06501AB1CFB78577F491ADAA0B56F20A83B96D721457205EF993",
+        "Path": "scripts\\tests\\fixtures\\relevance-cases.json"
+      },
+      {
+        "SHA256": "C0942961701E473D0C677FD2AEB9E8E6D888EB6870211FA7003FFBCFABC12CB4",
+        "Path": "scripts\\tests\\fixtures\\relevance-thresholds.json"
+      },
+      {
+        "SHA256": "503A0D00EBF5621B70A1035425701D7204F18998B8A983B8AAF53E69848FCC8C",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\google-api.json"
+      },
+      {
+        "SHA256": "B83A59F0374FBB771B37288CACCA3B9525A1C6C435C8B51F34DA4E8F7315EB11",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\google-catalog.json"
+      },
+      {
+        "SHA256": "A897EC8BDCCD93F416EC51797E7BD58ECB7009D0FB74B3BCA615B1A073B50435",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\google-existing.csv"
+      },
+      {
+        "SHA256": "12B4A4C05FDB56FA720A01BD83ABC3DA4A7DDE2295998CAB59D73A47B9428C10",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\google-metadata.json"
+      },
+      {
+        "SHA256": "507032AB4482CC5079E427280E904EE89C9F255A0474FF7D32947CC0D75BC541",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\google-overrides.json"
+      },
+      {
+        "SHA256": "E04AC4EF7D95A09276FEC3311759206675609C1358300EA4E960214D6C1ACCFC",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\icons-curated.csv"
+      },
+      {
+        "SHA256": "D22FC37D9E2F7DB33EE6284590B87ADC6664A251748D9FF9A0F9F78EAEE5DE33",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\phosphor-core.json"
+      },
+      {
+        "SHA256": "186BFA5ABDD5DD1F1629BE711DCEE8C95EDB5C0BD3679C05CE84BD4E927BFDE7",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\phosphor-package.json"
+      },
+      {
+        "SHA256": "2818EFB3ACDCFB68632B483928458F500C470BB70B53461F426101BD95B0FA10",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\phosphor-react-exports.json"
+      },
+      {
+        "SHA256": "C46B8F1A61CBF9211D1B3B6AE6DFD781533E7BBD6C9808CC90FA89D72DE4911E",
+        "Path": "scripts\\tests\\fixtures\\catalogs\\phosphor-react-package.json"
+      }
+    ],
+    "LicenseNote": "Upstream license included unchanged."
+  },
+  {
+    "Name": "frontend-design",
+    "Commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+    "Repository": "https://github.com/anthropics/skills",
+    "UpstreamSkillPath": "skills/frontend-design",
+    "Files": [
+      {
+        "SHA256": "EB3D7B5485466ACBD81F2B496F595AB637D2792E268206B27D99E793BDB67549",
+        "Path": "LICENSE.txt"
+      },
+      {
+        "SHA256": "B8009AE690DFA69EDC7F08BB8715F32DB8817112CFA4388741DBAF876C237DF8",
+        "Path": "SKILL.md"
+      }
+    ],
+    "LicenseNote": "Upstream license included unchanged."
+  },
+  {
+    "Name": "web-design-guidelines",
+    "Commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+    "Repository": "https://github.com/vercel-labs/agent-skills",
+    "UpstreamSkillPath": "skills/web-design-guidelines",
+    "Files": [
+      {
+        "SHA256": "5A9D26E34BA5A05461F38676BDD5A2D452CE11FE2DE1854607C6518F2B92CE4A",
+        "Path": "SKILL.md"
+      },
+      {
+        "SHA256": "D9D63639B5F6A376243FFDA2B930F0CC91505FD0E0B527376B466C3C6A2C9794",
+        "Path": "references\\command.md"
+      }
+    ],
+    "LicenseNote": "Upstream README declares MIT; no standalone license file was found in this repository snapshot. Original README retained; no license text invented."
+  }
+]

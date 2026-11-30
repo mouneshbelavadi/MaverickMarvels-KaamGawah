@@ -32,6 +32,18 @@ import {
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import { getResilienceCopy } from "../i18n/resilienceCopy";
 import type { SupportedLocale } from "../i18n/strings";
+
+const REVIEW_SECTION_LABELS: Record<
+  SupportedLocale,
+  { youSaid: string; whatWeUnderstood: string }
+> = {
+  "en-IN": { youSaid: "You said", whatWeUnderstood: "What we understood" },
+  "hi-IN": { youSaid: "आपने कहा", whatWeUnderstood: "हमने यह समझा" },
+  "ta-IN": { youSaid: "நீங்கள் சொன்னது", whatWeUnderstood: "நாம் புரிந்துகொண்டது" },
+  "te-IN": { youSaid: "మీరు చెప్పినది", whatWeUnderstood: "మేము అర్థం చేసుకున్నది" },
+  "kn-IN": { youSaid: "ನೀವು ಹೇಳಿದ್ದು", whatWeUnderstood: "ನಾವು ಅರ್ಥಮಾಡಿಕೊಂಡದ್ದು" },
+  "ml-IN": { youSaid: "നിങ്ങൾ പറഞ്ഞത്", whatWeUnderstood: "നാം മനസ്സിലാക്കിയത്" },
+};
 import {
   formatInrFromPaise,
   formatIstDateLabel,
@@ -2577,6 +2589,7 @@ export function SharedDraftReview({
   function renderReviewBody() {
     const ops = reviewedOperations ?? [];
     const voiceCopy = getVoiceCopy(locale);
+    const reviewLabels = REVIEW_SECTION_LABELS[locale];
     return (
       <div className="kg-modal-body">
         {effectivePreset !== "create_order" && selectedOrder ? (
@@ -2593,15 +2606,25 @@ export function SharedDraftReview({
 
         {session.rawTranscript ? (
           <div className="kg-transcript">
-            <p className="kg-field-help">{session.rawTranscript}</p>
+            <p className="kg-field-label" style={{ marginBottom: "0.2rem" }}>
+              {reviewLabels.youSaid}
+            </p>
+            <p className="kg-field-help" style={{ color: "var(--kg-ink)" }}>
+              {session.rawTranscript}
+            </p>
           </div>
         ) : null}
 
         <div className="kg-review-summary">
           <div className="kg-section-header">
-            <h3 style={{ fontSize: "var(--kg-text-body)" }}>
-              {copy.draftReview.bundleSummaryHeading}
-            </h3>
+            <div>
+              <h3 style={{ fontSize: "var(--kg-text-body)" }}>
+                {reviewLabels.whatWeUnderstood}
+              </h3>
+              <p className="kg-field-hint">
+                {copy.draftReview.bundleSummaryHeading}
+              </p>
+            </div>
             <span className="kg-pill kg-pill--worker">
               <ShieldIcon size={16} />
               <span>{copy.common.workerReportedBadge}</span>

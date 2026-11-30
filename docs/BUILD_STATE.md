@@ -1,10 +1,10 @@
 # KaamGawah — Bolti Passbook: Build State (`BUILD_STATE.md`)
 
 **Project:** KaamGawah — Bolti Passbook (*"Every piece counts. Every rupee matters."*)  
-**Last Updated:** 2026-11-28 (IST)  
+**Last Updated:** 2026-11-30 (IST)  
 **Working Deadline:** `30 November 2026, 11:59 PM IST` (authenticated dashboard wording; conflicting `29 November` on public organizer page must be re-verified live before submission)  
 **Separate Round 2 Statement Compatibility:** `UNVERIFIED` (proceeding with KaamGawah under explicit user authorization; modular architecture retained)  
-**Current Revision:** Release-candidate build audited & verified locally (`main`, `M6` QA complete; docs finalized below)
+**Current Revision:** *Speaking Work Journal* UI/UX redesign (`redesign/speaking-work-journal`; Cobalt & Porcelain tokens, offline bundled Noto/Plus Jakarta Sans fonts, verified locally & in Keyless Docker)
 
 ---
 
@@ -29,11 +29,11 @@
 
 - **Stack Implemented (`M1–M6`):** React `19.3.1` + TypeScript `7.0.2` (Vite `8.4.0`) compiled static frontend (`44` modules, split chunks <= `233.88 kB`) served from FastAPI `0.141.1` + Uvicorn `0.52.4` + Pydantic `2.13.5` + SQLite (`001_initial_schema.sql`).
 - **Original Authored Scope (`1074b93`):** `59` app source files (`28,935` total / `26,534` non-blank LOC) + `16` test/fixture files (`4,469` total / `3,981` non-blank LOC) + `12` config files (`368` / `338` LOC); adapted `.agents/skills/` (`13` files) & lockfile/docs tracked separately.
-- **Verified Commands Run in `M6`:**
-  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; `44` modules, `0` chunk-size warnings).
-  - `python -m pytest backend/tests -v` — `PASS` (`59 passed, 0 failed`).
+- **Verified Commands Run After *Speaking Work Journal* Redesign (`redesign/speaking-work-journal`):**
+  - `cd frontend && npm run typecheck && npm run build` — `PASS` (`0` TS errors; `71` modules with offline bundled `@fontsource-variable/plus-jakarta-sans` + 6 `@fontsource/noto-sans` Indic/Latin packages).
+  - `python -m pytest backend/tests -v` — `PASS` (`61 passed, 0 failed`).
   - `python tests/smoke_e2e.py`, `phase3_ui_e2e.py`, `phase4_voice_e2e.py` (`MOCKED_BROWSER_SPEECH_API`), `phase5_resilience_e2e.py` (`MOCKED_MEDIA_AND_SHARE_APIS`), `phase6_qa_e2e.py` — ALL `PASS`.
-  - Clean disposable `git clone` keyless `docker compose -p kg_qa_coldstart up --build -d` (`Docker 29.4.3`, zero `.env`): verified `/api/health`, `/api/capabilities`, `503 /api/voice/transcribe`, `uid=999(appuser)`, `smoke_e2e.py`, `phase6_qa_e2e.py`, `restart` & `down`/`up` SQLite persistence, and `down -v` cleanup (`PASS`).
+  - Visual screenshot & Web Interface Guidelines audit across `320px` Tamil, `390px` mobile, `768px` tablet, `1440px` desktop, and `1440px` at `200%` text scaling (`overflowX: false` across all tested views). Live Keyless `docker compose up --build -d` verified via `python tests/smoke_e2e.py --base-url http://localhost:3000` (`SMOKE_E2E_PASSED`). Live human mic speech trials and manual screen-reader checks were not run in this session.
 
 ---
 
@@ -47,11 +47,13 @@
 
 ## 4. Language & Provider Capability Coverage
 
-| Layer | `hi-IN` | `ta-IN` *(Provisional 2nd)* | `kn-IN` *(Swap Option)* | `en-IN` | `te-IN` / `mr-IN` |
-|---|---|---|---|---|---|
-| **UI Dictionaries** | `IMPLEMENTED_UNREVIEWED_M1` (Shell) | `PROVISIONAL_UNREVIEWED_M1` (Shell) | `DEFERRED` (unless swapped pre-`M3`/`M4`) | `IMPLEMENTED_M1` (Shell) | `DEFERRED` (P1+) |
-| **Deterministic Parser** | `PASS` (`M4` automated) | `PASS` (`M4` automated, provisional) | `DEFERRED` | `PASS` (`M4` automated) | `DEFERRED` |
-| **Live Browser STT / TTS** | `MOCKED PASS · LIVE MIC NOT RUN` | `MOCKED PASS · LIVE MIC NOT RUN` | `DEFERRED` | `MOCKED PASS · LIVE MIC NOT RUN` | `DEFERRED` |
+| Layer | `en-IN` | `hi-IN` | `ta-IN` | `te-IN` | `kn-IN` | `ml-IN` *(active vs planned `mr-IN`)* | `mr-IN` *(deferred)* |
+|---|---|---|---|---|---|---|---|
+| **UI Dictionaries** | `IMPLEMENTED` (Baseline) | `UNREVIEWED` (Speaker check pending) | `UNREVIEWED` (Speaker check pending) | `UNREVIEWED` (Speaker check pending) | `UNREVIEWED` (Speaker check pending) | `UNREVIEWED` (Implemented in place of `mr-IN`) | `DEFERRED` (Not active) |
+| **Deterministic Parser** | `PASS` (Automated) | `PASS` (Automated) | `PASS` (Automated) | `PASS` (Automated) | `PASS` (Automated) | `PASS` (Automated) | `DEFERRED` |
+| **Live Browser STT / TTS** | `MOCKED PASS · LIVE MIC NOT RUN` | `MOCKED PASS · LIVE MIC NOT RUN` | `MOCKED PASS · LIVE MIC NOT RUN` | `LIVE MIC NOT RUN` | `LIVE MIC NOT RUN` | `LIVE MIC NOT RUN` | `DEFERRED` |
+
+- **Scope Discrepancy Note:** Early planning docs scoped `mr-IN`, whereas the active application implements **`ml-IN` (`മലയാളം`)** alongside `en-IN`, `hi-IN`, `ta-IN`, `te-IN`, and `kn-IN`. `mr-IN` remains unimplemented and is not advertised as active.
 
 - **Optional Provider Mode:** `SPEECH_PROVIDER=browser`, `keyless_mode=true`, zero startup network calls, zero secrets exposed.
 

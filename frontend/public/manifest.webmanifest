@@ -4,8 +4,8 @@
   "description": "Worker-owned personal piecework passbook. Every piece counts. Every rupee matters.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF8F4",
-  "theme_color": "#0F5C53",
+  "background_color": "#F5F7FB",
+  "theme_color": "#2457C5",
   "lang": "en-IN",
   "icons": [
     {

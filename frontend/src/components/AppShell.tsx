@@ -15,36 +15,35 @@ import {
   type SupportedLocale,
 } from "../i18n/strings";
 import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
+import { getPassbookCopy } from "../i18n/passbookCopy";
 import {
+  AlertTriangleIcon,
   LanguageIcon,
   LogOutIcon,
   MicIcon,
   PassbookIcon,
   RupeeWalletIcon,
   SettingsIcon,
-  ShieldIcon,
   type IconProps,
 } from "./Icons";
 
-/** Props for the responsive accessible `AppShell` layout frame. */
+/** Props for the responsive "Speaking Work Journal" `AppShell`. */
 export interface AppShellProps {
   /** Currently active primary destination (`speak`, `work`, `earnings`, `settings`). */
   activeTab: PrimaryTab;
-  /** Currently selected UI language (`en-IN`, `hi-IN`, or `ta-IN`). */
+  /** Currently selected UI language. */
   locale: SupportedLocale;
   /** Callback triggered when the user changes the display language. */
   onLocaleChange: (nextLocale: SupportedLocale) => void;
   /** Optional navigation callback; defaults to History API `navigateTo(ROUTE_PATHS[tab])`. */
   onNavigate?: (tab: PrimaryTab) => void;
-  /** Active batch summary shown in the persistent top strip; `null` renders empty state. */
-  activeBatchLabel?: string | null;
-  /** Optional callback to open batch selection when multiple batches exist. */
-  onSwitchBatch?: () => void;
-  /** Signed-in worker display name shown calmly in header. */
+  /** Signed-in worker display name shown calmly in the single consolidated account area. */
   workerName?: string | null;
   /** Logs the current worker out cleanly and returns to the Login screen. */
   onLogout?: () => Promise<void> | void;
-  /** Hides fixed mobile bottom nav while an overlay modal is open so controls stay unobscured. */
+  /** Shows one restrained persistent sample-data badge when synthetic demo batches are present. */
+  hasDemoOrders?: boolean;
+  /** Hides fixed mobile bottom nav while a modal/bottom-sheet is open. */
   isModalOpen?: boolean;
   /** Active screen content rendered inside `<main id="main-content">`. */
   children: ReactNode;
@@ -76,7 +75,9 @@ function BrandLockup({ title, tagline, className }: BrandLockupProps) {
         <PassbookIcon size={20} />
       </span>
       <div className="kg-brand-text">
-        <span className="kg-brand-title">{title}</span>
+        <span className="kg-brand-title" translate="no">
+          {title}
+        </span>
         <span className="kg-brand-tagline">{tagline}</span>
       </div>
     </div>
@@ -84,31 +85,27 @@ function BrandLockup({ title, tagline, className }: BrandLockupProps) {
 }
 
 /**
- * Accessible mobile-first & desktop-rail application shell for KaamGawah — Bolti Passbook.
+ * Accessible "Speaking Work Journal" App Shell (`AppShell`).
  *
- * Includes a skip link (`#main-content`), branded header with synthetic-demo disclosure,
- * compact language selector (`en-IN` / `hi-IN` / `ta-IN`), persistent Active Batch strip,
- * single-level primary navigation (`<= 4` items with `aria-current="page"`), and `<main>`.
+ * - Desktop (`>= 900px`): compact ~208px left navigation rail + single clean header row + <=1120px main canvas
+ * - Mobile (`< 900px`): compact topbar + 4 labeled bottom tabs with safe-area padding
+ * - Single header language selector, single consolidated account/Log Out bar, zero repeated slogans
  */
 export function AppShell({
   activeTab,
   locale,
   onLocaleChange,
   onNavigate,
-  activeBatchLabel = null,
-  onSwitchBatch,
   workerName = null,
   onLogout,
+  hasDemoOrders = false,
   isModalOpen = false,
   children,
 }: AppShellProps) {
   const langSelectId = useId();
   const strings = getStrings(locale);
+  const passbookCopy = getPassbookCopy(locale);
   const logoutLabel = getAuthAndChatCopy(locale).simpleSettings.logoutShortBtn;
-  const trimmedBatchLabel =
-    activeBatchLabel && activeBatchLabel.trim().length > 0
-      ? activeBatchLabel.trim()
-      : null;
 
   const shellClassName = isModalOpen
     ? "kg-shell kg-shell--modal-open"
@@ -199,23 +196,14 @@ export function AppShell({
 
         <nav aria-label={strings.nav.ariaLabel}>{renderNavList("rail")}</nav>
 
-        <div className="kg-rail-footer">
-          {onLogout ? (
-            <button
-              type="button"
-              className="kg-btn kg-btn--secondary kg-btn--full"
-              onClick={() => void onLogout()}
-            >
-              <LogOutIcon size={18} />
-              <span>{logoutLabel}</span>
-            </button>
-          ) : null}
-          <span className="kg-pill kg-pill--worker">
-            <ShieldIcon size={20} />
-            <span>{strings.brand.workerOwnedBadge}</span>
-          </span>
-          <span className="kg-field-hint">{strings.brand.shortSubtitle}</span>
-        </div>
+        {hasDemoOrders ? (
+          <div className="kg-rail-footer">
+            <span className="kg-sample-dot-pill">
+              <AlertTriangleIcon size={16} />
+              <span>{passbookCopy.common.demoBadge}</span>
+            </span>
+          </div>
+        ) : null}
       </aside>
 
       <div className="kg-workspace">
@@ -228,12 +216,10 @@ export function AppShell({
             />
 
             <div className="kg-topbar-controls">
-              {workerName ? (
-                <span className="kg-pill kg-pill--info">
-                  <span className="kg-avatar-dot" aria-hidden="true">
-                    {workerName.slice(0, 1).toUpperCase()}
-                  </span>
-                  <span>{workerName}</span>
+              {hasDemoOrders ? (
+                <span className="kg-sample-dot-pill kg-topbar-brand">
+                  <AlertTriangleIcon size={16} />
+                  <span>{passbookCopy.common.demoBadge}</span>
                 </span>
               ) : null}
 
@@ -257,44 +243,28 @@ export function AppShell({
                 </select>
               </div>
 
-              {onLogout ? (
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={() => void onLogout()}
-                >
-                  <LogOutIcon size={18} />
-                  <span>{logoutLabel}</span>
-                </button>
-              ) : null}
-            </div>
-          </div>
+              {workerName || onLogout ? (
+                <div className="kg-account-bar">
+                  {workerName ? (
+                    <span className="kg-account-chip">
+                      <span className="kg-avatar-dot" aria-hidden="true">
+                        {workerName.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span>{workerName}</span>
+                    </span>
+                  ) : null}
 
-          <div className="kg-batch-strip">
-            <div className="kg-batch-strip-inner">
-              <div className="kg-batch-strip-meta">
-                <span className="kg-batch-strip-kicker">
-                  {strings.activeBatch.label}:
-                </span>
-                <span
-                  className={
-                    trimmedBatchLabel
-                      ? "kg-batch-strip-name"
-                      : "kg-batch-strip-empty"
-                  }
-                >
-                  {trimmedBatchLabel ?? strings.activeBatch.emptyLabel}
-                </span>
-              </div>
-
-              {onSwitchBatch ? (
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  onClick={onSwitchBatch}
-                >
-                  {strings.activeBatch.switchActionLabel}
-                </button>
+                  {onLogout ? (
+                    <button
+                      type="button"
+                      className="kg-btn kg-btn--secondary"
+                      onClick={() => void onLogout()}
+                    >
+                      <LogOutIcon size={18} />
+                      <span>{logoutLabel}</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           </div>

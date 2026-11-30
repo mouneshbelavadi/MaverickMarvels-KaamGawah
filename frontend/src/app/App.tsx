@@ -141,7 +141,7 @@ function formatActiveBatchStripLabel(
   const copy = getPassbookCopy(locale);
   const workLabel = formatWorkTypeLabel(orderWithSummary.order.work_type, locale);
   const contractor = orderWithSummary.order.contractor_alias?.trim() || copy.common.notSet;
-  return `${workLabel} · ${contractor} · ${orderWithSummary.summary.accepted_qty}/${orderWithSummary.order.assigned_qty} · v${orderWithSummary.order.version}`;
+  return `${workLabel} · ${contractor} · ${orderWithSummary.summary.accepted_qty}/${orderWithSummary.order.assigned_qty} ${orderWithSummary.order.unit}`;
 }
 
 /**
@@ -452,6 +452,17 @@ export function App() {
     () => formatActiveBatchStripLabel(activeOrder, locale),
     [activeOrder, locale],
   );
+  const hasDemoOrders = useMemo(
+    () => orders.some((item) => item.order.is_demo_seed),
+    [orders],
+  );
+  const activeOrderEvents = useMemo(
+    () =>
+      orderDetail && activeOrder && orderDetail.order.id === activeOrder.order.id
+        ? orderDetail.events
+        : [],
+    [orderDetail, activeOrder],
+  );
 
   function handleNavigate(tab: PrimaryTab): void {
     navigateTo(ROUTE_PATHS[tab]);
@@ -542,9 +553,7 @@ export function App() {
   ): Promise<ApiResult<DeleteEventResponse>> {
     const result = await deleteEvent(eventId, expectedOrderVersion);
     if (result.ok) {
-      setLastSavedBanner(
-        `${getPassbookCopy(locale).common.savedBadge} (v${result.data.order.version})`,
-      );
+      setLastSavedBanner(getPassbookCopy(locale).common.savedBadge);
       await refreshOrders();
       await refreshSummary(period, fromDateIst, toDateIst);
       await refreshOrderDetail(result.data.order.id);
@@ -608,6 +617,7 @@ export function App() {
             onRefreshDiagnostics={refreshDiagnostics}
             orders={orders}
             activeOrder={activeOrder}
+            recentEvents={activeOrderEvents}
             isLoadingOrders={isLoadingOrders}
             ordersError={ordersError}
             onOpenDraft={setDraftSession}
@@ -693,6 +703,9 @@ export function App() {
     );
   }
 
+  const _unusedActiveBatchLabel = activeBatchLabel;
+  void _unusedActiveBatchLabel;
+
   return (
     <div lang={getDocumentLang(locale)}>
       <AppShell
@@ -700,10 +713,9 @@ export function App() {
         locale={locale}
         onLocaleChange={handleLocaleChange}
         onNavigate={handleNavigate}
-        activeBatchLabel={activeBatchLabel}
-        onSwitchBatch={orders.length > 0 ? () => setIsBatchSwitcherOpen(true) : undefined}
         workerName={authSession?.active_profile?.name ?? null}
         onLogout={handleLogout}
+        hasDemoOrders={hasDemoOrders}
         isModalOpen={draftSession !== null || isBatchSwitcherOpen}
       >
         <div role="status" aria-live="polite" aria-atomic="true">

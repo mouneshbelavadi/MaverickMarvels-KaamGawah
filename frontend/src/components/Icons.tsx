@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /** Shared props for accessible decorative inline SVG icons. */
 export interface IconProps {
-  /** Icon width and height in pixels (standard stroke sizing: 20 or 24). */
+  /** Icon width and height in pixels (standard stroke sizing: 18, 20, or 24). */
   size?: number;
   /** Optional CSS class name for alignment inside buttons or labels. */
   className?: string;
@@ -16,7 +16,7 @@ interface SvgFrameProps extends IconProps {
 function SvgFrame({
   size = 20,
   className,
-  strokeWidth = 2,
+  strokeWidth = 1.9,
   children,
 }: SvgFrameProps) {
   return (
@@ -55,7 +55,7 @@ export function MicIcon({ size = 20, className }: IconProps) {
 export function PassbookIcon({ size = 20, className }: IconProps) {
   return (
     <SvgFrame size={size} className={className}>
-      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
       <path d="M8.5 3v18" />
       <path d="M12 8h4.5" />
       <path d="M12 12h4.5" />
@@ -78,7 +78,7 @@ export function RupeeWalletIcon({ size = 20, className }: IconProps) {
   );
 }
 
-/** Settings gear icon for language, capability diagnostics, and controls. */
+/** Settings gear icon for language, preferences, and account controls. */
 export function SettingsIcon({ size = 20, className }: IconProps) {
   return (
     <SvgFrame size={size} className={className}>
@@ -131,7 +131,7 @@ export function CheckCircleIcon({ size = 20, className }: IconProps) {
   );
 }
 
-/** Warning triangle icon for caution notices and provisional disclosures. */
+/** Warning triangle icon for caution notices and rework alerts. */
 export function AlertTriangleIcon({ size = 20, className }: IconProps) {
   return (
     <SvgFrame size={size} className={className}>
@@ -164,13 +164,53 @@ export function VolumeIcon({ size = 20, className }: IconProps) {
   );
 }
 
-/** Exit door icon for the global Log Out button. */
+/** Exit door icon for the single consolidated Log Out button. */
 export function LogOutIcon({ size = 20, className }: IconProps) {
   return (
     <SvgFrame size={size} className={className}>
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
       <polyline points="16 17 21 12 16 7" />
       <line x1="21" y1="12" x2="9" y2="12" />
+    </SvgFrame>
+  );
+}
+
+/** Keyboard icon for "Type instead" equal-access transcript input control. */
+export function KeyboardIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 13h.01M17 13h.01M9.5 14.5h5" />
+    </SvgFrame>
+  );
+}
+
+/** Left arrow icon for reliable detail-to-list back navigation. */
+export function ArrowLeftIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <path d="M19 12H5" />
+      <polyline points="12 19 5 12 12 5" />
+    </SvgFrame>
+  );
+}
+
+/** Swap arrows icon for switching active work batches. */
+export function SwitchArrowsIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <path d="M7 16V4M7 4l-3.5 3.5M7 4l3.5 3.5" />
+      <path d="M17 8v12M17 20l-3.5-3.5M17 20l3.5-3.5" />
+    </SvgFrame>
+  );
+}
+
+/** Clock icon for recent journal activity and logged entries. */
+export function HistoryClockIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12l3 2" />
     </SvgFrame>
   );
 }

@@ -12,7 +12,6 @@ import {
   PassbookIcon,
   RupeeWalletIcon,
   SettingsIcon,
-  ShieldIcon,
 } from "../components/Icons";
 import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
 import { StatusBanner } from "../components/StatusBanner";
@@ -72,6 +71,7 @@ interface EarningsLocalCopy {
   summaryLoadErrorTitle: string;
   summaryUnavailableNote: string;
   backToSpeakLabel: string;
+  standingAllTimeLabel: string;
 }
 
 const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
@@ -102,6 +102,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryUnavailableNote:
       "Summary totals are unavailable until the server responds cleanly.",
     backToSpeakLabel: "Back to Speak home",
+    standingAllTimeLabel: "All-time standing (outside date filter)",
   },
   "hi-IN": {
     periodGroupLabel: "IST तारीख अवधि चुनें",
@@ -130,6 +131,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryUnavailableNote:
       "सर्वर से सही जवाब मिलने तक कमाई के आंकड़े उपलब्ध नहीं हैं।",
     backToSpeakLabel: "बोलें होम पर लौटें",
+    standingAllTimeLabel: "कुल अब तक का बकाया (फ़िल्टर से अलग)",
   },
   "ta-IN": {
     periodGroupLabel: "IST தேதி கால அளவைத் தேர்ந்தெடுக்கவும்",
@@ -158,6 +160,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryUnavailableNote:
       "சேவையகம் சரியாகப் பதிலளிக்கும் வரை வருமானத் தொகைகள் காட்டப்படாது.",
     backToSpeakLabel: "பேசு முகப்புக்குத் திரும்புக",
+    standingAllTimeLabel: "மொத்த நிலுவை (கால அளவுக்கு அப்பாற்பட்டது)",
   },
   "te-IN": {
     periodGroupLabel: "తేదీ పరిధి ఫిల్టర్",
@@ -183,6 +186,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryLoadErrorTitle: "సారాంశం లోడ్ కాలేదు",
     summaryUnavailableNote: "సర్వర్ స్పందించే వరకు వివరాలు అందుబాటులో ఉండవు.",
     backToSpeakLabel: "హోమ్‌కు తిరిగి వెళ్లండి",
+    standingAllTimeLabel: "మొత్తం బాకీ స్థితి (తేదీ ఫిల్టర్ వెలుపల)",
   },
   "kn-IN": {
     periodGroupLabel: "ದಿನಾಂಕ ಶ್ರೇಣಿ ಫಿಲ್ಟರ್",
@@ -208,6 +212,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryLoadErrorTitle: "ಸಾರಾಂಶ ಲೋಡ್ ಆಗಿಲ್ಲ",
     summaryUnavailableNote: "ಸರ್ವರ್ ಸ್ಪಂದಿಸುವವರೆಗೆ ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ.",
     backToSpeakLabel: "ಮುಖಪುಟಕ್ಕೆ ಮರಳಿ",
+    standingAllTimeLabel: "ಒಟ್ಟು ಬಾಕಿ ಸ್ಥಿತಿ (ದಿನಾಂಕ ಫಿಲ್ಟರ್ ಹೊರಗೆ)",
   },
   "ml-IN": {
     periodGroupLabel: "തീയതി ഫിൽട്ടർ",
@@ -233,6 +238,7 @@ const EARNINGS_LOCAL_COPY: Record<SupportedLocale, EarningsLocalCopy> = {
     summaryLoadErrorTitle: "സംഗ്രഹം ലോഡ് ചെയ്യാനായില്ല",
     summaryUnavailableNote: "സെർവർ പ്രതികരിക്കുന്നതുവരെ വിവരങ്ങൾ ലഭ്യമല്ല.",
     backToSpeakLabel: "ഹോമിലേക്ക് മടങ്ങുക",
+    standingAllTimeLabel: "ആകെ കുടിശ്ശിക നില (ഫിൽട്ടറിന് പുറത്ത്)",
   },
 };
 
@@ -349,26 +355,20 @@ export function EarningsScreen({
     <div className="kg-section">
       <div className="kg-section-header">
         <h1 id={pageHeadingId}>{copy.earnings.pageHeading}</h1>
-        <div className="kg-action-group">
-          <span className="kg-pill kg-pill--worker">
-            <ShieldIcon size={20} />
-            <span>{copy.common.workerReportedBadge}</span>
+        <button
+          type="button"
+          className="kg-btn kg-btn--secondary"
+          disabled={isLoadingSummary}
+          aria-busy={isLoadingSummary}
+          onClick={onRefreshSummary}
+        >
+          <SettingsIcon size={20} />
+          <span>
+            {isLoadingSummary
+              ? strings.diagnostics.refreshingButton
+              : copy.common.refresh}
           </span>
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            disabled={isLoadingSummary}
-            aria-busy={isLoadingSummary}
-            onClick={onRefreshSummary}
-          >
-            <SettingsIcon size={20} />
-            <span>
-              {isLoadingSummary
-                ? strings.diagnostics.refreshingButton
-                : copy.common.refresh}
-            </span>
-          </button>
-        </div>
+        </button>
       </div>
 
       {/* IST Period Selector */}
@@ -556,6 +556,55 @@ export function EarningsScreen({
 
         {periodSummary && standing ? (
           <>
+            <div className="kg-equation-strip">
+              <span>
+                {copy.earnings.zone1Confirmed.acceptedEarned}:{" "}
+                <strong className="kg-money">
+                  {formatInrFromPaise(periodSummary.accepted_gross_paise)}
+                </strong>
+              </span>
+              <span className="kg-equation-op" aria-hidden="true">
+                −
+              </span>
+              {period === "all" && standing.total_advance_or_credit_paise === 0 ? (
+                <>
+                  <span>
+                    {copy.earnings.zone1Confirmed.received}:{" "}
+                    <strong className="kg-money">
+                      {formatInrFromPaise(periodSummary.net_received_paise)}
+                    </strong>
+                  </span>
+                  <span className="kg-equation-op" aria-hidden="true">
+                    =
+                  </span>
+                  <span>
+                    {copy.earnings.zone1Confirmed.outstanding}:{" "}
+                    <strong className="kg-money">
+                      {formatInrFromPaise(standing.total_outstanding_paise)}
+                    </strong>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {copy.earnings.zone2CostsNet.expenses}:{" "}
+                    <strong className="kg-money">
+                      {formatInrFromPaise(periodSummary.expenses_paise)}
+                    </strong>
+                  </span>
+                  <span className="kg-equation-op" aria-hidden="true">
+                    =
+                  </span>
+                  <span>
+                    {copy.earnings.zone2CostsNet.netEarned}:{" "}
+                    <strong className="kg-money">
+                      {formatInrFromPaise(periodSummary.net_earned_paise)}
+                    </strong>
+                  </span>
+                </>
+              )}
+            </div>
+
             <div className="kg-summary-grid">
               <div className="kg-metric-tile">
                 <span className="kg-metric-label">
@@ -588,36 +637,93 @@ export function EarningsScreen({
                 ) : null}
               </div>
 
-              <div className="kg-metric-tile">
-                <span className="kg-metric-label">
-                  {copy.earnings.zone1Confirmed.outstanding}
-                </span>
-                <span className="kg-metric-value kg-money">
-                  {formatInrFromPaise(standing.total_outstanding_paise)}
-                </span>
-                <span className="kg-field-hint">
-                  {localCopy.activeOrdersLabel}:{" "}
-                  <strong className="kg-num">{standing.active_orders_count}</strong>
-                  {" · "}
-                  {localCopy.overdueOrdersLabel}:{" "}
-                  <strong className="kg-num">{standing.overdue_orders_count}</strong>
-                </span>
-              </div>
+              {period === "all" ? (
+                <>
+                  <div className="kg-metric-tile kg-metric-tile--emphasis">
+                    <span className="kg-metric-label">
+                      {copy.earnings.zone1Confirmed.outstanding}
+                    </span>
+                    <span className="kg-metric-value kg-money">
+                      {formatInrFromPaise(standing.total_outstanding_paise)}
+                    </span>
+                    <span className="kg-field-hint">
+                      {localCopy.activeOrdersLabel}:{" "}
+                      <strong className="kg-num">
+                        {standing.active_orders_count}
+                      </strong>
+                      {" · "}
+                      {localCopy.overdueOrdersLabel}:{" "}
+                      <strong className="kg-num">
+                        {standing.overdue_orders_count}
+                      </strong>
+                    </span>
+                  </div>
 
-              {standing.total_advance_or_credit_paise > 0 ? (
-                <div className="kg-metric-tile">
-                  <span className="kg-metric-label">
-                    {copy.earnings.zone1Confirmed.advanceCredit}
-                  </span>
-                  <span className="kg-metric-value kg-money">
-                    {formatInrFromPaise(standing.total_advance_or_credit_paise)}
-                  </span>
-                  <span className="kg-field-hint">
-                    {localCopy.advanceCreditNote}
-                  </span>
-                </div>
+                  {standing.total_advance_or_credit_paise > 0 ? (
+                    <div className="kg-metric-tile">
+                      <span className="kg-metric-label">
+                        {copy.earnings.zone1Confirmed.advanceCredit}
+                      </span>
+                      <span className="kg-metric-value kg-money">
+                        {formatInrFromPaise(
+                          standing.total_advance_or_credit_paise,
+                        )}
+                      </span>
+                      <span className="kg-field-hint">
+                        {localCopy.advanceCreditNote}
+                      </span>
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </div>
+
+            {period !== "all" ? (
+              <div className="kg-standing-callout">
+                <div>
+                  <span className="kg-metric-label">
+                    {localCopy.standingAllTimeLabel} —{" "}
+                    {copy.earnings.zone1Confirmed.outstanding}
+                  </span>
+                  <div className="kg-metric-value kg-money">
+                    {formatInrFromPaise(standing.total_outstanding_paise)}
+                  </div>
+                  <p className="kg-field-hint">
+                    {localCopy.activeOrdersLabel}:{" "}
+                    <strong className="kg-num">
+                      {standing.active_orders_count}
+                    </strong>
+                    {" · "}
+                    {localCopy.overdueOrdersLabel}:{" "}
+                    <strong className="kg-num">
+                      {standing.overdue_orders_count}
+                    </strong>
+                  </p>
+                </div>
+
+                {standing.total_advance_or_credit_paise > 0 ? (
+                  <div>
+                    <span className="kg-metric-label">
+                      {copy.earnings.zone1Confirmed.advanceCredit}
+                    </span>
+                    <div
+                      className="kg-money"
+                      style={{
+                        fontSize: "var(--kg-text-h2)",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {formatInrFromPaise(
+                        standing.total_advance_or_credit_paise,
+                      )}
+                    </div>
+                    <p className="kg-field-hint">
+                      {localCopy.advanceCreditNote}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <SpeechReadbackBar
               text={`${copy.earnings.zone1Confirmed.acceptedEarned} ${formatInrFromPaise(periodSummary.accepted_gross_paise)}, ${copy.earnings.zone1Confirmed.received} ${formatInrFromPaise(periodSummary.net_received_paise)}, ${copy.earnings.zone1Confirmed.outstanding} ${formatInrFromPaise(standing.total_outstanding_paise)}, ${copy.earnings.zone2CostsNet.netEarned} ${formatInrFromPaise(periodSummary.net_earned_paise)}, ${copy.earnings.zone2CostsNet.netCash} ${formatInrFromPaise(periodSummary.net_cash_paise)}.`}
@@ -630,7 +736,8 @@ export function EarningsScreen({
         )}
       </section>
 
-      {/* Zone 2: Worker Costs & Net */}
+      <div className="kg-earnings-secondary-grid">
+        {/* Zone 2: Worker Costs & Net */}
       <section className="kg-zone-costs" aria-labelledby={costsHeadingId}>
         <div className="kg-section-header">
           <h2 id={costsHeadingId}>{copy.earnings.zone2CostsNet.heading}</h2>
@@ -730,10 +837,6 @@ export function EarningsScreen({
           </span>
         </div>
 
-        <span className="kg-zone-conditional-tag">
-          {localCopy.notConfirmedTag}
-        </span>
-
         <p className="kg-field-hint">
           {copy.earnings.zone3Conditional.explanation}
         </p>
@@ -797,6 +900,7 @@ export function EarningsScreen({
           </div>
         )}
       </section>
+      </div>
 
       <div className="kg-action-group">
         <button

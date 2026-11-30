@@ -83,16 +83,21 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 page.locator("h1").wait_for(state="visible", timeout=5000)
                 assert "KaamGawah" in page.title(), f"Unexpected title: {page.title()}"
 
-                # Test 6-language switcher on Login Screen with zero overflow
-                for btn_label, expected_lang in [
+                # Test 6-language switcher cleanly across Login (buttons) and signed-in views (header dropdown)
+                locale_checks = [
                     ("हिन्दी", "hi-IN"),
                     ("தமிழ்", "ta-IN"),
                     ("తెలుగు", "te-IN"),
                     ("ಕನ್ನಡ", "kn-IN"),
                     ("മലയാളം", "ml-IN"),
                     ("English", "en-IN"),
-                ]:
-                    page.get_by_role("button", name=btn_label, exact=True).first.click()
+                ]
+                is_signed_in = page.locator("button.kg-btn--speak").count() > 0
+                for btn_label, expected_lang in locale_checks:
+                    if is_signed_in:
+                        page.locator("header select").first.select_option(expected_lang)
+                    else:
+                        page.get_by_role("button", name=btn_label, exact=True).first.click()
                     actual_lang = page.evaluate("document.documentElement.lang")
                     assert actual_lang == expected_lang, f"Expected {expected_lang}, got {actual_lang}"
                     overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth")

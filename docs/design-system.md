@@ -184,30 +184,38 @@ Top-level navigation contains **at most 4 destinations**. Registration or accoun
 | **Button Labels & Nav Tabs** | `16px–18px` (`1rem–1.125rem`) | `1.35` | `600` | Buttons grow in height (`min-height: 48px`) if a native-script label wraps to 2 lines. |
 | **Supporting Hints / Disclaimers / Badges** | **`>= 14px` (`0.875rem`)**, prefer `15px–16px` | `1.5` | `500` | Avoid sub-`14px` micro-text anywhere on financial screens. |
 
-### 5.2 Font Stack & Offline/License Discipline
+### 5.2 Font Stack & Offline Bundled Assets
 
-- Use **system fonts or locally bundled open-licensed font assets** (retaining license files in the repo). **Never** rely on an external third-party font CDN as a critical runtime dependency for offline or cold-start Docker operation.
-- Recommended CSS fallback stack covering Latin, Devanagari (Hindi, Marathi), Tamil, Kannada, and Telugu:
+- Use **locally bundled open-licensed font assets** packaged inside the Vite frontend build (`@fontsource-variable/plus-jakarta-sans` for display headings and `@fontsource/noto-sans`, `noto-sans-devanagari`, `noto-sans-tamil`, `noto-sans-telugu`, `noto-sans-kannada`, `noto-sans-malayalam` imported in `frontend/src/main.tsx`). **Never** rely on an external font CDN as a runtime dependency for offline or cold-start Docker operation.
+- Current CSS stack in `frontend/src/styles/tokens.css`:
 
 ```css
+--kg-font-display:
+  "Plus Jakarta Sans Variable",
+  "Noto Sans",
+  "Noto Sans Devanagari",
+  "Noto Sans Tamil",
+  "Noto Sans Telugu",
+  "Noto Sans Kannada",
+  "Noto Sans Malayalam",
+  "Nirmala UI",
+  "Segoe UI",
+  system-ui,
+  -apple-system,
+  sans-serif;
+
 --kg-font-sans:
   "Noto Sans",
   "Noto Sans Devanagari",
   "Noto Sans Tamil",
-  "Noto Sans Kannada",
   "Noto Sans Telugu",
+  "Noto Sans Kannada",
+  "Noto Sans Malayalam",
+  "Plus Jakarta Sans Variable",
+  "Nirmala UI",
+  "Segoe UI",
   system-ui,
   -apple-system,
-  "Segoe UI",
-  Roboto,
-  "Kohinoor Devanagari",
-  "Mangal",
-  "Lohit Devanagari",
-  "Tamil Sangam MN",
-  "Vijaya",
-  "Latha",
-  "Kannada Sangam MN",
-  "Tunga",
   sans-serif;
 ```
 
@@ -221,9 +229,8 @@ Top-level navigation contains **at most 4 destinations**. Registration or accoun
 
 - **Avoid English-only accounting jargon:** Use plain everyday terms in the active language (e.g., `jodi` / pair, `pieces`, `silai` / stitching, `dhaga` / thread expense, `baaki` / pending balance, `correction` / rework, `advance`). Optional short plain-language hints (`"Money owed for accepted pairs"`) can expand on tap.
 - **Language Scope Honesty:**
-  - Activity 2 planned 6 locales (`hi-IN`, `kn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `en-IN`).
-  - Prototype priority (Playbook §3, §6 Phase 0 & Phase 3): **Hindi/Hinglish** + one team-tested South Indian language (**provisional Tamil for Ambur, or Kannada if team testing makes it stronger**) + **English fallback**.
-  - UI translation, deterministic/LLM parser support, live browser `STT`, and `TTS` playback capability must be tracked and disclosed **separately**. **Do not show an unverified 6-language badge.**
+  - Early planning docs listed 6 locales (`hi-IN`, `kn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `en-IN`). The implemented UI and login/settings locale switches active in the application cover **6 locales (`en-IN`, `hi-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`)** — **Malayalam (`ml-IN`) is active in place of Marathi (`mr-IN`)**, while `mr-IN` remains unimplemented and is not advertised as active.
+  - UI localization, deterministic parser coverage, live browser `STT`, and `TTS` playback capability are tracked independently (`UNREVIEWED_BY_NATIVE_SPEAKER` unless reviewed with consenting speakers in live trials).
 - **Code-Mixing Stability:** Mixed speech containing English loanwords (`"Ivattu 30 pieces complete aagide, payment pending ide"` or `"Friday ko dena hai"`) must keep replies and UI in the user's chosen language without switching unexpectedly.
 
 ### 5.5 Number & Date Formatting
@@ -233,43 +240,30 @@ Top-level navigation contains **at most 4 destinations**. Registration or accoun
 
 ---
 
-## 6. Provisional Color Tokens & Dark Mode Policy
+## 6. Speaking Work Journal Color Tokens & Dark Mode Policy
 
-> **PROVISIONAL — DO NOT CLAIM WCAG PASS UNTIL MEASURED IN IMPLEMENTATION**
->
-> The palette below translates the recommended light theme from Master Handoff §8.2 and Playbook §3 (*warm off-white background, deep teal/forest primary controls, neutral ink, amber caution, muted red unresolved*) into initial CSS token candidates. **Contrast ratios across every foreground/background/border/focus combination are currently UNVERIFIED and must be measured on actual rendered UI in Phases 3 and 6 before any WCAG 2.2 AA claim is made.**
+The light theme follows the **"Speaking Work Journal"** (*Cobalt & Porcelain*) system defined in `frontend/src/styles/tokens.css`, designed using only the three pinned upstream skills (`ui-ux-pro-max`, `frontend-design`, `web-design-guidelines`). Every semantic token pair below was verified against WCAG 2.2 AA contrast thresholds (`>= 4.5:1` body/UI text, `>= 3.0:1` boundaries and focus rings).
 
-### 6.1 Provisional Semantic Token Table (Warm-Light Theme)
+### 6.1 Speaking Work Journal Token Table (`tokens.css`)
 
-| Semantic Token | Provisional Hex *(UNVERIFIED)* | Intended UI Role | Pair / Rule Constraint |
+| Semantic Token | Hex / Value | Intended UI Role | Measured Pair & Rule Constraint |
 |---|---|---|---|
-| `--kg-bg-canvas` | `#F8F5EE` | Primary warm off-white page/passbook canvas | Reduces harsh glare on low-end Android LCDs. |
-| `--kg-bg-surface` | `#FFFFFF` | Primary passbook card & dialog surface (Confirmed records) | Distinct elevation/border over `--kg-bg-canvas`. |
-| `--kg-bg-conditional` | `#F1ECE1` | Subordinated surface for Conditional / Potential values | Paired with dashed border `--kg-border-conditional` + `"Conditional"` badge. |
-| `--kg-bg-subtle` | `#EFECE4` | Input wells, secondary badges, table/list dividers | Never used for active destructive or primary CTAs. |
-| `--kg-ink-primary` | `#1B2422` | Primary headings, rupee values, piece counts, body text | Target `>= 4.5:1` on canvas, surface, and conditional backgrounds. |
-| `--kg-ink-secondary` | `#4A5653` | Supporting labels, metadata, units, timestamps | Target `>= 4.5:1` (never rely on faint light-gray text). |
-| `--kg-border-subtle` | `#D7D0C3` | Card edges, passbook dividers | Decorative framing only; interactive control borders use `--kg-border-strong`. |
-| `--kg-border-strong` | `#6B7571` | Form input outlines, secondary button borders | Target `>= 3:1` UI component contrast against canvas/surface. |
-| `--kg-primary` | `#115E59` | Deep teal/forest primary actions (`Speak`, `Confirm`, active tab) | Target `>= 4.5:1` with `--kg-on-primary` white text. |
-| `--kg-primary-hover` | `#0D4A46` | Hover / pressed state for primary controls | Must maintain contrast with `--kg-on-primary`. |
-| `--kg-primary-soft` | `#E4F2F0` | Active batch banner tint / selected language card fill | Paired with `2px` `--kg-primary` border + check icon. |
-| `--kg-on-primary` | `#FFFFFF` | Text & icons inside `--kg-primary` buttons | Measured contrast pending. |
-| `--kg-accepted-bg` / `--kg-accepted-ink` / `--kg-accepted-border` | `#E8F3EC` / `#14532D` / `#2E7D4F` | `Accepted` piece badge & saved confirmation banner | Always paired with check icon + text label (`"Accepted"` / `"Saved"`). |
-| `--kg-caution-bg` / `--kg-caution-ink` / `--kg-caution-border` | `#FEF4DC` / `#784304` / `#C27803` | `Correction / Rework`, `Pending offline queue`, duplicate/rate alerts | Always paired with rework/clock/alert icon + text label. |
-| `--kg-unresolved-bg` / `--kg-unresolved-ink` / `--kg-unresolved-border` | `#FCECEB` / `#8A2424` / `#B84242` | Muted red for `Unaccounted`, validation/save `Error`, overdue known balance | Always paired with alert/question icon + non-accusatory text. |
-| `--kg-focus-ring` | `#0B4F4A` *(with `#FFF` inner halo)* | Keyboard `:focus-visible` indicator on all controls | Minimum `2px–3px` solid outline + `2px` offset; never obscured by sticky nav. |
+| `--kg-bg` | `#F5F7FB` | Calm porcelain paper page canvas | Reduces harsh glare; `14.6:1` with `--kg-ink`. |
+| `--kg-surface` | `#FFFFFF` | Primary elevated passbook card & dialog surface | `15.82:1` with `--kg-ink`. |
+| `--kg-surface-muted` / `--kg-surface-inset` | `#EEF2F8` / `#F8FAFD` | Input wells, equation strips, subtle balance rows | Preserves clean visual separation without gray muddiness. |
+| `--kg-border` / `--kg-border-strong` | `#DCE4F0` / `#7A889E` | Card hairlines (`#DCE4F0`) & active control borders (`#7A889E`) | `--kg-border-strong` measures `3.59:1` on white (`>= 3.0:1` UI boundary). |
+| `--kg-ink` / `--kg-ink-muted` | `#142338` / `#536176` | Midnight slate primary ink (`15.82:1`) & secondary metadata (`6.29:1`) | Exceeds `>= 4.5:1` across white and `--kg-bg`. |
+| `--kg-primary` / `--kg-primary-strong` | `#2457C5` / `#1D46A3` | Accessible cobalt primary CTA (`Speak`, `Start`, active highlight) | `#FFFFFF` on `--kg-primary`: `6.47:1`; hover `--kg-primary-strong`: `8.55:1`. |
+| `--kg-primary-soft` / `--kg-primary-soft-ink` | `#EAF1FD` / `#1E4AA8` | Active nav indicator, equation strip, active batch border/tint | Paired with cobalt accent border & icon. |
+| `--kg-on-primary` | `#FFFFFF` | Text & icons inside cobalt primary buttons & login cover | Paired against `--kg-primary` / `#0E1A2B`–`#2457C5`. |
+| `--kg-accepted-bg` / `--kg-accepted-ink` / `--kg-accepted-border` | `#EFF8F0` / `#166534` / `#2E7D4F` | `Accepted` piece bucket & verified earnings pill (`6.57:1`) | Paired with check icon + text label (`"Accepted"` / `"Confirmed"`). |
+| `--kg-caution-bg` / `--kg-caution-ink` / `--kg-caution-border` | `#FFF5DF` / `#92400E` / `#B45309` | `Correction / Rework`, `Pending offline queue`, sample warnings (`6.54:1`) | Paired with dashed border + icon + plain-language label. |
+| `--kg-danger-bg` / `--kg-danger-ink` / `--kg-danger-border` | `#FEF2F2` / `#9F1239` / `#DC2626` | `Unaccounted`, validation/save errors, Delete confirmation (`7.21:1`) | Paired with alert icon + non-accusatory wording. |
+| `--kg-focus-ring` | `#2457C5` *(with `--kg-primary-glow` halo)* | Keyboard `:focus-visible` `3px` outline + offset | Clear focus ring on all interactive controls; unobscured by chrome. |
 
-### 6.2 Contrast Verification Gate (Pending)
+### 6.2 Dark Mode Policy
 
-Before removing the **PROVISIONAL** label in Phase 3/6:
-1. Measure every text token against its actual surface (`--kg-bg-canvas`, `--kg-bg-surface`, `--kg-bg-conditional`, status fills, primary button fill) for `>= 4.5:1` normal text and `>= 3:1` large text (`>= 24px` or `>= 18.66px` bold).
-2. Measure interactive control borders, active state indicators, icons carrying meaning, and `:focus-visible` outlines for `>= 3:1`.
-3. Verify visual legibility on real mobile/budget display conditions where available, not solely on high-gamut desktop monitors.
-
-### 6.3 Dark Mode Policy
-
-- **Dark Mode is DEFERRED.** Per Master Handoff §8.2, dark mode must **not** be implemented in Phases 1–3 until the primary warm-light palette and all semantic status pairs have passed measured contrast verification. Never ship an unverified auto-inverted dark theme that breaks amber/muted-red/teal legibility.
+- **Dark Mode is DEFERRED** to protect daylight passbook readability under uneven indoor/home lighting and keep contrast guarantees scoped cleanly to the verified Cobalt & Porcelain light theme.
 
 ---
 

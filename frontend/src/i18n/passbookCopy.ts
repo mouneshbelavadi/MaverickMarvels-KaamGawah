@@ -445,9 +445,22 @@ const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     emptyHeading: "ఇంకా పని బ్యాచ్‌లు లేవు",
     emptyDescription: "వాయిస్ లేదా క్రింది బటన్ ద్వారా మీ మొదటి పని బ్యాచ్‌ను ప్రారంభించండి.",
     createBatchCta: "కొత్త బ్యాచ్ ప్రారంభించండి",
+    actions: {
+      inspectBatch: "పని చూడండి",
+    },
   },
   earnings: {
     pageHeading: "సంపాదన మరియు ఖర్చులు",
+    zone1Confirmed: {
+      heading: "నిర్ధారించిన సంపాదన & చెల్లింపులు",
+    },
+    zone2CostsNet: {
+      heading: "ఖర్చులు & నికర ఆదాయం",
+    },
+    zone3Conditional: {
+      heading: "షరతులతో కూడిన విలువలు (నిర్ధారించబడనివి)",
+    },
+    activeOrdersBreakdownLink: "వర్క్ పాస్‌బుక్‌లో బ్యాచ్ వివరాలు చూడండి",
   },
 };
 
@@ -560,9 +573,22 @@ const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     emptyHeading: "ಇನ್ನೂ ಯಾವುದೇ ಕೆಲಸದ ಬ್ಯಾಚ್‌ಗಳಿಲ್ಲ",
     emptyDescription: "ಧ್ವನಿ ಅಥವಾ ಕೆಳಗಿನ ಬಟನ್ ಬಳಸಿ ನಿಮ್ಮ ಮೊದಲ ಕೆಲಸದ ಬ್ಯಾಚ್ ಆರಂಭಿಸಿ.",
     createBatchCta: "ಹೊಸ ಬ್ಯಾಚ್ ಪ್ರಾರಂಭಿಸಿ",
+    actions: {
+      inspectBatch: "ಕೆಲಸ ನೋಡಿ",
+    },
   },
   earnings: {
     pageHeading: "ಗಳಿಕೆ ಮತ್ತು ವೆಚ್ಚಗಳು",
+    zone1Confirmed: {
+      heading: "ದೃಢಪಡಿಸಿದ ಗಳಿಕೆ ಮತ್ತು ಪಾವತಿ",
+    },
+    zone2CostsNet: {
+      heading: "ವೆಚ್ಚಗಳು ಮತ್ತು ನಿವ್ವಳ ಆದಾಯ",
+    },
+    zone3Conditional: {
+      heading: "ಷರತ್ತುಬದ್ಧ ಮೌಲ್ಯಗಳು (ದೃಢಪಡದ)",
+    },
+    activeOrdersBreakdownLink: "ಕೆಲಸದ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿ ವಿವರ ನೋಡಿ",
   },
 };
 
@@ -675,9 +701,22 @@ const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     emptyHeading: "ഇതുവരെ വർക്ക് ബാച്ചുകളൊന്നുമില്ല",
     emptyDescription: "ശബ്ദം വഴിയോ താഴെയുള്ള ബട്ടൺ വഴിയോ ആദ്യ ബാച്ച് ആരംഭിക്കുക.",
     createBatchCta: "പുതിയ ബാച്ച് തുടങ്ങുക",
+    actions: {
+      inspectBatch: "ജോലി കാണുക",
+    },
   },
   earnings: {
     pageHeading: "വരുമാനവും ചെലവുകളും",
+    zone1Confirmed: {
+      heading: "സ്ഥിരീകരിച്ച വരുമാനവും പണവും",
+    },
+    zone2CostsNet: {
+      heading: "ചെലവുകളും യഥാർത്ഥ വരുമാനവും",
+    },
+    zone3Conditional: {
+      heading: "ഉറപ്പിക്കാത്ത തുകകൾ",
+    },
+    activeOrdersBreakdownLink: "വർക്ക് പാസ്ബുക്കിൽ ബാച്ച് വിവരങ്ങൾ കാണുക",
   },
 };
 
@@ -748,7 +787,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       heroMicDisabledNotice:
         "Use the browser microphone or type/paste spoken phrases above, or enter work batches anytime through touch controls and the labeled sample inputs below.",
       heroMicButtonLabel: "Use touch entry",
-      quickActionsHeading: "Quick touch entry",
+      quickActionsHeading: "Quick shortcuts",
       quickActions: {
         newOrder: "New Work Batch",
         progressExpense: "Progress + Expense",
@@ -756,7 +795,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         payment: "Payment / Refund",
         expenseTimeNote: "Expense / Time / Note",
       },
-      activeBatchSummaryCta: "Inspect active batch",
+      activeBatchSummaryCta: "View active batch",
       createFirstBatch: "Create your first work batch",
       loadDemoBatchLabel: "Load synthetic Lakshmi sample",
       demoConfirmPrompt:
@@ -1006,7 +1045,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         sharePreviewReceipt: "Share Preview Receipt",
         deleteBatch: "Delete Batch",
         setActive: "Set Active",
-        inspectBatch: "Inspect",
+        inspectBatch: "View work",
         newBatch: "New Work Batch",
       },
       eventHistory: {
@@ -1040,16 +1079,16 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         applyRange: "Apply range",
       },
       zone1Confirmed: {
-        heading: "Zone 1 · Confirmed Passbook Totals",
+        heading: "Confirmed earnings and payments",
         badge: "Confirmed",
-        rule: "Period flow reflects acceptance & payment dates in IST; Outstanding & Advance/Credit show current standing across orders.",
+        rule: "Period flow reflects acceptance & payment dates in IST; Outstanding & Advance/Credit show current standing across batches.",
         acceptedEarned: "Accepted Earned",
         received: "Received",
         outstanding: "Outstanding",
         advanceCredit: "Advance / Credit",
       },
       zone2CostsNet: {
-        heading: "Zone 2 · Material Costs & Net",
+        heading: "Expenses and net income",
         expenses: "Expenses",
         expensesRuleNote:
           "Expenses reduce your Net Earned and Net Cash, never the contractor's unpaid balance.",
@@ -1060,7 +1099,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         minutesRecordedPrefix: "Based on recorded work time:",
       },
       zone3Conditional: {
-        heading: "Zone 3 · Conditional Values",
+        heading: "Conditional values (not confirmed payable)",
         badge: "Conditional — Not Confirmed Income",
         explanation:
           "Potential values depend on future acceptance or clarification and are never summed into Confirmed Earned or Outstanding.",
@@ -1068,7 +1107,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         reworkConditionalPotential: "Rework Conditional Potential",
         unaccountedPotential: "Unaccounted Potential",
       },
-      activeOrdersBreakdownLink: "Inspect per-batch breakdown in Work Passbook",
+      activeOrdersBreakdownLink: "View per-batch breakdown in Work Passbook",
     },
     settings: {
       syntheticDemoCard: {
@@ -1421,7 +1460,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         sharePreviewReceipt: "रसीद प्रीव्यू शेयर करें",
         deleteBatch: "बैच हटाएँ",
         setActive: "सक्रिय बनाएँ",
-        inspectBatch: "विवरण देखें",
+        inspectBatch: "काम देखें",
         newBatch: "नया काम बैच",
       },
       eventHistory: {
@@ -1455,7 +1494,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         applyRange: "अवधि लागू करें",
       },
       zone1Confirmed: {
-        heading: "भाग 1 · पक्का पासबुक हिसाब",
+        heading: "पक्की कमाई और भुगतान",
         badge: "पक्का",
         rule: "अवधि की रकम IST स्वीकृति व भुगतान तारीख से दिखती है; बाकी व एडवांस/क्रेडिट सभी बैचों का वर्तमान शेष दिखाते हैं।",
         acceptedEarned: "स्वीकृत कमाई",
@@ -1464,7 +1503,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         advanceCredit: "एडवांस / क्रेडिट",
       },
       zone2CostsNet: {
-        heading: "भाग 2 · खर्च और शुद्ध हिसाब",
+        heading: "खर्च और शुद्ध कमाई",
         expenses: "खर्च (धागा/सामान)",
         expensesRuleNote:
           "खर्च आपकी शुद्ध कमाई और शुद्ध नकद घटाता है, ठेकेदार के बकाया को नहीं।",
@@ -1475,7 +1514,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         minutesRecordedPrefix: "दर्ज समय के आधार पर:",
       },
       zone3Conditional: {
-        heading: "भाग 3 · संभावित मूल्य",
+        heading: "शर्ती मूल्य (पक्की कमाई नहीं)",
         badge: "सशर्त — पक्की कमाई नहीं",
         explanation:
           "यह रकम भविष्य की स्वीकृति या मिलान पर निर्भर है और पक्की कमाई या बकाया में कभी नहीं जोड़ी जाती।",
@@ -1837,7 +1876,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         sharePreviewReceipt: "ரசீது முன்னோட்டத்தைப் பகிர்",
         deleteBatch: "தொகுப்பை நீக்கு",
         setActive: "செயலில் வை",
-        inspectBatch: "ஆய்வு செய்",
+        inspectBatch: "வேலைப் பார்",
         newBatch: "புதிய வேலைத் தொகுப்பு",
       },
       eventHistory: {
@@ -1871,7 +1910,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         applyRange: "காலத்தைப் பொருத்து",
       },
       zone1Confirmed: {
-        heading: "பகுதி 1 · உறுதியான பாஸ்புக் தொகைகள்",
+        heading: "உறுதியான வருமானம் & பணம்",
         badge: "உறுதியானது",
         rule: "காலத் தொகை IST ஏற்பு & பணத் தேதிகளைப் பொறுத்தது; நிலுவை மற்றும் முன்பணம்/கடன் தற்போதைய மொத்த நிலையைக் காட்டும்.",
         acceptedEarned: "ஏற்கப்பட்ட வருமானம்",
@@ -1880,7 +1919,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         advanceCredit: "முன்பணம் / கடன் வரவு",
       },
       zone2CostsNet: {
-        heading: "பகுதி 2 · செலவுகள் & நிகர தொகை",
+        heading: "செலவுகள் & நிகர வருமானம்",
         expenses: "செலவுகள்",
         expensesRuleNote:
           "செலவுகள் உங்கள் நிகர வருமானத்தையும் நிகர ரொக்கத்தையும் மட்டுமே குறைக்கும்; ஒப்பந்ததாரர் நிலுவையைக் குறைக்காது.",
@@ -1891,7 +1930,7 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         minutesRecordedPrefix: "பதிவான நேரத்தின் அடிப்படையில்:",
       },
       zone3Conditional: {
-        heading: "பகுதி 3 · நிபந்தனை மதிப்புகள்",
+        heading: "நிபந்தனை மதிப்புகள் (உறுதியானதல்ல)",
         badge: "நிபந்தனை — உறுதியான வருமானம் அல்ல",
         explanation:
           "இவை எதிர்கால ஏற்பு அல்லது தெளிவுபடுத்தலைப் பொறுத்தவை; உறுதியான வருமானம் அல்லது நிலுவையுடன் சேர்க்கப்படாது.",

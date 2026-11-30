@@ -12,6 +12,7 @@ import {
   CheckCircleIcon,
   LanguageIcon,
   SettingsIcon,
+  ShieldIcon,
   VolumeIcon,
 } from "../components/Icons";
 import { StatusBanner } from "../components/StatusBanner";
@@ -42,6 +43,45 @@ export interface SettingsScreenProps {
 
 const WORK_PRESETS = ["stitching", "hemming", "packing", "beading"] as const;
 
+interface SettingsLocalSectionCopy {
+  privacyRecordsHeading: string;
+  accountHeading: string;
+  dangerZoneLabel: string;
+}
+
+const SETTINGS_SECTION_COPY: Record<SupportedLocale, SettingsLocalSectionCopy> = {
+  "en-IN": {
+    privacyRecordsHeading: "Privacy & Local Records",
+    accountHeading: "Account",
+    dangerZoneLabel: "Delete test or personal data",
+  },
+  "hi-IN": {
+    privacyRecordsHeading: "गोपनीयता और स्थानीय रिकॉर्ड",
+    accountHeading: "खाता (Account)",
+    dangerZoneLabel: "टेस्ट या निजी डेटा हटाएँ",
+  },
+  "ta-IN": {
+    privacyRecordsHeading: "தனியுரிமை & உள்ளூர் பதிவுகள்",
+    accountHeading: "கணக்கு (Account)",
+    dangerZoneLabel: "சோதனை அல்லது தனிப்பட்ட தரவை நீக்கு",
+  },
+  "te-IN": {
+    privacyRecordsHeading: "గోప్యత & స్థానిక రికార్డులు",
+    accountHeading: "ఖాతా (Account)",
+    dangerZoneLabel: "డేటా తొలగించండి",
+  },
+  "kn-IN": {
+    privacyRecordsHeading: "ಗೌಪ್ಯತೆ ಮತ್ತು ಸ್ಥಳೀಯ ದಾಖಲೆಗಳು",
+    accountHeading: "ಖಾತೆ (Account)",
+    dangerZoneLabel: "ಡೇಟಾ ಅಳಿಸಿ",
+  },
+  "ml-IN": {
+    privacyRecordsHeading: "സ്വകാര്യതയും പ്രാദേശിക രേഖകളും",
+    accountHeading: "അക്കൗണ്ട് (Account)",
+    dangerZoneLabel: "ഡാറ്റ മായ്ക്കുക",
+  },
+};
+
 export function SettingsScreen({
   locale,
   onLocaleChange,
@@ -55,6 +95,7 @@ export function SettingsScreen({
   const profileHeadingId = useId();
   const langHeadingId = useId();
   const dataHeadingId = useId();
+  const accountHeadingId = useId();
 
   const strings = getStrings(locale);
   const passbookCopy = getPassbookCopy(locale);
@@ -62,6 +103,7 @@ export function SettingsScreen({
   const simple = authChat.simpleSettings;
   const loginCopy = authChat.login;
   const chatCopy = authChat.chat;
+  const sectionCopy = SETTINGS_SECTION_COPY[locale];
 
   const [prefWorkType, setPrefWorkType] = useState<string>(
     workerProfile?.default_work_type || "stitching",
@@ -170,21 +212,17 @@ export function SettingsScreen({
   return (
     <div className="kg-section">
       <div className="kg-section-header">
-        <h1 id={pageHeadingId}>
-          {strings.nav.tabs.settings}
-        </h1>
-        {workerProfile ? (
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            onClick={() => void onLogout()}
-          >
-            <span>{simple.signOutBtn}</span>
-          </button>
-        ) : null}
+        <h1 id={pageHeadingId}>{strings.nav.tabs.settings}</h1>
+        <button
+          type="button"
+          className="kg-btn kg-btn--secondary"
+          onClick={() => navigateTo(ROUTE_PATHS.speak)}
+        >
+          <span>{passbookCopy.common.backToPassbook}</span>
+        </button>
       </div>
 
-      {/* 1. Simple Language Selector (6 Native Indian Languages) */}
+      {/* 1. Language & Voice Help */}
       <section className="kg-card" aria-labelledby={langHeadingId}>
         <div className="kg-section-header">
           <h2 id={langHeadingId}>{strings.languageSwitcher.label}</h2>
@@ -208,9 +246,36 @@ export function SettingsScreen({
             );
           })}
         </div>
+
+        <div
+          style={{
+            borderTop: "1px solid var(--kg-border)",
+            paddingTop: "var(--kg-space-3)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--kg-space-2)",
+          }}
+        >
+          <p className="kg-field-label">{simple.helpHeading}</p>
+          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+            {chatCopy.spokenAppHelp}
+          </p>
+          <div className="kg-action-group">
+            <button
+              type="button"
+              className="kg-btn kg-btn--secondary"
+              onClick={handleHearHelp}
+            >
+              <VolumeIcon size={20} />
+              <span>
+                {isSpeakingGuide ? loginCopy.stopInstructionsBtn : chatCopy.hearAppHelpBtn}
+              </span>
+            </button>
+          </div>
+        </div>
       </section>
 
-      {/* 2. Profile & Saved Work Defaults (Powers "You mentioned X; may I confirm Y?") */}
+      {/* 2. Your Profile & Work Defaults */}
       {workerProfile ? (
         <section className="kg-card kg-card--confirmed" aria-labelledby={profileHeadingId}>
           <div className="kg-section-header">
@@ -304,34 +369,11 @@ export function SettingsScreen({
         </section>
       ) : null}
 
-      {/* 3. Simple Spoken Voice Guide */}
-      <section className="kg-card">
-        <div className="kg-section-header">
-          <h2>{simple.helpHeading}</h2>
-          <VolumeIcon size={20} />
-        </div>
-        <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-          {chatCopy.spokenAppHelp}
-        </p>
-        <div className="kg-action-group">
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            onClick={handleHearHelp}
-          >
-            <VolumeIcon size={20} />
-            <span>
-              {isSpeakingGuide ? loginCopy.stopInstructionsBtn : chatCopy.hearAppHelpBtn}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      {/* 4. Clean Sample / Clear Test Data Controls */}
+      {/* 3. Privacy & Local Records */}
       <section className="kg-card" aria-labelledby={dataHeadingId}>
         <div className="kg-section-header">
-          <h2 id={dataHeadingId}>{simple.dataHeading}</h2>
-          <SettingsIcon size={20} />
+          <h2 id={dataHeadingId}>{sectionCopy.privacyRecordsHeading}</h2>
+          <ShieldIcon size={20} />
         </div>
         <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
           {simple.dataHint}
@@ -346,23 +388,15 @@ export function SettingsScreen({
           >
             <span>{simple.loadSampleBtn}</span>
           </button>
-          <button
-            type="button"
-            className="kg-btn kg-btn--danger"
-            disabled={isResetting}
-            onClick={() => setPendingResetMode("empty")}
-          >
-            <span>{simple.clearAllBtn}</span>
-          </button>
         </div>
 
-        {pendingResetMode ? (
+        {pendingResetMode === "canonical_demo" ? (
           <div className="kg-card kg-card--caution" role="region">
             <p>{simple.clearAllConfirm}</p>
             <div className="kg-action-group">
               <button
                 type="button"
-                className="kg-btn kg-btn--danger"
+                className="kg-btn kg-btn--primary"
                 disabled={isResetting}
                 onClick={() => void handleConfirmReset()}
               >
@@ -383,20 +417,87 @@ export function SettingsScreen({
         {resetMessage ? (
           <StatusBanner tone="ready" title={resetMessage} locale={locale} role="status" />
         ) : null}
-        {resetError ? (
+        {resetError && pendingResetMode !== "empty" ? (
           <StatusBanner tone="warning" title={resetError.message} locale={locale} role="alert" />
         ) : null}
       </section>
 
-      <div className="kg-action-group">
-        <button
-          type="button"
-          className="kg-btn kg-btn--secondary"
-          onClick={() => navigateTo(ROUTE_PATHS.speak)}
+      {/* 4. Account & Danger Zone */}
+      <section className="kg-card" aria-labelledby={accountHeadingId}>
+        <div className="kg-section-header">
+          <h2 id={accountHeadingId}>{sectionCopy.accountHeading}</h2>
+          <SettingsIcon size={20} />
+        </div>
+
+        {workerProfile ? (
+          <div className="kg-summary-row">
+            <div className="kg-summary-row-label">
+              <span className="kg-field-hint">{simple.signedInAsLabel}: </span>
+              <strong>{workerProfile.name}</strong>
+              {workerProfile.phone ? (
+                <span className="kg-field-hint kg-num"> · {workerProfile.phone}</span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="kg-btn kg-btn--secondary"
+              onClick={() => void onLogout()}
+            >
+              <span>{simple.switchAccountBtn}</span>
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          style={{
+            borderTop: "1px solid var(--kg-border)",
+            paddingTop: "var(--kg-space-3)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--kg-space-2)",
+          }}
         >
-          <span>{passbookCopy.common.backToPassbook}</span>
-        </button>
-      </div>
+          <p className="kg-field-label">{sectionCopy.dangerZoneLabel}</p>
+          <div className="kg-action-group">
+            <button
+              type="button"
+              className="kg-btn kg-btn--danger"
+              disabled={isResetting}
+              onClick={() => setPendingResetMode("empty")}
+            >
+              <span>{simple.clearAllBtn}</span>
+            </button>
+          </div>
+
+          {pendingResetMode === "empty" ? (
+            <div className="kg-card kg-card--caution" role="region">
+              <p>{simple.clearAllConfirm}</p>
+              <div className="kg-action-group">
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--danger"
+                  disabled={isResetting}
+                  onClick={() => void handleConfirmReset()}
+                >
+                  <span>{passbookCopy.common.confirmSave}</span>
+                </button>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--secondary"
+                  disabled={isResetting}
+                  onClick={() => setPendingResetMode(null)}
+                >
+                  <span>{passbookCopy.common.cancel}</span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {resetError && pendingResetMode === "empty" ? (
+            <StatusBanner tone="warning" title={resetError.message} locale={locale} role="alert" />
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

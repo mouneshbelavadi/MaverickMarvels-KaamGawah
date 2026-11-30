@@ -7,7 +7,7 @@
  * - Cleans prior shell caches on activate.
  */
 
-const SHELL_CACHE_NAME = "kaamgawah-shell-v2";
+const SHELL_CACHE_NAME = "kaamgawah-shell-v3";
 const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/favicon.ico"];
 
 self.addEventListener("install", (event) => {
