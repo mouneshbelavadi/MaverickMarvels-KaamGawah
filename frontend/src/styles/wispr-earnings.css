@@ -1,0 +1,752 @@
+/*
+ * KaamGawah — Bolti Passbook: Earnings & Expenses (Wispr Flow Design System)
+ *
+ * Scoped cleanly to EarningsScreen (.kg-earnings-screen) plus Earnings-unique
+ * selectors (.kg-period-bar, .kg-period-btn, .kg-equation-strip, .kg-standing-callout,
+ * .kg-earnings-secondary-grid) so shared Work/Speak/Settings screens remain isolated.
+ *
+ * Palette & Typography:
+ * - Warm paper canvas (#FCFCFB), stone surfaces (#F5F4F0), crisp white cards (#FFFFFF)
+ * - Hairline borders (#E3E0D9) and dashed conditional boundaries (#D5D1C8)
+ * - Obsidian ink (#1A1A1A), warm secondary ink (#55534E), deep forest teal (#034F46)
+ * - Instrument Serif display heading (30px desktop / 26px mobile, weight 400)
+ * - Inter tabular-nums financial figures (32px desktop / 28px mobile)
+ * - Zero raw blue hex values; responsive from 320px to 1920px and up to 200% text zoom
+ */
+
+.kg-earnings-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap, 24px);
+  min-width: 0;
+  width: 100%;
+  font-family: var(--font-primary);
+  color: var(--text-primary, #1A1A1A);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Page Header                                                                */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.kg-earnings-screen h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading, 30px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.kg-earnings-screen h2 {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: var(--font-size-section, 20px);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-money,
+.kg-earnings-screen .kg-num {
+  font-family: var(--font-primary);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+.kg-earnings-screen .kg-field-hint {
+  font-family: var(--font-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary, #55534E);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Buttons & Semantic Pills (Obsidian / Warm Stone / Teal / Sage / Amber)     */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-screen .kg-btn {
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: var(--button-height, 44px);
+  border-radius: var(--radius-button, 8px);
+  padding: 10px 18px;
+  box-shadow: none;
+  transition:
+    background-color var(--transition, 180ms ease-out),
+    border-color var(--transition, 180ms ease-out),
+    color var(--transition, 180ms ease-out);
+}
+
+.kg-earnings-screen .kg-btn--primary {
+  background-color: var(--primary, #1A1A1A);
+  color: var(--primary-text, #FFFFFF);
+  border: 1px solid var(--primary, #1A1A1A);
+  box-shadow: none;
+}
+
+.kg-earnings-screen .kg-btn--secondary {
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  box-shadow: none;
+}
+
+.kg-earnings-screen .kg-btn--danger {
+  background-color: var(--danger-bg, #FEECEB);
+  color: var(--danger, #B42318);
+  border: 1px solid #D9655C;
+  box-shadow: none;
+}
+
+.kg-earnings-screen .kg-btn:disabled,
+.kg-earnings-screen .kg-btn[aria-disabled="true"] {
+  background-color: var(--card, #F5F4F0);
+  color: var(--text-muted, #706E68);
+  border-color: var(--border, #E3E0D9);
+  box-shadow: none;
+}
+
+.kg-earnings-screen .kg-btn:focus-visible,
+.kg-period-btn:focus-visible,
+.kg-earnings-screen .kg-input:focus-visible {
+  outline: 2px solid var(--voice-primary, #034F46);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--teal-pale, #CEEDEA);
+}
+
+@media (hover: hover) {
+  .kg-earnings-screen .kg-btn--primary:hover:not(:disabled) {
+    background-color: var(--primary-hover, #333333);
+    border-color: var(--primary-hover, #333333);
+  }
+
+  .kg-earnings-screen .kg-btn--secondary:hover:not(:disabled) {
+    background-color: var(--hover, #EEEBE3);
+    border-color: #C9C4BA;
+  }
+
+  .kg-earnings-screen .kg-btn--danger:hover:not(:disabled) {
+    background-color: var(--danger, #B42318);
+    color: var(--primary-text, #FFFFFF);
+    border-color: var(--danger, #B42318);
+  }
+}
+
+.kg-earnings-screen .kg-pill {
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill, 999px);
+}
+
+.kg-earnings-screen .kg-pill--confirmed {
+  background-color: var(--success-bg, #E8F3E9);
+  color: var(--success, #166534);
+  border: 1px solid #A9D4B2;
+}
+
+.kg-earnings-screen .kg-pill--info {
+  background-color: var(--card, #F5F4F0);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+}
+
+.kg-earnings-screen .kg-pill--conditional {
+  background-color: var(--warning-bg, #FFF1DD);
+  color: var(--warning, #925400);
+  border: 1px dashed #D98A2B;
+}
+
+.kg-earnings-screen .kg-pill--neutral {
+  background-color: var(--lavender-soft, #FAF1FF);
+  color: #4A325C;
+  border: 1px solid #DEC9EC;
+}
+
+.kg-earnings-screen .kg-pill--danger {
+  background-color: var(--danger-bg, #FEECEB);
+  color: var(--danger, #B42318);
+  border: 1px solid #D9655C;
+}
+
+/* -------------------------------------------------------------------------- */
+/* IST Period Selector Bar Card                                               */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-screen .kg-earnings-period-card {
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  padding: 16px 20px;
+  box-shadow: none;
+  gap: 12px;
+}
+
+.kg-period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kg-period-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: var(--button-height, 44px);
+  min-width: 44px;
+  padding: 8px 16px;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--text-primary, #1A1A1A);
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-pill, 999px);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--transition, 180ms ease-out),
+    color var(--transition, 180ms ease-out),
+    border-color var(--transition, 180ms ease-out);
+}
+
+.kg-period-btn[aria-pressed="true"] {
+  background-color: var(--primary, #1A1A1A);
+  color: var(--primary-text, #FFFFFF);
+  border-color: var(--primary, #1A1A1A);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .kg-period-btn:hover:not(:disabled):not([aria-pressed="true"]) {
+    background-color: var(--hover, #EEEBE3);
+    border-color: #C9C4BA;
+  }
+}
+
+.kg-earnings-custom-form {
+  padding-top: 14px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border, #E3E0D9);
+  gap: 12px;
+}
+
+.kg-earnings-screen .kg-field-label {
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-earnings-screen .kg-input {
+  min-height: var(--button-height, 44px);
+  font-family: var(--font-primary);
+  font-size: 16px;
+  color: var(--text-primary, #1A1A1A);
+  background-color: var(--surface, #FFFFFF);
+  border: 1.5px solid #8D8980;
+  border-radius: var(--radius-input, 8px);
+}
+
+.kg-earnings-screen .kg-input:focus-visible {
+  border-color: var(--voice-primary, #034F46);
+}
+
+.kg-earnings-screen .kg-input[aria-invalid="true"] {
+  border-color: #D9655C;
+  background-color: var(--danger-bg, #FEECEB);
+}
+
+.kg-earnings-screen .kg-field-error {
+  color: var(--danger, #B42318);
+}
+
+.kg-earnings-custom-actions {
+  justify-content: flex-end;
+  align-self: end;
+}
+
+.kg-earnings-custom-error {
+  grid-column: 1 / -1;
+}
+
+.kg-earnings-period-meta {
+  margin: 0;
+  color: var(--text-secondary, #55534E);
+}
+
+.kg-earnings-period-meta strong {
+  color: var(--text-primary, #1A1A1A);
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Loading & Error States                                                     */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-screen .kg-earnings-skeleton {
+  padding: 18px 20px;
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  color: var(--text-secondary, #55534E);
+}
+
+.kg-earnings-screen .kg-banner--danger {
+  background-color: var(--danger-bg, #FEECEB);
+  color: var(--danger, #B42318);
+  border: 1px solid #D9655C;
+  border-radius: var(--radius-card, 12px);
+}
+
+.kg-earnings-screen .kg-earnings-error-meta {
+  color: var(--text-primary, #1A1A1A);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Zone 1: Confirmed Balances Card                                            */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-screen .kg-zone-confirmed {
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  padding: var(--card-padding, 24px);
+  box-shadow:
+    0 1px 2px rgba(26, 26, 26, 0.03),
+    0 6px 20px rgba(26, 26, 26, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.kg-earnings-zone-rule {
+  margin: 0;
+}
+
+.kg-equation-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: 10px;
+  color: var(--text-secondary, #55534E);
+  font-family: var(--font-primary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.kg-equation-strip strong {
+  color: var(--text-primary, #1A1A1A);
+  font-weight: 600;
+}
+
+.kg-equation-op {
+  font-weight: 700;
+  color: var(--voice-primary, #034F46);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.kg-earnings-screen .kg-zone-confirmed .kg-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #E3E0D9);
+  background-color: var(--background, #FCFCFB);
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-metric-label {
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-secondary, #55534E);
+  overflow-wrap: break-word;
+}
+
+.kg-earnings-screen .kg-zone-confirmed .kg-metric-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-financial, 32px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #1A1A1A);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Deep Forest Teal Emphasis Tile (Outstanding) */
+.kg-earnings-screen .kg-metric-tile--emphasis {
+  background: linear-gradient(155deg, var(--teal-pale, #CEEDEA) 0%, var(--success-bg, #E8F3E9) 100%);
+  border: 1.5px solid #9AC7C0;
+}
+
+.kg-earnings-screen .kg-metric-tile--emphasis .kg-metric-label {
+  color: var(--voice-primary, #034F46);
+}
+
+.kg-earnings-screen .kg-zone-confirmed .kg-metric-tile--emphasis .kg-metric-value {
+  color: var(--voice-primary, #034F46);
+}
+
+.kg-earnings-screen .kg-metric-tile--emphasis .kg-field-hint {
+  color: #1F3B37;
+}
+
+.kg-earnings-screen .kg-metric-tile--emphasis .kg-field-hint strong {
+  color: var(--voice-primary, #034F46);
+}
+
+/* Period-Filtered Standing Callout (All-time Outstanding outside filter) */
+.kg-standing-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: linear-gradient(155deg, var(--teal-pale, #CEEDEA) 0%, var(--success-bg, #E8F3E9) 100%);
+  border: 1.5px solid #9AC7C0;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.kg-standing-callout .kg-metric-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--voice-primary, #034F46);
+}
+
+.kg-standing-callout .kg-metric-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-financial, 32px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--voice-primary, #034F46);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.kg-standing-callout .kg-field-hint {
+  margin-top: 6px;
+  color: #1F3B37;
+}
+
+.kg-earnings-callout-secondary-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-section, 20px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary, #1A1A1A);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* Speech Readback Bar inside Zone 1 */
+.kg-earnings-screen .kg-zone-confirmed .kg-tts-controls {
+  padding-top: 14px;
+  border-top: 1px solid var(--border, #E3E0D9);
+  gap: 10px;
+}
+
+.kg-earnings-screen .kg-zone-confirmed .kg-tts-controls .kg-btn--secondary svg {
+  color: var(--voice-primary, #034F46);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Secondary Two-Column Grid: Zone 2 (Costs & Net) + Zone 3 (Conditional)     */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-secondary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap, 24px);
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .kg-earnings-secondary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* Zone 2: Personal Costs & Net */
+.kg-earnings-screen .kg-zone-costs {
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  padding: var(--card-padding, 24px);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.kg-earnings-costs-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 16px;
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #E3E0D9);
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-summary-row:last-child {
+  border-bottom: 0;
+}
+
+.kg-earnings-screen .kg-summary-row-label {
+  font-family: var(--font-primary);
+  font-size: 15px;
+  color: var(--text-primary, #1A1A1A);
+  flex: 1 1 min(100%, 10rem);
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-summary-row-label strong {
+  font-weight: 600;
+}
+
+.kg-earnings-screen .kg-summary-row-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary, #55534E);
+}
+
+.kg-earnings-row-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-section, 20px);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary, #1A1A1A);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.kg-earnings-hourly-dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.kg-earnings-hourly-unrecorded {
+  font-weight: 600;
+  color: var(--text-secondary, #55534E);
+}
+
+/* Zone 3: Conditional & Potential Values (Distinct Dashed Non-Confirmed Card) */
+.kg-earnings-screen .kg-zone-conditional {
+  background: linear-gradient(180deg, var(--background, #FCFCFB) 0%, var(--card, #F5F4F0) 100%);
+  border: 1.5px dashed #D5D1C8;
+  border-radius: var(--radius-card, 12px);
+  padding: var(--card-padding, 24px);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.kg-earnings-conditional-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kg-earnings-batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background-color: var(--surface, #FFFFFF);
+  border: 1px dashed #D5D1C8;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.kg-earnings-batch-title {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.kg-earnings-screen .kg-zone-conditional .kg-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.kg-earnings-screen .kg-metric-tile--conditional {
+  background-color: var(--background, #FCFCFB);
+  border: 1px dashed #D5D1C8;
+  padding: 12px 14px;
+  gap: 4px;
+}
+
+.kg-earnings-screen .kg-zone-conditional .kg-metric-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-section, 20px);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-secondary, #55534E);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Bottom Navigation Actions                                                  */
+/* -------------------------------------------------------------------------- */
+
+.kg-earnings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive Mobile Refinements (<= 767px / <= 479px / <= 359px)             */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .kg-earnings-screen h1 {
+    font-size: 26px;
+  }
+
+  .kg-earnings-screen h2 {
+    font-size: 18px;
+  }
+
+  .kg-earnings-screen .kg-zone-confirmed .kg-metric-value,
+  .kg-standing-callout .kg-metric-value {
+    font-size: 28px;
+  }
+
+  .kg-earnings-row-value,
+  .kg-earnings-callout-secondary-value,
+  .kg-earnings-screen .kg-zone-conditional .kg-metric-value {
+    font-size: 18px;
+  }
+
+  .kg-earnings-screen .kg-btn,
+  .kg-period-btn,
+  .kg-earnings-screen .kg-input {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 479px) {
+  .kg-earnings-screen .kg-earnings-period-card,
+  .kg-earnings-screen .kg-zone-confirmed,
+  .kg-earnings-screen .kg-zone-costs,
+  .kg-earnings-screen .kg-zone-conditional {
+    padding: 16px;
+  }
+
+  .kg-period-btn {
+    flex: 1 1 auto;
+    padding: 8px 12px;
+  }
+
+  .kg-earnings-hourly-dd {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .kg-earnings-actions > .kg-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 359px) {
+  .kg-earnings-screen .kg-earnings-period-card,
+  .kg-earnings-screen .kg-zone-confirmed,
+  .kg-earnings-screen .kg-zone-costs,
+  .kg-earnings-screen .kg-zone-conditional {
+    padding: 12px;
+  }
+
+  .kg-earnings-costs-list {
+    padding: 4px 12px;
+  }
+
+  .kg-earnings-batch-card {
+    padding: 12px;
+  }
+}

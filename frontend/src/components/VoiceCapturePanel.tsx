@@ -183,6 +183,8 @@ export interface VoiceCapturePanelProps {
   locale: SupportedLocale;
   orders: readonly OrderWithSummary[];
   activeOrder: OrderWithSummary | null;
+  greetingTitle?: string;
+  greetingSubtitle?: string;
   heroTitle?: string;
   heroSubtitle?: string;
   onOpenDraft: (session: DraftSessionInput) => void;
@@ -203,6 +205,13 @@ interface ChatTurn {
   text: string;
 }
 
+interface LastParseRequestSpec {
+  transcript: string;
+  active_order_id: string | null;
+  current_draft: { operations: ConfirmedOperation[] } | null;
+  conversation_context: Record<string, unknown> | null;
+}
+
 /**
  * Focal Speaking Work Journal panel (`VoiceCapturePanel`).
  *
@@ -215,6 +224,8 @@ export function VoiceCapturePanel({
   locale,
   orders,
   activeOrder,
+  greetingTitle,
+  greetingSubtitle,
   heroTitle,
   heroSubtitle,
   onOpenDraft,
@@ -256,6 +267,8 @@ export function VoiceCapturePanel({
   const stopFlushTimerRef = useRef<number | null>(null);
   const confirmInFlightRef = useRef<boolean>(false);
   const recalcInFlightRef = useRef<boolean>(false);
+  const prevLocaleRef = useRef<SupportedLocale>(locale);
+  const lastParseRequestRef = useRef<LastParseRequestSpec | null>(null);
   const sessionRef = useRef<number>(voiceState.sessionId);
   sessionRef.current = voiceState.sessionId;
   const voiceStateRef = useRef(voiceState);
@@ -284,6 +297,192 @@ export function VoiceCapturePanel({
       parseAbortRef.current = null;
       stopAllSpeechSynthesis();
     };
+  }, [locale]);
+
+  async function refreshOpenSessionForLocale(
+    targetLocale: SupportedLocale,
+  ): Promise<void> {
+    const snap = voiceStateRef.current;
+    const reqSpec = lastParseRequestRef.current;
+    const trimmed = (reqSpec?.transcript ?? snap.transcript).trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const targetSessionId = sessionRef.current + 1;
+    sessionRef.current = targetSessionId;
+    dispatch({ type: "SUBMIT_TRANSCRIPT", transcript: trimmed });
+
+    parseAbortRef.current?.abort();
+    const controller = new AbortController();
+    parseAbortRef.current = controller;
+
+    const priorOps = extractConfirmedOps(snap.parseResult?.operations);
+    const hasOpenDraft =
+      priorOps.length > 0 && Boolean(snap.parseResult?.requires_confirmation);
+
+    const effectiveReq: LastParseRequestSpec = reqSpec ?? {
+      transcript: trimmed,
+      active_order_id:
+        snap.parseResult?.resolved_order_id ?? activeOrder?.order.id ?? null,
+      current_draft: hasOpenDraft ? { operations: priorOps } : null,
+      conversation_context: null,
+    };
+    lastParseRequestRef.current = effectiveReq;
+
+    const result = await parseVoiceDraft(
+      {
+        transcript: effectiveReq.transcript,
+        locale: targetLocale,
+        active_order_id: effectiveReq.active_order_id,
+        current_draft: effectiveReq.current_draft,
+        conversation_context: effectiveReq.conversation_context,
+      },
+      controller.signal,
+    );
+
+    if (controller.signal.aborted || sessionRef.current !== targetSessionId) {
+      return;
+    }
+
+    if (!result.ok) {
+      if (result.error.kind === "aborted") {
+        return;
+      }
+      dispatch({
+        type: "VOICE_FAILURE",
+        sessionId: targetSessionId,
+        errorCode: result.error.code,
+        errorMessage:
+          result.error.message ||
+          getStrings(targetLocale).diagnostics.errors.apiFallback,
+      });
+      return;
+    }
+
+    const reparsed = result.data;
+    const replyText =
+      reparsed.clarification_prompt?.text ??
+      reparsed.query_answer?.localized_text.text ??
+      null;
+    const nextHelpText = getAuthAndChatCopy(targetLocale).chat.spokenAppHelp;
+
+    setChatMessages((prev) => {
+      const next = prev.map((turn) =>
+        turn.id.startsWith("help_") ? { ...turn, text: nextHelpText } : turn,
+      );
+      if (!replyText) {
+        return next;
+      }
+      return [
+        ...next,
+        {
+          id: `a_${targetSessionId}_${Date.now()}`,
+          sender: "assistant" as const,
+          text: replyText,
+        },
+      ].slice(-6);
+    });
+
+    if (
+      reparsed.intent === "navigate" ||
+      reparsed.intent === "confirm" ||
+      reparsed.intent === "cancel"
+    ) {
+      lastParseRequestRef.current = null;
+    }
+
+    setSaveErrorBanner(null);
+    dispatch({
+      type: "PARSE_RESOLVED",
+      sessionId: targetSessionId,
+      response: reparsed,
+    });
+  }
+
+  // React to live UI locale switches without triggering on initial mount.
+  useEffect(() => {
+    if (prevLocaleRef.current === locale) {
+      return;
+    }
+    prevLocaleRef.current = locale;
+    setSaveErrorBanner(null);
+    stopAllSpeechSynthesis();
+    dispatch({ type: "SET_SPOKEN_NOTICE", notice: null });
+
+    const snap = voiceStateRef.current;
+    if (confirmInFlightRef.current || snap.status === "saving") {
+      return;
+    }
+
+    if (
+      snap.status === "listening" ||
+      snap.status === "requesting_permission"
+    ) {
+      stopMicCaptureOnly();
+      sessionRef.current = snap.sessionId + 1;
+      dispatch({ type: "PAUSE_MIC_FOR_SPEECH" });
+    }
+
+    const nextHelpText = getAuthAndChatCopy(locale).chat.spokenAppHelp;
+    const openIntent = snap.parseResult?.intent;
+    const isVoiceLanguageSwitchNav =
+      openIntent === "navigate" && snap.parseResult?.target_locale === locale;
+
+    if (isVoiceLanguageSwitchNav) {
+      setChatMessages((prev) =>
+        prev.map((turn) =>
+          turn.id.startsWith("help_") ? { ...turn, text: nextHelpText } : turn,
+        ),
+      );
+      return;
+    }
+
+    const reqSpec = lastParseRequestRef.current;
+    const trimmedTranscript = (reqSpec?.transcript ?? snap.transcript).trim();
+    const hasOpenUnconfirmedSession =
+      Boolean(trimmedTranscript) &&
+      (Boolean(snap.parseResult) || snap.status === "processing") &&
+      openIntent !== "confirm" &&
+      openIntent !== "cancel" &&
+      openIntent !== "navigate" &&
+      openIntent !== "unsupported" &&
+      snap.workflowStage !== "saved" &&
+      snap.workflowStage !== "saving" &&
+      snap.workflowStage !== "confirmed";
+
+    if (hasOpenUnconfirmedSession) {
+      setChatMessages((prev) => {
+        const helpTurns = prev
+          .filter((turn) => turn.id.startsWith("help_"))
+          .map((turn) => ({ ...turn, text: nextHelpText }));
+        const lastUserTurn = [...prev]
+          .reverse()
+          .find((turn) => turn.sender === "user");
+        const nextTurns = [...helpTurns];
+        if (lastUserTurn) {
+          nextTurns.push(lastUserTurn);
+        }
+        return nextTurns.slice(-6);
+      });
+      void refreshOpenSessionForLocale(locale);
+      return;
+    }
+
+    lastParseRequestRef.current = null;
+    setChatMessages((prev) =>
+      prev
+        .filter((turn) => turn.id.startsWith("help_"))
+        .map((turn) => ({ ...turn, text: nextHelpText })),
+    );
+    if (
+      snap.status === "error_recovery" ||
+      openIntent === "unsupported" ||
+      openIntent === "navigate"
+    ) {
+      sessionRef.current = voiceStateRef.current.sessionId + 1;
+      dispatch({ type: "CANCEL_TO_IDLE" });
+    }
   }, [locale]);
 
   function stopMicCaptureOnly(): void {
@@ -325,15 +524,19 @@ export function VoiceCapturePanel({
       transcript: origTranscript,
     });
     try {
-      const result = await parseVoiceDraft({
+      const recalcReq: LastParseRequestSpec = {
         transcript: origTranscript,
-        locale,
         active_order_id: targetOrderId,
         current_draft: { operations: ops },
         conversation_context: {
           recalculate_draft: true,
           order_disambiguated: true,
         },
+      };
+      lastParseRequestRef.current = recalcReq;
+      const result = await parseVoiceDraft({
+        ...recalcReq,
+        locale,
       });
       if (sessionRef.current !== targetSessionId) {
         return;
@@ -432,6 +635,7 @@ export function VoiceCapturePanel({
       }
 
       dispatch({ type: "MARK_SAVED" });
+      lastParseRequestRef.current = null;
       setDraftIdempotencyKey(createClientIdempotencyKey("voice"));
       setManualTranscript("");
       setSaveErrorBanner(null);
@@ -490,19 +694,24 @@ export function VoiceCapturePanel({
       ...(opts?.overrideOrderId !== undefined ? { order_disambiguated: true } : {}),
     };
 
+    const requestSpec: LastParseRequestSpec = {
+      transcript: trimmed,
+      active_order_id:
+        opts?.overrideOrderId !== undefined
+          ? opts.overrideOrderId
+          : (currentSnapshot.parseResult?.resolved_order_id ??
+            activeOrder?.order.id ??
+            null),
+      current_draft: hasOpenDraft ? { operations: priorOps } : null,
+      conversation_context:
+        Object.keys(baseContext).length > 0 ? baseContext : null,
+    };
+    lastParseRequestRef.current = requestSpec;
+
     const result = await parseVoiceDraft(
       {
-        transcript: trimmed,
+        ...requestSpec,
         locale,
-        active_order_id:
-          opts?.overrideOrderId !== undefined
-            ? opts.overrideOrderId
-            : (currentSnapshot.parseResult?.resolved_order_id ??
-              activeOrder?.order.id ??
-              null),
-        current_draft: hasOpenDraft ? { operations: priorOps } : null,
-        conversation_context:
-          Object.keys(baseContext).length > 0 ? baseContext : null,
       },
       controller.signal,
     );
@@ -515,6 +724,7 @@ export function VoiceCapturePanel({
       if (result.error.kind === "aborted") {
         return;
       }
+      lastParseRequestRef.current = null;
       dispatch({
         type: "VOICE_FAILURE",
         sessionId: targetSessionId,
@@ -526,6 +736,13 @@ export function VoiceCapturePanel({
     }
 
     const parsed = result.data;
+    if (
+      parsed.intent === "navigate" ||
+      parsed.intent === "confirm" ||
+      parsed.intent === "cancel"
+    ) {
+      lastParseRequestRef.current = null;
+    }
     const replyText =
       parsed.clarification_prompt?.text ??
       parsed.query_answer?.localized_text.text ??
@@ -734,6 +951,7 @@ export function VoiceCapturePanel({
     parseAbortRef.current?.abort();
     parseAbortRef.current = null;
     stopAllSpeechSynthesis();
+    lastParseRequestRef.current = null;
     setSaveErrorBanner(null);
     sessionRef.current = voiceStateRef.current.sessionId + 1;
     dispatch({ type: "CANCEL_TO_IDLE" });
@@ -962,99 +1180,147 @@ export function VoiceCapturePanel({
 
   return (
     <section className="kg-voice-panel" aria-labelledby={headingId}>
-      <div className="kg-voice-status-row">
-        <div className="kg-action-group" style={{ gap: "var(--kg-space-2)", alignItems: "center" }}>
-          <span className="kg-pill kg-pill--info" id={statusId} role="status" aria-live="polite">
-            {isListening ? (
-              <span className="kg-recording-dot kg-recording-dot--active" aria-hidden="true" />
-            ) : null}
-            <span>{voiceCopy.statusBadges[voiceState.status]}</span>
-          </span>
-          <span
-            className={voiceState.workflowStage === "idle" ? "kg-sr-only" : "kg-stage-step"}
-            data-testid="workflow-stage-badge"
-            role="status"
-            aria-live="polite"
-          >
-            {phase2Copy.stageBadges[voiceState.workflowStage]}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="kg-btn kg-btn--ghost"
-          onClick={handleHearAppHelp}
-        >
-          <VolumeIcon size={18} />
-          <span>{chatCopy.hearAppHelpBtn}</span>
-        </button>
-      </div>
-
-      <div className="kg-voice-hero-question">
-        <h1 id={headingId}>
-          {heroTitle ?? passbookCopy.speakHome.heroMicHeading}
-        </h1>
-        <p className="kg-field-hint">
-          {heroSubtitle ?? micCapabilityHint}
-        </p>
-      </div>
-
-      {/* Focal Microphone Stage + Equal-Access "Type instead" Action */}
-      <div
-        className={
-          isListening ? "kg-mic-stage kg-mic-stage--listening" : "kg-mic-stage"
-        }
-      >
-        <div className="kg-mic-action-row">
-          {!isListening ? (
-            <>
-              <button
-                type="button"
-                className="kg-btn kg-btn--speak"
-                disabled={!capabilities.isSecureContext || !capabilities.sttSupported || isBusy}
-                onClick={handleStartListening}
-              >
-                <MicIcon size={24} />
-                <span>{voiceCopy.holdOrTapToSpeak}</span>
-              </button>
-              <button
-                type="button"
-                className="kg-btn kg-btn--secondary"
-                onClick={handleFocusManualInput}
-              >
-                <KeyboardIcon size={20} />
-                <span>{localLabels.typeInstead}</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="kg-btn kg-btn--primary"
-                onClick={handleStopListening}
-              >
-                <span>{voiceCopy.stopListeningBtn}</span>
-              </button>
-              <button
-                type="button"
-                className="kg-btn kg-btn--secondary"
-                onClick={handleCancelVoice}
-              >
-                <span>{voiceCopy.cancelVoiceBtn}</span>
-              </button>
-            </>
-          )}
-        </div>
-
-        {isListening ? (
-          <div className="kg-voice-transcript-box" role="status" aria-live="polite">
-            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-              {voiceCopy.listeningNowHint}
-            </p>
-            {voiceState.interimTranscript ? (
-              <p style={{ fontWeight: 600 }}>{voiceState.interimTranscript}</p>
+      <div className="kg-voice-header-block">
+        {greetingTitle ? (
+          <div className="kg-voice-greeting-row">
+            <p className="kg-voice-greeting">{greetingTitle}</p>
+            {greetingSubtitle ? (
+              <p className="kg-voice-greeting-sub">{greetingSubtitle}</p>
             ) : null}
           </div>
         ) : null}
+
+        <div className="kg-voice-status-row">
+          <div className="kg-voice-status-badges">
+            <span
+              className={isListening ? "kg-pill kg-pill--listening" : "kg-pill kg-pill--info"}
+              id={statusId}
+              role="status"
+              aria-live="polite"
+            >
+              {isListening ? (
+                <span className="kg-recording-dot kg-recording-dot--active" aria-hidden="true" />
+              ) : null}
+              <span>{voiceCopy.statusBadges[voiceState.status]}</span>
+            </span>
+            <span
+              className={voiceState.workflowStage === "idle" ? "kg-sr-only" : "kg-stage-step"}
+              data-testid="workflow-stage-badge"
+              role="status"
+              aria-live="polite"
+            >
+              {phase2Copy.stageBadges[voiceState.workflowStage]}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="kg-btn kg-btn--ghost kg-voice-help-btn"
+            onClick={handleHearAppHelp}
+          >
+            <VolumeIcon size={18} />
+            <span>{chatCopy.hearAppHelpBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Deep Forest-Green Wispr Editorial Voice Hero Banner */}
+      <div
+        className={
+          isListening
+            ? "kg-voice-hero-banner kg-voice-hero-banner--listening"
+            : "kg-voice-hero-banner"
+        }
+      >
+        <div className="kg-voice-hero-grid">
+          <div className="kg-voice-hero-question">
+            <h1 id={headingId} className="kg-voice-hero-title">
+              {heroTitle ?? passbookCopy.speakHome.heroMicHeading}
+            </h1>
+            <p className="kg-voice-hero-subtitle">
+              {heroSubtitle ?? micCapabilityHint}
+            </p>
+          </div>
+
+          <div
+            className={
+              isListening
+                ? "kg-hero-waveform kg-hero-waveform--active"
+                : "kg-hero-waveform"
+            }
+            aria-hidden="true"
+          >
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+            <span className="kg-wave-bar" />
+          </div>
+        </div>
+
+        {/* Focal Microphone Stage + Equal-Access "Type instead" Action */}
+        <div
+          className={
+            isListening ? "kg-mic-stage kg-mic-stage--listening" : "kg-mic-stage"
+          }
+        >
+          <div className="kg-mic-action-row">
+            {!isListening ? (
+              <>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--speak"
+                  disabled={!capabilities.isSecureContext || !capabilities.sttSupported || isBusy}
+                  onClick={handleStartListening}
+                >
+                  <MicIcon size={22} />
+                  <span>{voiceCopy.holdOrTapToSpeak}</span>
+                </button>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--hero-type"
+                  onClick={handleFocusManualInput}
+                >
+                  <KeyboardIcon size={20} />
+                  <span>{localLabels.typeInstead}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--hero-stop"
+                  onClick={handleStopListening}
+                >
+                  <span>{voiceCopy.stopListeningBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  className="kg-btn kg-btn--hero-type"
+                  onClick={handleCancelVoice}
+                >
+                  <span>{voiceCopy.cancelVoiceBtn}</span>
+                </button>
+              </>
+            )}
+          </div>
+
+          {isListening ? (
+            <div className="kg-voice-transcript-box" role="status" aria-live="polite">
+              <p className="kg-field-hint">
+                {voiceCopy.listeningNowHint}
+              </p>
+              {voiceState.interimTranscript ? (
+                <p className="kg-transcript-interim">{voiceState.interimTranscript}</p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {/* Conversational Assistant Thread */}
@@ -1078,61 +1344,62 @@ export function VoiceCapturePanel({
         </div>
       ) : null}
 
-      {/* Direct Transcript Composer */}
-      <form className="kg-section-compact" onSubmit={handleManualSubmit} noValidate>
-        <div className="kg-field">
-          <label className="kg-field-label" htmlFor={manualInputId}>
-            {voiceCopy.manualInputLabel}
-          </label>
-          <textarea
-            ref={textareaRef}
-            id={manualInputId}
-            className="kg-textarea"
-            rows={2}
-            value={manualTranscript}
-            onChange={(e) => setManualTranscript(e.target.value)}
-            placeholder={voiceCopy.manualInputPlaceholder}
-          />
-          <span className="kg-field-help">{voiceCopy.voiceReviewNote}</span>
-        </div>
+      {/* Direct Transcript Composer & Spoken Quick Phrases */}
+      <div className="kg-voice-composer-card">
+        <form className="kg-section-compact" onSubmit={handleManualSubmit} noValidate>
+          <div className="kg-field">
+            <label className="kg-field-label" htmlFor={manualInputId}>
+              {voiceCopy.manualInputLabel}
+            </label>
+            <textarea
+              ref={textareaRef}
+              id={manualInputId}
+              className="kg-textarea"
+              rows={2}
+              value={manualTranscript}
+              onChange={(e) => setManualTranscript(e.target.value)}
+              placeholder={voiceCopy.manualInputPlaceholder}
+            />
+            <span className="kg-field-help">{voiceCopy.voiceReviewNote}</span>
+          </div>
 
-        <div className="kg-action-group">
-          <button
-            type="submit"
-            className="kg-btn kg-btn--primary"
-            disabled={isBusy}
-          >
-            <CheckCircleIcon size={20} />
-            <span>{voiceCopy.submitManualTranscriptBtn}</span>
-          </button>
-          {voiceState.status !== "idle" ? (
+          <div className="kg-action-group">
             <button
-              type="button"
-              className="kg-btn kg-btn--secondary"
+              type="submit"
+              className="kg-btn kg-btn--primary"
               disabled={isBusy}
-              onClick={handleCancelVoice}
             >
-              <span>{voiceCopy.cancelVoiceBtn}</span>
+              <CheckCircleIcon size={20} />
+              <span>{voiceCopy.submitManualTranscriptBtn}</span>
             </button>
-          ) : null}
-        </div>
-      </form>
+            {voiceState.status !== "idle" ? (
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                disabled={isBusy}
+                onClick={handleCancelVoice}
+              >
+                <span>{voiceCopy.cancelVoiceBtn}</span>
+              </button>
+            ) : null}
+          </div>
+        </form>
 
-      {/* Spoken Quick Phrases */}
-      <div className="kg-section-compact">
-        <p className="kg-field-hint">{chatCopy.voiceHintChipsHeading}</p>
-        <div className="kg-filter-row">
-          {chatCopy.voiceHints.map((hint) => (
-            <button
-              key={hint}
-              type="button"
-              className="kg-filter-chip"
-              disabled={isBusy}
-              onClick={() => void parseTranscriptWithServer(hint)}
-            >
-              <span>{hint}</span>
-            </button>
-          ))}
+        <div className="kg-section-compact kg-voice-hints-section">
+          <p className="kg-field-hint">{chatCopy.voiceHintChipsHeading}</p>
+          <div className="kg-filter-row">
+            {chatCopy.voiceHints.map((hint) => (
+              <button
+                key={hint}
+                type="button"
+                className="kg-filter-chip"
+                disabled={isBusy}
+                onClick={() => void parseTranscriptWithServer(hint)}
+              >
+                <span>{hint}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1154,8 +1421,8 @@ export function VoiceCapturePanel({
           aria-label={voiceCopy.twoFailureTitle}
           aria-live="polite"
         >
-          <p style={{ fontWeight: 700 }}>{voiceCopy.twoFailureTitle}</p>
-          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+          <p className="kg-fallback-title">{voiceCopy.twoFailureTitle}</p>
+          <p className="kg-field-hint kg-fallback-body">
             {voiceCopy.twoFailureBody}
           </p>
           <div className="kg-action-group">
@@ -1249,7 +1516,7 @@ export function VoiceCapturePanel({
                       {formatWorkTypeLabel(cand.work_type, locale)} ·{" "}
                       {cand.contractor_alias || passbookCopy.common.notSet}
                       {cand.agreed_rate_paise
-                        ? ` · ${formatInrFromPaise(cand.agreed_rate_paise)}/${cand.unit || "piece"}`
+                        ? ` · ${formatInrFromPaise(cand.agreed_rate_paise)}/${formatUnitLabel(cand.unit || "piece", locale)}`
                         : ""}
                     </span>
                   </button>
@@ -1330,14 +1597,14 @@ export function VoiceCapturePanel({
           {voiceState.transcript ? (
             <div className="kg-transcript">
               <p className="kg-field-label">{localLabels.youSaid}</p>
-              <p className="kg-field-help" style={{ color: "var(--kg-ink)" }}>
+              <p className="kg-field-help kg-fact-value">
                 “{voiceState.transcript}”
               </p>
             </div>
           ) : null}
 
           {parsed.clarification_prompt?.text ? (
-            <p style={{ fontWeight: 700, color: "var(--kg-primary-soft-ink)" }}>
+            <p className="kg-review-clarification-note">
               {parsed.clarification_prompt.text}
             </p>
           ) : null}
@@ -1347,23 +1614,23 @@ export function VoiceCapturePanel({
           <div className="kg-form-grid" data-testid="readback-facts-grid">
             <div>
               <span className="kg-field-label">{phase2Copy.personLabel}</span>
-              <p style={{ fontWeight: 700 }}>{resolvedPersonDisplay}</p>
+              <p className="kg-fact-value">{resolvedPersonDisplay}</p>
             </div>
             <div>
               <span className="kg-field-label">{phase2Copy.batchLabel}</span>
-              <p style={{ fontWeight: 700 }}>{resolvedBatchDisplay}</p>
+              <p className="kg-fact-value">{resolvedBatchDisplay}</p>
             </div>
             <div>
               <span className="kg-field-label">{phase2Copy.rateLabel}</span>
-              <p style={{ fontWeight: 700 }}>{resolvedRateDisplay}</p>
+              <p className="kg-fact-value">{resolvedRateDisplay}</p>
             </div>
             <div>
               <span className="kg-field-label">{phase2Copy.unitLabel}</span>
-              <p style={{ fontWeight: 700 }}>{formatUnitLabel(resolvedUnitDisplay, locale)}</p>
+              <p className="kg-fact-value">{formatUnitLabel(resolvedUnitDisplay, locale)}</p>
             </div>
             <div>
               <span className="kg-field-label">{phase2Copy.resultingBalanceLabel}</span>
-              <p style={{ fontWeight: 700 }}>{resolvedBalanceDisplay}</p>
+              <p className="kg-fact-value">{resolvedBalanceDisplay}</p>
             </div>
           </div>
 
@@ -1453,7 +1720,7 @@ export function VoiceCapturePanel({
 
           {voiceState.readBackCompletedForSignature &&
             voiceState.readBackCompletedForSignature === currentDraftSignature ? (
-            <p className="kg-field-hint" role="status" style={{ color: "var(--kg-ink)" }}>
+            <p className="kg-field-hint kg-fact-value" role="status">
               <CheckCircleIcon size={16} />{" "}
               <span>{phase2Copy.readBackCompletedNote}</span>
             </p>
@@ -1551,7 +1818,7 @@ export function VoiceCapturePanel({
               <span>{passbookCopy.common.workerReportedBadge}</span>
             </span>
           </div>
-          <p style={{ fontWeight: 700, fontSize: "var(--kg-text-body)" }}>
+          <p className="kg-voice-query-answer">
             {parsed.query_answer.localized_text.text}
           </p>
           <p className="kg-field-hint">{voiceCopy.noAutoplayNotice}</p>

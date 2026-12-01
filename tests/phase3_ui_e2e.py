@@ -29,6 +29,23 @@ def _assert_no_overflow(page, label: str) -> None:
     assert not overflow, f"Horizontal overflow detected at {label}"
 
 
+def _switch_locale(page, locale_code: str) -> None:
+    avatar = page.locator("button.kg-avatar-trigger").first
+    if avatar.count() > 0 and avatar.is_visible():
+        avatar.click()
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for(state="visible", timeout=5000)
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"][aria-pressed="true"]').wait_for(
+            state="visible", timeout=5000
+        )
+        dialog.locator(".kg-modal-header button").first.click()
+        dialog.wait_for(state="hidden", timeout=5000)
+    else:
+        page.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        page.wait_for_timeout(120)
+
+
 def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
     from playwright.sync_api import sync_playwright
 
@@ -248,7 +265,7 @@ def run_phase3_ui_checks(base_url: str, screenshot_dir: Path) -> None:
                 for locale_code in ["hi-IN", "ta-IN", "en-IN"]:
                     vp_page.goto(f"{base_url}/work", wait_until="domcontentloaded")
                     vp_page.locator(".kg-piece-grid").wait_for(state="visible", timeout=5000)
-                    vp_page.locator("header select").first.select_option(locale_code)
+                    _switch_locale(vp_page, locale_code)
                     vp_page.wait_for_timeout(80)
                     _assert_no_overflow(vp_page, f"{tag} /work {locale_code}")
 

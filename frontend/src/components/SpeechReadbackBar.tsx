@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import type { SupportedLocale } from "../i18n/strings";
 import {
@@ -10,7 +10,7 @@ import {
   speakLocalizedText,
   stopAllSpeechSynthesis,
 } from "../voice/speechAdapter";
-import { InfoIcon, MicIcon } from "./Icons";
+import { InfoIcon, VolumeIcon } from "./Icons";
 
 /** Props for explicit, user-triggered, no-autoplay spoken read-back controls. */
 export interface SpeechReadbackBarProps {
@@ -31,6 +31,23 @@ export interface SpeechReadbackBarProps {
   /** Optional callback fired ONLY when genuine speech playback completes cleanly. */
   onReadbackCompleted?: () => void;
 }
+
+const CONTROL_BAR_STYLE: CSSProperties = {
+  backgroundColor: "var(--sidebar)",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius-card)",
+  padding: "var(--kg-space-2)",
+  gap: "var(--kg-space-2)",
+};
+
+const PILL_BASE_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  borderRadius: "var(--radius-pill)",
+  fontFamily: "var(--font-primary)",
+  fontSize: "var(--kg-text-sm)",
+  fontWeight: 600,
+};
 
 /**
  * Reusable, zero-autoplay speech output control bar.
@@ -138,17 +155,55 @@ export function SpeechReadbackBar({
   const showMissingVoiceHint =
     !isMuted &&
     (!capabilities.ttsApiSupported || !capabilities.ttsVoiceAvailableForLocale);
+  const isReadDisabled = !trimmed || isMuted || showMissingVoiceHint;
+
+  const readButtonStyle: CSSProperties = isReadDisabled
+    ? {
+        ...PILL_BASE_STYLE,
+        backgroundColor: "var(--surface)",
+        color: "var(--text-muted)",
+        borderColor: "var(--border)",
+        cursor: "not-allowed",
+      }
+    : isSpeaking
+      ? {
+          ...PILL_BASE_STYLE,
+          backgroundColor: "var(--teal-pale)",
+          color: "var(--voice-primary)",
+          borderColor: "var(--voice-primary)",
+        }
+      : {
+          ...PILL_BASE_STYLE,
+          backgroundColor: "var(--secondary)",
+          color: "var(--text-primary)",
+          borderColor: "var(--border)",
+        };
+
+  const muteButtonStyle: CSSProperties = isMuted
+    ? {
+        ...PILL_BASE_STYLE,
+        backgroundColor: "var(--primary)",
+        color: "var(--primary-text)",
+        borderColor: "var(--primary)",
+      }
+    : {
+        ...PILL_BASE_STYLE,
+        backgroundColor: "var(--secondary)",
+        color: "var(--text-primary)",
+        borderColor: "var(--border)",
+      };
 
   return (
     <div className="kg-section" style={{ gap: "var(--kg-space-2)" }}>
-      <div className="kg-tts-controls">
+      <div className="kg-tts-controls" style={CONTROL_BAR_STYLE}>
         <button
           type="button"
           className="kg-btn kg-btn--secondary"
-          disabled={!trimmed || isMuted || showMissingVoiceHint}
+          style={readButtonStyle}
+          disabled={isReadDisabled}
           onClick={handleSpeak}
         >
-          <MicIcon size={18} />
+          <VolumeIcon size={18} />
           <span>{buttonLabel}</span>
         </button>
 
@@ -156,6 +211,12 @@ export function SpeechReadbackBar({
           <button
             type="button"
             className="kg-btn kg-btn--danger"
+            style={{
+              ...PILL_BASE_STYLE,
+              backgroundColor: "var(--danger-bg)",
+              color: "var(--danger)",
+              borderColor: "var(--kg-danger-border)",
+            }}
             onClick={handleStop}
           >
             <span>{voiceCopy.stopSpeakingBtn}</span>
@@ -165,6 +226,7 @@ export function SpeechReadbackBar({
         <button
           type="button"
           className="kg-btn kg-btn--secondary"
+          style={muteButtonStyle}
           aria-pressed={isMuted}
           onClick={handleToggleMute}
         >
@@ -175,7 +237,14 @@ export function SpeechReadbackBar({
       </div>
 
       {unavailableNotice || showMissingVoiceHint ? (
-        <p className="kg-field-hint" role="status">
+        <p
+          className="kg-field-hint"
+          role="status"
+          style={{
+            color: "var(--text-secondary)",
+            fontFamily: "var(--font-primary)",
+          }}
+        >
           <InfoIcon size={16} />{" "}
           <span>{unavailableNotice ?? voiceCopy.ttsVoiceMissingNote}</span>
         </p>

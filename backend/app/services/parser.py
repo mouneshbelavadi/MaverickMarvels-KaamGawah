@@ -837,9 +837,42 @@ _SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
             ("सिलने", "silai"),
             ("कढ़ाई", "kadhai"),
             ("कढाई", "kadhai"),
+            ("ज़री", "zari"),
+            ("जरी", "zari"),
+            ("आरी", "aari"),
+            ("तुरपाई", "turpai"),
             ("पैकिंग", "packing"),
             ("बीडिंग", "beading"),
             ("मोती", "beading"),
+            ("अगरबत्ती", "agarbatti"),
+            ("धूपबत्ती", "agarbatti"),
+            ("फूल माला", "phool mala"),
+            ("फूल", "phool"),
+            ("माला", "mala"),
+            ("गजरा", "gajra"),
+            ("पापड़", "papad"),
+            ("पापड", "papad"),
+            ("अचार", "achaar"),
+            ("चूड़ियाँ", "choodi"),
+            ("चूड़ियां", "choodi"),
+            ("चूड़ी", "choodi"),
+            ("चूडी", "choodi"),
+            ("बुनाई", "bunai"),
+            ("टोकरी", "tokri"),
+            ("चटाई", "chatai"),
+            ("टेलरिंग", "tailoring"),
+            ("ब्लाउज", "blouse"),
+            ("ब्लाउज़", "blouse"),
+            ("फॉल", "fall"),
+            ("पिको", "pico"),
+            ("पीको", "pico"),
+            ("बीड़ी", "bidi"),
+            ("बीडी", "bidi"),
+            ("असेंबली", "assembly"),
+            ("जोड़ना", "jodna"),
+            ("जोड़ने", "jodna"),
+            ("फिटिंग", "fitting"),
+            ("वायरिंग", "wiring"),
             ("काम", "kaam"),
             ("मिली", "mili"),
             ("मिला", "mila"),
@@ -949,8 +982,24 @@ _SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
             ("தையல்", "thaiyal"),
             ("தைக்க", "thaiyal"),
             ("எம்பிராய்டரி", "embroidery"),
+            ("ஜரிகை", "zari"),
             ("பேக்கிங்", "packing"),
             ("பீடிங்", "beading"),
+            ("ஊதுபத்தி", "agarbatti"),
+            ("பூ மாலை", "garland"),
+            ("மாலை", "mala"),
+            ("பூ", "phool"),
+            ("அப்பளம்", "appalam"),
+            ("ஊறுகாய்", "pickle"),
+            ("வளையல்", "valayal"),
+            ("நெசவு", "weaving"),
+            ("கூடை", "basket"),
+            ("பாய்", "mat"),
+            ("டெய்லரிங்", "tailoring"),
+            ("பிளவுஸ்", "blouse"),
+            ("பீடி", "beedi"),
+            ("அசெம்பிளி", "assembly"),
+            ("வயரிங்", "wiring"),
             ("வேலை", "velai"),
             ("ஆர்டர்", "order"),
             ("கிடைத்தது", "vandhadhu"),
@@ -1051,10 +1100,31 @@ _SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
             ("ದಾರಕ್ಕೆ", "dhage"),
             ("ದಾರ", "dhage"),
             ("ಸೂಜಿ", "needle"),
+            ("ಹೊಸ", "new"),
             ("ಹೊಲಿಗೆ", "silai"),
             ("ಎಂಬ್ರಾಯ್ಡರಿ", "embroidery"),
+            ("ಕಸೂತಿ", "embroidery"),
             ("ಪ್ಯಾಕಿಂಗ್", "packing"),
             ("ಬೀಡಿಂಗ್", "beading"),
+            ("ಅಗರಬತ್ತಿ", "agarbatti"),
+            ("ಊದುಬತ್ತಿ", "agarbatti"),
+            ("ಹೂವಿನ ಹಾರ", "garland"),
+            ("ಹೂಮಾಲೆ", "garland"),
+            ("ಹೂವು", "hoovu"),
+            ("ಹಪ್ಪಳ", "happala"),
+            ("ಉಪ್ಪಿನಕಾಯಿ", "pickle"),
+            ("ಬಳೆಗಳು", "bale"),
+            ("ಬಳೆ", "bale"),
+            ("ನೇಯ್ಗೆ", "weaving"),
+            ("ಬುಟ್ಟಿ", "basket"),
+            ("ಚಾಪೆ", "mat"),
+            ("ಟೈಲರಿಂಗ್", "tailoring"),
+            ("ಬ್ಲೌಸ್", "blouse"),
+            ("ಬೀಡಿ", "beedi"),
+            ("ಅಸೆಂಬ್ಲಿ", "assembly"),
+            ("ಜೋಡಣೆ", "assembly"),
+            ("ಫಿಟ್ಟಿಂಗ್", "fitting"),
+            ("ವೈರಿಂಗ್", "wiring"),
             ("ಕೆಲಸ", "kaam"),
             ("ಆರ್ಡರ್", "order"),
             ("ಗುತ್ತಿಗೆದಾರ", "thekedar"),
@@ -1110,6 +1180,103 @@ _SCRIPT_CANONICAL_MAP: tuple[tuple[str, str], ...] = tuple(
             ("naale", "tomorrow"),
             ("ninne", "yesterday"),
             ("indu", "aaj"),
+            # Telugu script common passbook & craft words
+            ("కొత్త", "new"),
+            ("ఆర్డర్", "order"),
+            ("పని", "kaam"),
+            ("పీసులు", "pieces"),
+            ("పీసుల", "pieces"),
+            ("పీసు", "piece"),
+            ("పీస్", "piece"),
+            ("జతలు", "jodi"),
+            ("జత", "jodi"),
+            ("డజను", "dozen"),
+            ("బండిల్", "bundle"),
+            ("రూపాయలు", "rupaye"),
+            ("రూపాయల", "rupaye"),
+            ("రూపాయలకు", "rupaye"),
+            ("రూపాయి", "rupaye"),
+            ("ప్రతి", "prati"),
+            ("ఒక్కో", "per"),
+            ("మొత్తం", "motham"),
+            ("ఈరోజు", "aaj"),
+            ("రేపు", "tomorrow"),
+            ("నిన్న", "yesterday"),
+            ("పూర్తయింది", "complete"),
+            ("ఖర్చు", "kharch"),
+            ("వచ్చాయి", "got"),
+            ("బకాయి", "baaki"),
+            ("కుట్టు పని", "stitching"),
+            ("కుట్టు", "stitching"),
+            ("ఎంబ్రాయిడరీ", "embroidery"),
+            ("మగ్గం", "embroidery"),
+            ("పూసల పని", "beading"),
+            ("అగరబత్తి", "agarbatti"),
+            ("అగర్బత్తి", "agarbatti"),
+            ("ఊదుబత్తి", "agarbatti"),
+            ("పూల మాల", "garland"),
+            ("పూలు", "garland"),
+            ("అప్పడం", "papad"),
+            ("అప్పడాలు", "papad"),
+            ("ఊరగాయ", "pickle"),
+            ("గాజులు", "bangles"),
+            ("గాజు", "bangles"),
+            ("నేత", "weaving"),
+            ("బుట్ట", "basket"),
+            ("చాప", "mat"),
+            ("టైలరింగ్", "tailoring"),
+            ("బ్లౌజ్", "blouse"),
+            ("బీడీ", "beedi"),
+            ("ప్యాకింగ్", "packing"),
+            ("అసెంబ్లీ", "assembly"),
+            ("ఫిట్టింగ్", "fitting"),
+            ("వైరింగ్", "wiring"),
+            # Malayalam script common passbook & craft words
+            ("പുതിയ", "new"),
+            ("ഓർഡർ", "order"),
+            ("ജോലി", "kaam"),
+            ("പീസുകൾ", "pieces"),
+            ("പീസുകളുടെ", "pieces"),
+            ("പീസ്", "piece"),
+            ("ജോഡി", "jodi"),
+            ("ഡസൻ", "dozen"),
+            ("ബണ്ടിൽ", "bundle"),
+            ("രൂപയ്ക്ക്", "rupaye"),
+            ("രൂപ", "rupaye"),
+            ("പ്രതി", "prati"),
+            ("ആകെ", "kul"),
+            ("ഇന്ന്", "aaj"),
+            ("നാളെ", "tomorrow"),
+            ("ഇന്നലെ", "yesterday"),
+            ("പൂർത്തിയായി", "complete"),
+            ("ചെലവ്", "kharch"),
+            ("കിട്ടി", "got"),
+            ("ബാക്കി", "baaki"),
+            ("തയ്യൽ", "stitching"),
+            ("തുന്നൽ", "stitching"),
+            ("എംബ്രോയ്ഡറി", "embroidery"),
+            ("കസവ്", "embroidery"),
+            ("മുത്ത് പണി", "beading"),
+            ("ബീഡിംഗ്", "beading"),
+            ("ചന്ദനത്തിരി", "agarbatti"),
+            ("അഗർബത്തി", "agarbatti"),
+            ("പൂമാല", "garland"),
+            ("മാല", "mala"),
+            ("പൂവ്", "garland"),
+            ("പപ്പടം", "papad"),
+            ("അച്ചാർ", "achaar"),
+            ("വളകൾ", "bangles"),
+            ("വള", "bangles"),
+            ("നെയ്ത്ത്", "weaving"),
+            ("കുട്ട", "weaving"),
+            ("പായ", "weaving"),
+            ("ടെയിലറിംഗ്", "tailoring"),
+            ("ബ്ലൗസ്", "blouse"),
+            ("ബീഡി", "beedi"),
+            ("പാക്കിംഗ്", "packing"),
+            ("അസംബ്ലി", "assembly"),
+            ("ഫിറ്റിംഗ്", "fitting"),
+            ("വയറിംഗ്", "wiring"),
         ),
         key=lambda item: len(item[0]),
         reverse=True,
@@ -1307,14 +1474,71 @@ _NON_CONTRACTOR_WORDS: frozenset[str] = frozenset(
         "beading",
         "stitching",
         "packing",
+        "packaging",
         "embroidery",
+        "hemming",
+        "turpai",
+        "kadhai",
+        "kadhayi",
+        "zari",
+        "aari",
+        "agarbatti",
+        "incense",
+        "batti",
+        "garland",
+        "phool",
+        "flower",
+        "gajra",
+        "hoovu",
+        "papad",
+        "appalam",
+        "happala",
+        "pickle",
+        "achaar",
+        "bangles",
+        "bangle",
+        "choodi",
+        "chudi",
+        "valayal",
+        "bale",
+        "weaving",
+        "bunai",
+        "tokri",
+        "basket",
+        "chatai",
+        "mat",
+        "tailoring",
+        "blouse",
+        "fall",
+        "pico",
+        "bidi",
+        "beedi",
+        "assembly",
+        "jodna",
+        "fitting",
+        "wiring",
+        "piecework",
+        "work",
+        "velai",
+        "pani",
+        "joli",
         "jodi",
         "pair",
         "pairs",
         "piece",
         "pieces",
+        "pcs",
+        "pc",
+        "nag",
+        "dozen",
+        "dozens",
+        "darjan",
+        "bundle",
+        "bundles",
         "new",
         "order",
+        "batch",
+        "home",
         "total",
         "unse",
         "mujhe",
@@ -1716,19 +1940,342 @@ def _extract_unit(text: str) -> str | None:
     return UNIT_SYNONYMS[match.group(1).lower()]
 
 
-def _extract_work_type(text: str) -> str:
-    """Infer concise canonical work type across EN/HI/TA/KN keywords."""
-    lowered = text.lower()
-    if any(tok in lowered for tok in ("silai", "silne", "stitch", "stitching", "thaiyal", "holige")):
-        return "stitching"
-    if any(tok in lowered for tok in ("hemming", "hem")):
-        return "hemming"
-    if any(tok in lowered for tok in ("embroidery", "kadhai", "kadhayi")):
-        return "embroidery"
-    if any(tok in lowered for tok in ("packing", "pack")):
-        return "packing"
-    if any(tok in lowered for tok in ("beading", "moti", "bead")):
-        return "beading"
+_WORK_PRESET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (
+        work_key,
+        re.compile(
+            rf"{_BOUNDARY_LEFT}(?:{pattern}){_BOUNDARY_RIGHT}",
+            re.IGNORECASE,
+        ),
+    )
+    for work_key, pattern in (
+        (
+            "embroidery",
+            r"embroider(?:y|ed|ing)|kadhay?i|kadhayee|zari|aari|zardozi|chikankari|"
+            r"jarigai|kasuthi|maggam|kasavu|"
+            r"कढ़ाई|कढाई|ज़री|जरी|आरी|जरदोजी|एम्ब्रॉयडरी|"
+            r"எம்பிராய்டரி|ஜரிகை|ಎಂಬ್ರಾಯ್ಡರಿ|ಕಸೂತಿ|ఎంబ్రాయిడరీ|మగ్గం|എംബ്രോയ്ഡറി|കസവ്",
+        ),
+        (
+            "agarbatti",
+            r"agarbatt?h?i|incense(?:\s+sticks?)?|batti|dhoopbatti|"
+            r"oodhuvathi|oodhubathi|udubathi|oodubathi|chandhanathiri|"
+            r"अगरबत्ती|धूपबत्ती|बत्ती|ஊதுபத்தி|ಅಗರಬತ್ತಿ|ಊದುಬತ್ತಿ|"
+            r"అగరబత్తి|అగర్బత్తి|ఊదుబత్తి|ചന്ദനത്തിരി|അഗർബത്തി",
+        ),
+        (
+            "garland",
+            r"garlands?|phool\s+mala|phool|mala|flowers?|gajra|veni|"
+            r"hoovina\s+haara|hoomale|hoovu|haara|poo\s+malai|malai|"
+            r"poola\s+mala|poolu|danda|poomala|poovu|"
+            r"फूल\s+माला|फूल|माला|गजरा|பூ\s+மாலை|மாலை|பூ|"
+            r"ಹೂವಿನ\s+ಹಾರ|ಹೂಮಾಲೆ|ಹೂವು|ಹಾರ|పూల\s+మాల|పూలు|దండ|പൂമാല|പൂവ്",
+        ),
+        (
+            "papad",
+            r"papads?|pappad|appalam|happala|appadam|appadalu|pappadam|"
+            r"pickles?|achaar|achar|oorugai|uppinakayi|ooragaya|"
+            r"पापड़|पापड|अचार|அப்பளம்|ஊறுகாய்|ಹಪ್ಪಳ|ಉಪ್ಪಿನಕಾಯಿ|"
+            r"అప్పడం|అప్పడాలు|ఊరగాయ|പപ്പടം|അച്ചാർ",
+        ),
+        (
+            "bangles",
+            r"bangles?|choodiya|chudiya|chooriyan|choodi|chudi|"
+            r"valayal|bale|gaajulu|gajulu|vala|"
+            r"चूड़ियाँ|चूड़ियां|चूड़ी|चूडी|வளையல்|ಬಳೆಗಳು|ಬಳೆ|గాజులు|గాజు|വളകൾ|വള",
+        ),
+        (
+            "weaving",
+            r"weaving|weave|woven|bunai|tokri|baskets?|chatai|daliya|"
+            r"mats|mat(?!\s+(?:karo|save|likh|likho|bhej|bhejo|rakh|rakho|daal|daalo|karna|hona))|"
+            r"nesavu|koodai|paai|neyge|butti|chaape|netha|butta|chaapa|neythu|kutta|paaya|"
+            r"बुनाई|टोकरी|चटाई|நெசவு|கூடை|பாய்|ನೇಯ್ಗೆ|ಬುಟ್ಟಿ|ಚಾಪೆ|"
+            r"నేత|బుట్ట|చాప|നെയ്ത്ത്|കുട്ട|പായ",
+        ),
+        (
+            "tailoring",
+            r"tailor(?:ing)?|blouses?|fall(?!\s+(?:back|down|in|out))|pico|"
+            r"टेलरिंग|ब्लाउज|ब्लाउज़|फॉल|पिको|पीको|"
+            r"டெய்லரிங்|பிளவுஸ்|பால்ஸ்|பிகோ|ಟೈಲರಿಂಗ್|ಬ್ಲೌಸ್|ಫಾಲ್|ಪಿಕೋ|"
+            r"టైలరింగ్|బ్లౌజ్|ఫాల్|పికో|ടെയിലറിംഗ്|ബ്ലൗസ്",
+        ),
+        (
+            "bidi",
+            r"bidi|beedi|biri|बीड़ी|बीडी|பீடி|ಬೀಡಿ|బీడీ|ബീഡി",
+        ),
+        (
+            "assembly",
+            r"assembl(?:y|e|ing)|jodna|jodne|jodane|fitting|wiring|poruthuthal|"
+            r"असेंबली|जोड़ना|जोड़ने|फिटिंग|वायरिंग|அசெம்பிளி|வயரிங்|"
+            r"ಜೋಡಣೆ|ಫಿಟ್ಟಿಂಗ್|ವೈರಿಂಗ್|ಅಸೆಂಬ್ಲಿ|అసెంబ్లీ|ఫిట్టింగ్|వైరింగ్|അസംബ്ലി|ഫിറ്റിംഗ്|വയറിംഗ്",
+        ),
+        (
+            "beading",
+            r"beading|beads?|moti|mani\s+velai|mani\s+kelasa|poosala\s+pani|muthu\s+pani|"
+            r"मोती|बीडिंग|மணி\s+வேலை|பீடிங்|ಮಣಿ\s+ಕೆಲಸ|ಬೀಡಿಂಗ್|పూసల\s+పని|പൂസలు|മുത്ത്\s+പണി|ബീഡിംഗ്",
+        ),
+        (
+            "hemming",
+            r"hemming|hem|turpai|तुरपाई|हेमिंग|ஹெம்மிங்|ಹೆಮ್ಮಿಂಗ್|హెమ్మింగ్|ഹെമ്മിంగ్",
+        ),
+        (
+            "packing",
+            r"packaging|packing|packed|packs?|पैकिंग|பேக்கிங்|ಪ್ಯಾಕಿಂಗ್|ప్యాకింగ్|പാക്കിംഗ്",
+        ),
+        (
+            "stitching",
+            r"stitch(?:ing|ed)?|sew(?:ing)?|silai|silne|thaiyal|thaikka|holige|"
+            r"kuttu|kuttadam|thayyal|thunnal|"
+            r"सिलाई|सिलने|தையல்|தைக்க|ಹೊಲಿಗೆ|కుట్టు|కుట్టడం|തയ്യൽ|തുന്നൽ",
+        ),
+    )
+)
+
+_WORK_CONNECTORS: frozenset[str] = frozenset({"ke", "ka", "ki", "of", "and"})
+_WORK_ORDER_HEADER_CUES: frozenset[str] = frozenset(
+    {"new", "order", "orders", "work", "craft", "kaam", "velai", "kelasa", "pani", "joli"}
+)
+_CUSTOM_WORK_HARD_STOPS: frozenset[str] = (
+    frozenset(UNIT_SYNONYMS.keys())
+    | _NON_CONTRACTOR_WORDS
+    | _CONFIRM_PHRASES
+    | _CANCEL_PHRASES
+    | _UNCERTAIN_ASSENT_PHRASES
+    | frozenset(_OFF_TOPIC_TOKENS)
+    | frozenset(_CURRENCY_CUES)
+    | frozenset(
+        {
+            "unit", "units", "item", "items", "box", "boxes", "packet", "packets",
+            "kg", "kgs", "meter", "meters", "metre", "metres", "ltr", "liter", "liters",
+            "orders", "batches", "craft", "type", "piecework", "kam",
+            "got", "received", "receive", "mila", "mili", "mile", "kidaichathu",
+            "vandhadhu", "bantu", "sikkithu", "bandide", "complete", "completed",
+            "finish", "finished", "done", "ready", "taiyar", "tayyar", "banayi",
+            "bana", "kiya", "mugiside", "mudichiten", "ho", "gayi", "gaya",
+            "deliver", "delivered", "delivery", "de", "di", "diye", "bheji", "sent",
+            "koduthen", "anuppinen", "kotte", "accept", "accepted", "pass", "sahi",
+            "ok", "okay", "rework", "sudhar", "correction", "thirutham", "reject",
+            "rejected", "kharab", "return", "returned", "unaccounted", "missing",
+            "payment", "advance", "peshgi", "munpanam", "final", "partial", "refund",
+            "wapas", "tiruppi", "paid", "pay", "paise", "hana", "kaasu",
+            "expense", "expenses", "kharch", "kharcha", "spent", "cost", "selavu",
+            "dhaga", "dhage", "thread", "needle", "needles", "sui", "nool",
+            "travel", "auto", "fare", "kiraya", "price", "kul", "motham", "ottu",
+            "balance", "paaki", "pending", "due", "summary", "earnings", "kamaya",
+            "kamayi", "kamai", "galike", "lekka", "discrepancy", "shortfall", "fark",
+            "farak", "mismatch", "cut", "kaat", "hour", "hours", "hr", "hrs",
+            "ghanta", "ghante", "minute", "minutes", "min", "mins", "confirm",
+            "save", "cancel", "change", "make", "edit", "update", "recalculate",
+            "yes", "no", "haan", "nahi", "nahin", "illa", "illai", "vendam",
+            "aamam", "sari", "karo", "maadi", "pannu", "dena", "lena", "hue",
+            "hai", "hain", "tha", "the", "thi", "chalo", "peete", "liye",
+            "bhaav", "each", "oru", "ek", "at", "by", "for", "from", "to",
+            "with", "in", "on", "or", "aur", "ya", "ko", "se", "mein", "me",
+            "par", "pe", "kitta", "avara", "hatthira", "la", "lo", "dalli",
+            "i", "my", "mine", "we", "us", "our", "you", "your", "he", "him", "his",
+            "she", "her", "hers", "they", "them", "their", "theirs", "it", "its",
+            "this", "that", "these", "those", "a", "an", "the",
+            "some", "any", "many", "much", "all", "both", "few", "several", "another",
+            "other", "same", "only", "just", "still", "already", "also", "about",
+            "over", "under", "nearly", "almost", "exact", "exactly", "please", "plz", "pls",
+            "give", "gave", "given", "need", "want", "take", "took", "taken", "bring",
+            "brought", "send", "keep", "kept", "add", "added", "record", "log", "enter",
+            "write", "have", "had", "has", "do", "did", "does", "get", "getting", "put",
+            "set", "tell", "told", "ask", "asked", "dedo", "dijiye", "banao",
+            "banana", "banane", "karna", "karni", "karne", "likho", "likh", "bhejo",
+            "bhej", "rakho", "daalo", "unhe", "unko", "usko", "usse", "inko", "isse",
+            "tumhe", "aapko", "hame", "humko", "mujhko", "sab", "kitne", "kitni",
+            "itne", "utne", "kuch", "zyada", "jyada", "kodu", "kodunga", "pannunga",
+            "vaangi", "avangalukku", "enaku", "unaku", "ethana", "konjam", "ellam",
+            "kodi", "togo", "avarige", "swalpa", "ella",
+            "mera", "meri", "hum", "aap", "enakku", "nanna", "nanage", "naanu",
+            "nenu", "naaku", "enikku", "njan", "contractor", "thekedar", "naam",
+            "name", "hesaru", "person", "mon", "tue", "tues", "wed", "thu",
+            "thur", "thurs", "fri", "sat", "sun", "somvaar", "mangalvaar",
+            "budhvaar", "guruvaar", "brihaspatiwar", "virwar", "shukravaar",
+            "shanivaar", "ravivaar", "itwar", "itvaar", "indhu", "tak", "day",
+            "days", "din", "month", "mahine", "mahina", "lagbhag", "kareeb",
+            "karib", "approx", "approximately", "around", "roughly", "sumar",
+            "kittathatta", "additional", "more", "extra", "bhi", "shayed",
+            "shayad", "maybe", "theek", "thik", "accha", "achha", "acha",
+            "gothilla", "nodona", "theriyala", "paravala", "chai", "is", "was",
+            "were", "are", "be", "been", "being", "will", "would", "can",
+            "could", "should", "what", "when", "where", "which", "who", "how",
+            "मुझे", "मेरा", "मेरे", "के", "का", "की", "को", "से", "में", "पर",
+            "देना", "लेना", "है", "हैं", "था", "थी", "थे", "चाहिए",
+            "ಎಂದು", "ಗೆ", "ಯಲ್ಲಿ", "ನಾನು", "ನನಗೆ", "எனக்கு", "நான்",
+            "కు", "లో", "నాకు", "నేను", "ക്ക്", "ൽ", "എനിക്ക്", "ഞാൻ",
+        }
+    )
+)
+
+
+def _strip_contractor_spans_for_work(text: str) -> str:
+    """Remove explicit contractor phrases so names like `from Mala` never hijack work types."""
+    stripped = re.sub(
+        r"\b(?:from|contractor|thekedar)\s+[A-Za-z][A-Za-z0-9_-]*",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(
+        r"\b(?!hisab\b)[A-Za-z][A-Za-z0-9_-]{1,30}\s+(?:se|kitta|avara|hatthira)\b",
+        " ",
+        stripped,
+        flags=re.IGNORECASE,
+    )
+
+
+def _clean_custom_craft_tokens(
+    raw_slice: str,
+    excluded_tokens: frozenset[str],
+    *,
+    reverse: bool = False,
+    allow_leading_of: bool = False,
+) -> str | None:
+    """Extract a clean 1-4 word custom craft phrase from an utterance slice."""
+    hard_stops = _CUSTOM_WORK_HARD_STOPS | excluded_tokens
+    if reverse:
+        segment = re.split(r"[,.;:!?।/@₹\d()]+", raw_slice)[-1]
+    else:
+        segment = re.split(r"[,.;:!?।/@₹\d()]+", raw_slice)[0]
+    raw_tokens = [tok.strip("\"'“”‘’-_") for tok in segment.split()]
+    raw_tokens = [tok for tok in raw_tokens if tok]
+    if not raw_tokens:
+        return None
+
+    if not reverse and allow_leading_of and raw_tokens[0].lower() == "of":
+        raw_tokens = raw_tokens[1:]
+        if not raw_tokens:
+            return None
+
+    collected: list[str] = []
+    if not reverse:
+        for idx, tok in enumerate(raw_tokens):
+            low = tok.lower()
+            if any(ch.isdigit() for ch in tok):
+                break
+            if low in _WORK_CONNECTORS:
+                if (
+                    collected
+                    and idx + 1 < len(raw_tokens)
+                    and raw_tokens[idx + 1].lower() not in hard_stops
+                    and raw_tokens[idx + 1].lower() not in _WORK_CONNECTORS
+                    and not any(ch.isdigit() for ch in raw_tokens[idx + 1])
+                ):
+                    collected.append(tok)
+                    if len(collected) >= 4:
+                        break
+                    continue
+                break
+            if low in hard_stops:
+                break
+            collected.append(tok)
+            if len(collected) >= 4:
+                break
+    else:
+        rev_collected: list[str] = []
+        stop_idx = -1
+        for idx in range(len(raw_tokens) - 1, -1, -1):
+            tok = raw_tokens[idx]
+            low = tok.lower()
+            if any(ch.isdigit() for ch in tok):
+                stop_idx = idx
+                break
+            if low in _WORK_CONNECTORS:
+                if (
+                    rev_collected
+                    and idx - 1 >= 0
+                    and raw_tokens[idx - 1].lower() not in hard_stops
+                    and raw_tokens[idx - 1].lower() not in _WORK_CONNECTORS
+                    and not any(ch.isdigit() for ch in raw_tokens[idx - 1])
+                ):
+                    rev_collected.append(tok)
+                    if len(rev_collected) >= 4:
+                        stop_idx = idx - 1
+                        break
+                    continue
+                stop_idx = idx
+                break
+            if low in hard_stops:
+                stop_idx = idx
+                break
+            rev_collected.append(tok)
+            if len(rev_collected) >= 4:
+                stop_idx = idx - 1
+                break
+        collected = list(reversed(rev_collected))
+        # Guard against mistaking a single capitalized proper noun (`Ramesh 100 pairs`) for a craft
+        if (
+            len(collected) == 1
+            and collected[0][0].isupper()
+            and not any(t.lower() in _WORK_ORDER_HEADER_CUES for t in raw_tokens[: max(stop_idx + 1, 0)])
+        ):
+            return None
+
+    while collected and collected[0].lower() in _WORK_CONNECTORS:
+        collected.pop(0)
+    while collected and collected[-1].lower() in _WORK_CONNECTORS:
+        collected.pop()
+
+    if not collected or all(tok.lower() in hard_stops for tok in collected):
+        return None
+    phrase = " ".join(collected)
+    if len(phrase) < 2 or len(phrase) > 80:
+        return None
+    if re.fullmatch(r"[\W_]+", phrase):
+        return None
+    return phrase.lower() if phrase.isascii() else phrase
+
+
+def _extract_work_type(
+    text: str,
+    *,
+    excluded_tokens: frozenset[str] = frozenset(),
+) -> str:
+    """Infer canonical craft preset across 6 Indian languages or extract spoken custom craft."""
+    cleaned_text = _strip_contractor_spans_for_work(text)
+    for work_key, pattern in _WORK_PRESET_PATTERNS:
+        if pattern.search(cleaned_text) is not None:
+            return work_key
+
+    # 1. Explicit work-type label (`work: bamboo lamp 50 pieces @ 40`, `kaam: ...`)
+    label_m = re.search(
+        rf"{_BOUNDARY_LEFT}"
+        r"(?:(?:work(?:\s+type)?|craft|kaam|velai|kelasa|pani|joli)\s*:\s*|"
+        r"(?:change\s+work(?:\s+type)?\s+to|work\s+type(?:\s+is)?|craft(?:\s+is)?)\s+)"
+        r"(.+)",
+        cleaned_text,
+        re.IGNORECASE,
+    )
+    if label_m is not None:
+        labeled = _clean_custom_craft_tokens(label_m.group(1), excluded_tokens)
+        if labeled:
+            return labeled
+
+    # 2. Positional custom craft near `<qty> <unit>` (`New order 100 pieces clay pot at 20`)
+    qty_m = re.search(
+        rf"(?<!\d\.)(?<!per\s)(?<!prati\s)(?<!oru\s)(?<!ek\s)"
+        rf"(\d[\d,]*(?:\.\d+)?)\s*({_UNIT_KEYS_PATTERN})\b",
+        cleaned_text,
+        re.IGNORECASE,
+    )
+    if qty_m is not None:
+        after_phrase = _clean_custom_craft_tokens(
+            cleaned_text[qty_m.end() :],
+            excluded_tokens,
+            allow_leading_of=True,
+        )
+        if after_phrase:
+            return after_phrase
+        before_phrase = _clean_custom_craft_tokens(
+            cleaned_text[: qty_m.start()],
+            excluded_tokens,
+            reverse=True,
+        )
+        if before_phrase:
+            return before_phrase
+
     return "piecework"
 
 
@@ -1778,7 +2325,18 @@ def _resolve_target_order(
             combined_low,
         )
     ]
-    inferred_work_type = _extract_work_type(canonical_text)
+    known_contractors = frozenset(
+        str(o["contractor_alias_snap"]).strip().lower()
+        for o in active_orders
+        if o.get("contractor_alias_snap")
+    )
+    inferred_work_type = _extract_work_type(canonical_text, excluded_tokens=known_contractors)
+    if inferred_work_type == "piecework":
+        for o in active_orders:
+            wt = str(o.get("work_type") or "").strip().lower()
+            if wt and wt != "piecework" and re.search(rf"{_BOUNDARY_LEFT}{re.escape(wt)}{_BOUNDARY_RIGHT}", combined_low):
+                inferred_work_type = wt
+                break
     has_explicit_work_type = inferred_work_type != "piecework"
 
     # Explicit contractor or explicit work_type in speech takes priority over passive active_order_id:
@@ -2115,7 +2673,7 @@ def _handle_draft_followup_or_correction(
             re.IGNORECASE,
         )
         named_work = re.search(
-            r"\b(?:change\s+work\s+to|work(?:\s+type)?)\s+([A-Za-z]+)\b",
+            r"\b(?:change\s+work(?:\s+type)?\s+to|work(?:\s+type)?)\s*:?\s*([^\d,;.\n।]+)",
             canonical_text,
             re.IGNORECASE,
         )
@@ -2140,7 +2698,8 @@ def _handle_draft_followup_or_correction(
             draft_ops[0] = first_op
             field_updated = True
         elif first_kind == "order_created" and named_work is not None:
-            wtype = _extract_work_type(named_work.group(1))
+            raw_w = named_work.group(1).strip()
+            wtype = _extract_work_type(f"work: {raw_w}")
             if wtype != "piecework":
                 first_op["work_type"] = wtype
                 draft_ops[0] = first_op
@@ -2575,6 +3134,8 @@ def _parse_order_created_op(
 
     work_type = _extract_work_type(canonical_text)
     contractor_alias = _extract_contractor_alias(original_text) or _extract_contractor_alias(canonical_text)
+    if contractor_alias and work_type != "piecework" and contractor_alias.lower() in work_type.lower().split():
+        contractor_alias = None
     preference_applied = False
 
     if active_profile is not None:
@@ -3824,11 +4385,23 @@ def parse_voice_draft(
             )
 
         # For unlabelled payments ("Got 1000") across multiple batches without explicit batch name, always disambiguate
-        has_named_filter = any(
-            o.get("contractor_alias_snap")
-            and re.search(rf"\b{re.escape(str(o['contractor_alias_snap']).strip().lower())}\b", lowered)
-            for o in active_orders
-        ) or (_extract_work_type(work_text) != "piecework")
+        has_named_filter = (
+            any(
+                o.get("contractor_alias_snap")
+                and re.search(rf"\b{re.escape(str(o['contractor_alias_snap']).strip().lower())}\b", lowered)
+                for o in active_orders
+            )
+            or any(
+                o.get("work_type")
+                and str(o["work_type"]).strip().lower() != "piecework"
+                and re.search(
+                    rf"{_BOUNDARY_LEFT}{re.escape(str(o['work_type']).strip().lower())}{_BOUNDARY_RIGHT}",
+                    lowered,
+                )
+                for o in active_orders
+            )
+            or (_extract_work_type(work_text) != "piecework")
+        )
         if (
             intent == "record_payment"
             and len(active_orders) >= 2

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 /** Shared props for accessible decorative inline SVG icons. */
 export interface IconProps {
@@ -6,6 +6,99 @@ export interface IconProps {
   size?: number;
   /** Optional CSS class name for alignment inside buttons or labels. */
   className?: string;
+}
+
+/** Props for the custom KaamGawah waveform + passbook vector emblem. */
+export interface KaamGawahLogoMarkProps extends IconProps {
+  /** Color tone for light surfaces (`default`) or dark forest hero (`onDark`). */
+  tone?: "default" | "onDark";
+}
+
+/**
+ * Authentic custom KaamGawah emblem: rounded-square voice card with 5 vertical
+ * waveform bars overlapping a tilted passbook ledger sheet with 3 entry lines.
+ */
+export function KaamGawahLogoMark({
+  size = 38,
+  className,
+  tone = "default",
+}: KaamGawahLogoMarkProps) {
+  const rawMaskId = useId();
+  const maskId = `kg-logo-cut-${rawMaskId.replace(/:/g, "")}`;
+
+  const isOnDark = tone === "onDark";
+  const coverFill = isOnDark ? "#0E2925" : "#1A1A1A";
+  const sheetFill = isOnDark ? "#CEEDEA" : "#FFFFFF";
+  const sheetStroke = isOnDark ? "#0E2925" : "#1A1A1A";
+  const lineFill = isOnDark ? "#0E2925" : "#1A1A1A";
+  const voiceCardFill = isOnDark ? "#FFFFFF" : "#1A1A1A";
+  const waveBarFill = isOnDark ? "#034F46" : "#FFFFFF";
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+      className={className}
+      style={{ flexShrink: 0 }}
+    >
+      <defs>
+        <mask id={maskId}>
+          <rect width="64" height="64" fill="#FFFFFF" />
+          <rect
+            x="5"
+            y="18"
+            width="33.5"
+            height="36"
+            rx="8"
+            transform="rotate(-11 22 36)"
+            fill="#000000"
+            stroke="#000000"
+            strokeWidth="4.4"
+          />
+        </mask>
+      </defs>
+
+      <g mask={`url(#${maskId})`}>
+        <rect
+          x="13"
+          y="7"
+          width="38"
+          height="40"
+          rx="8"
+          transform="rotate(-15 33 27)"
+          fill={coverFill}
+        />
+        <g transform="rotate(-9 42 35)">
+          <rect
+            x="27"
+            y="17"
+            width="30"
+            height="35"
+            rx="6.5"
+            fill={sheetFill}
+            stroke={sheetStroke}
+            strokeWidth="2.6"
+          />
+          <rect x="42.5" y="24.5" width="11.2" height="3.2" rx="1.6" fill={lineFill} />
+          <rect x="42.5" y="32.9" width="11.2" height="3.2" rx="1.6" fill={lineFill} />
+          <rect x="42.5" y="41.3" width="11.2" height="3.2" rx="1.6" fill={lineFill} />
+        </g>
+      </g>
+
+      <g transform="rotate(-11 22 36)">
+        <rect x="5" y="18" width="33.5" height="36" rx="8" fill={voiceCardFill} />
+        <rect x="9.5" y="32.3" width="2.9" height="7.4" rx="1.45" fill={waveBarFill} />
+        <rect x="14.9" y="28.7" width="2.9" height="14.6" rx="1.45" fill={waveBarFill} />
+        <rect x="20.3" y="24.8" width="2.9" height="22.4" rx="1.45" fill={waveBarFill} />
+        <rect x="25.7" y="28.7" width="2.9" height="14.6" rx="1.45" fill={waveBarFill} />
+        <rect x="31.1" y="32.3" width="2.9" height="7.4" rx="1.45" fill={waveBarFill} />
+      </g>
+    </svg>
+  );
 }
 
 interface SvgFrameProps extends IconProps {
@@ -211,6 +304,25 @@ export function HistoryClockIcon({ size = 20, className }: IconProps) {
     <SvgFrame size={size} className={className}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7.5V12l3 2" />
+    </SvgFrame>
+  );
+}
+
+/** Notification bell icon for alerts and pending status disclosures. */
+export function BellIcon({ size = 20, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className} strokeWidth={1.85}>
+      <path d="M6.5 8.5a5.5 5.5 0 0 1 11 0c0 5.5 3 8.5 3 8.5H3.5c0 0 3-3 3-8.5Z" />
+      <path d="M10.2 20a2 2 0 0 0 3.6 0" />
+    </SvgFrame>
+  );
+}
+
+/** Right chevron icon for navigation, alert, and Settings rows. */
+export function ChevronRightIcon({ size = 18, className }: IconProps) {
+  return (
+    <SvgFrame size={size} className={className} strokeWidth={1.85}>
+      <polyline points="9 6 15 12 9 18" />
     </SvgFrame>
   );
 }

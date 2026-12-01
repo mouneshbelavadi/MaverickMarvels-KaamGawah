@@ -6,7 +6,11 @@ export type WorkTypeKey =
   | "hemming"
   | "packing"
   | "beading"
+  | "embroidery"
   | "piecework";
+
+/** Primary pictorial craft keys displayed as visual cards in `WorkTypePicker`. */
+export type PrimaryWorkTileKey = "stitching" | "hemming" | "packing" | "beading";
 
 /** Canonical piecework units supported without silent factor conversion. */
 export type UnitKey = "pair" | "piece" | "dozen" | "bundle";
@@ -98,6 +102,40 @@ export interface FieldCopy {
   label: string;
   help: string;
   placeholder?: string;
+  otherLabel?: string;
+}
+
+/** Quick everyday craft chip option inside the `WorkTypePicker` Other panel. */
+export interface WorkPickerCraftOption {
+  id: string;
+  label: string;
+  fillValue: string;
+}
+
+/** Pictorial + spoken + open-field copy for `WorkTypePicker`. */
+export interface WorkPickerCopy {
+  hearOptionsBtn: string;
+  stopAudioBtn: string;
+  spokenOptionsSummary: string;
+  primaryTiles: Record<
+    PrimaryWorkTileKey,
+    {
+      title: string;
+      description: string;
+    }
+  >;
+  otherTile: {
+    title: string;
+    description: string;
+  };
+  quickCraftsHeading: string;
+  quickCrafts: readonly WorkPickerCraftOption[];
+  customInputLabel: string;
+  customInputPlaceholder: string;
+  speakWorkBtn: string;
+  listeningWorkBtn: string;
+  voiceWorkFallbackError: string;
+  selectedBadge: string;
 }
 
 /** 4-way physical piece reconciliation bucket copy. */
@@ -131,6 +169,7 @@ export interface PassbookCopy {
     cancelDelete: string;
   };
   workTypes: Record<WorkTypeKey, string>;
+  workPicker: WorkPickerCopy;
   units: Record<UnitKey, string>;
   paymentKinds: Record<PaymentKindKey, string>;
   eventKinds: Record<EventKindKey, string> & {
@@ -182,7 +221,7 @@ export interface PassbookCopy {
     optionalExpenseBundleNote: string;
     fields: {
       batchOrder: FieldCopy;
-      workType: FieldCopy;
+      workType: FieldCopy & { otherLabel: string };
       unit: FieldCopy;
       contractorAlias: FieldCopy;
       assignedQty: FieldCopy;
@@ -440,7 +479,63 @@ const TE_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     hemming: "మడత కుట్టు (Hemming)",
     packing: "ప్యాకింగ్",
     beading: "పూసల పని (Beading)",
+    embroidery: "ఎంబ్రాయిడరీ / జరీ",
     piecework: "పీస్ పని",
+  },
+  workPicker: {
+    hearOptionsBtn: "పని ఎంపికలను వినండి",
+    stopAudioBtn: "వాయిస్ ఆపండి",
+    spokenOptionsSummary:
+      "బొమ్మలు చూసి మీ పనిని ఎంచుకోండి: 1, కుట్టు పని — బట్టలు, చెప్పులు లేదా బ్యాగులు కుట్టడం. 2, మడత కుట్టు — అంచులు మడిచి కుట్టడం. 3, ప్యాకింగ్ — వస్తువులను డబ్బాలో లేదా కట్టలో సర్దడం. 4, పూసల పని — పూసలు లేదా ముత్యాలు గుచ్చడం. వేరే పని అయితే 'ఇతర పని' నొక్కి అగరబత్తి, పూల మాల, అప్పడం ఎంచుకోండి లేదా మీ పనిని మాట్లాడి చెప్పండి.",
+    primaryTiles: {
+      stitching: {
+        title: "కుట్టు పని (Stitching)",
+        description: "చెప్పులు, బ్యాగులు లేదా బట్టలు కుట్టడం",
+      },
+      hemming: {
+        title: "మడత కుట్టు (Hemming)",
+        description: "బట్టల అంచులు మడిచి కుట్టడం",
+      },
+      packing: {
+        title: "ప్యాకింగ్",
+        description: "బాక్సులు, కట్టలు ప్యాక్ చేయడం",
+      },
+      beading: {
+        title: "పూసల పని (Beading)",
+        description: "పూసలు, ముత్యాలు & రాళ్లు కుట్టడం",
+      },
+    },
+    otherTile: {
+      title: "ఇతర పని / నా స్వంత పని",
+      description: "అగరబత్తి, పూల మాల, అప్పడం, గాజులు లేదా ఏ ఇతర పని అయినా",
+    },
+    quickCraftsHeading: "సాధారణ భారతీయ హస్తకళలు",
+    quickCrafts: [
+      { id: "agarbatti", label: "అగరబత్తి", fillValue: "అగరబత్తి" },
+      { id: "garland", label: "పూల మాల", fillValue: "పూల మాల" },
+      { id: "papad", label: "అప్పడాలు", fillValue: "అప్పడాలు" },
+      { id: "bangles", label: "గాజులు", fillValue: "గాజులు" },
+      { id: "weaving", label: "బుట్ట / చాప నేత", fillValue: "బుట్ట / చాప నేత" },
+      { id: "embroidery", label: "ఎంబ్రాయిడరీ / జరీ", fillValue: "ఎంబ్రాయిడరీ / జరీ" },
+      { id: "tailoring", label: "టైలరింగ్ / బ్లౌజ్", fillValue: "టైలరింగ్ / బ్లౌజ్" },
+      { id: "assembly", label: "అసెంబ్లీ / వేరు చేయడం", fillValue: "అసెంబ్లీ / వేరు చేయడం" },
+    ],
+    customInputLabel: "మీ పని పేరు రాయండి లేదా చెప్పండి",
+    customInputPlaceholder: "మీరు చేసే ఏ పనినైనా రాయండి లేదా మాట్లాడండి",
+    speakWorkBtn: "పని చెప్పండి",
+    listeningWorkBtn: "వింటోంది...",
+    voiceWorkFallbackError: "పని పేరు స్పష్టంగా వినబడలేదు. దయచేసి పైన ఎంచుకోండి లేదా టైప్ చేయండి.",
+    selectedBadge: "ఎంచుకుంది",
+  },
+  draftReview: {
+    fields: {
+      workType: {
+        label: "పని రకం",
+        help: "బొమ్మ ఉన్న పని కార్డును నొక్కండి లేదా వేరే పని కోసం 'ఇతర పని' ఎంచుకోండి.",
+        placeholder: "మీరు చేసే ఏ పనినైనా రాయండి లేదా మాట్లాడండి",
+        otherLabel: "ఇతర పని (మాట్లాడండి లేదా రాయండి)",
+      },
+    },
   },
   units: {
     pair: "జత / pair",
@@ -699,7 +794,63 @@ const KN_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     hemming: "ಅಂಚು ಹೊಲಿಗೆ (Hemming)",
     packing: "ಪ್ಯಾಕಿಂಗ್",
     beading: "ಮಣಿ ಕೆಲಸ (Beading)",
+    embroidery: "ಎಂಬ್ರಾಯ್ಡರಿ / ಕಸೂತಿ",
     piecework: "ಪೀಸ್ ಕೆಲಸ",
+  },
+  workPicker: {
+    hearOptionsBtn: "ಕೆಲಸದ ಆಯ್ಕೆಗಳನ್ನು ಕೇಳಿ",
+    stopAudioBtn: "ಧ್ವನಿ ನಿಲ್ಲಿಸಿ",
+    spokenOptionsSummary:
+      "ಚಿತ್ರಗಳನ್ನು ನೋಡಿ ನಿಮ್ಮ ಕೆಲಸ ಆರಿಸಿ: 1, ಹೊಲಿಗೆ — ಬಟ್ಟೆ, ಚಪ್ಪಲಿ ಅಥವಾ ಬ್ಯಾಗ್ ಹೊಲಿಯುವುದು. 2, ಅಂಚು ಹೊಲಿಗೆ — ಬಟ್ಟೆಯ ಅಂಚು ಮಡಚಿ ಹೊಲಿಯುವುದು. 3, ಪ್ಯಾಕಿಂಗ್ — ವಸ್ತುಗಳನ್ನು ಬಾಕ್ಸ್ ಅಥವಾ ಕಟ್ಟುಗಳಲ್ಲಿ ಕಟ್ಟುವುದು. 4, ಮಣಿ ಕೆಲಸ — ಮಣಿ ಅಥವಾ ಮುತ್ತು ಪೋಣಿಸುವುದು. ಬೇರೆ ಕೆಲಸವಾದರೆ 'ಇತರೆ ಕೆಲಸ' ಒತ್ತಿ ಅಗರಬತ್ತಿ, ಹೂವಿನ ಹಾರ, ಹಪ್ಪಳ ಆರಿಸಿ ಅಥವಾ ಮಾತನಾಡಿ ಹೇಳಿ.",
+    primaryTiles: {
+      stitching: {
+        title: "ಹೊಲಿಗೆ (Stitching)",
+        description: "ಚಪ್ಪಲಿ, ಬ್ಯಾಗ್ ಅಥವಾ ಬಟ್ಟೆ ಹೊಲಿಯುವುದು",
+      },
+      hemming: {
+        title: "ಅಂಚು ಹೊಲಿಗೆ (Hemming)",
+        description: "ಬಟ್ಟೆಯ ಅಂಚು ಮಡಚಿ ಹೊಲಿಯುವುದು",
+      },
+      packing: {
+        title: "ಪ್ಯಾಕಿಂಗ್",
+        description: "ಬಾಕ್ಸ್, ಕಟ್ಟು & ಪಾರ್ಸೆಲ್ ಕಟ್ಟುವುದು",
+      },
+      beading: {
+        title: "ಮಣಿ ಕೆಲಸ (Beading)",
+        description: "ಮಣಿ, ಮುತ್ತು & ಕಲ್ಲು ಪೋಣಿಸುವುದು",
+      },
+    },
+    otherTile: {
+      title: "ಇತರೆ / ನನ್ನ ಸ್ವಂತ ಕೆಲಸ",
+      description: "ಅಗರಬತ್ತಿ, ಹೂವಿನ ಹಾರ, ಹಪ್ಪಳ, ಬಳೆ ಅಥವಾ ಬೇರೆ ಯಾವುದೇ ಕೆಲಸ",
+    },
+    quickCraftsHeading: "ದೈನಂದಿನ ಭಾರತೀಯ ಕುಶಲ ಕೆಲಸಗಳು",
+    quickCrafts: [
+      { id: "agarbatti", label: "ಅಗರಬತ್ತಿ", fillValue: "ಅಗರಬತ್ತಿ" },
+      { id: "garland", label: "ಹೂವಿನ ಹಾರ", fillValue: "ಹೂವಿನ ಹಾರ" },
+      { id: "papad", label: "ಹಪ್ಪಳ", fillValue: "ಹಪ್ಪಳ" },
+      { id: "bangles", label: "ಬಳೆಗಳು", fillValue: "ಬಳೆಗಳು" },
+      { id: "weaving", label: "ಬುಟ್ಟಿ / ಚಾಪೆ ನೇಯ್ಗೆ", fillValue: "ಬುಟ್ಟಿ / ಚಾಪೆ ನೇಯ್ಗೆ" },
+      { id: "embroidery", label: "ಎಂಬ್ರಾಯ್ಡರಿ / ಕಸೂತಿ", fillValue: "ಎಂಬ್ರಾಯ್ಡರಿ / ಕಸೂತಿ" },
+      { id: "tailoring", label: "ಟೈಲರಿಂಗ್ / ಬ್ಲೌಸ್", fillValue: "ಟೈಲರಿಂಗ್ / ಬ್ಲೌಸ್" },
+      { id: "assembly", label: "ಅಸೆಂಬ್ಲಿ / ಜೋಡಣೆ", fillValue: "ಅಸೆಂಬ್ಲಿ / ಜೋಡಣೆ" },
+    ],
+    customInputLabel: "ನಿಮ್ಮ ಕೆಲಸದ ಹೆಸರು ಬರೆಯಿರಿ ಅಥವಾ ಹೇಳಿ",
+    customInputPlaceholder: "ನೀವು ಮಾಡುವ ಯಾವುದೇ ಕೆಲಸವನ್ನು ಬರೆಯಿರಿ ಅಥವಾ ಮಾತನಾಡಿ",
+    speakWorkBtn: "ಕೆಲಸ ಹೇಳಿ",
+    listeningWorkBtn: "ಕೇಳುತ್ತಿದೆ...",
+    voiceWorkFallbackError: "ಕೆಲಸದ ಹೆಸರು ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮೇಲಿನಿಂದ ಆರಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
+    selectedBadge: "ಆಯ್ಕೆಯಾಗಿದೆ",
+  },
+  draftReview: {
+    fields: {
+      workType: {
+        label: "ಕೆಲಸದ ವಿಧ",
+        help: "ಚಿತ್ರದ ಕಾರ್ಡ್ ಟ್ಯಾಪ್ ಮಾಡಿ ಅಥವಾ ಬೇರೆ ಕೆಲಸಕ್ಕಾಗಿ 'ಇತರೆ' ಆಯ್ಕೆಮಾಡಿ.",
+        placeholder: "ನೀವು ಮಾಡುವ ಯಾವುದೇ ಕೆಲಸವನ್ನು ಬರೆಯಿರಿ ಅಥವಾ ಮಾತನಾಡಿ",
+        otherLabel: "ಇತರೆ ಕೆಲಸ (ಮಾತನಾಡಿ ಅಥವಾ ಬರೆಯಿರಿ)",
+      },
+    },
   },
   units: {
     pair: "ಜೊತೆ / pair",
@@ -958,7 +1109,63 @@ const ML_PASSBOOK_OVERRIDES: DeepPartial<PassbookCopy> = {
     hemming: "മടക്കിത്തയ്യൽ (Hemming)",
     packing: "പാക്കിംഗ്",
     beading: "മുത്തു തയ്യൽ (Beading)",
+    embroidery: "എംബ്രോയ്ഡറി / കസവ്",
     piecework: "പീസ് വർക്ക്",
+  },
+  workPicker: {
+    hearOptionsBtn: "ജോലി വിവരങ്ങൾ കേൾക്കൂ",
+    stopAudioBtn: "ശബ്ദം നിർത്തുക",
+    spokenOptionsSummary:
+      "ചിത്രങ്ങൾ കണ്ട് നിങ്ങളുടെ ജോലി തിരഞ്ഞെടുക്കുക: 1, തയ്യൽ — തുണി, ചെരുപ്പ്, ബാഗ് തയ്ക്കുന്നത്. 2, മടക്കിത്തയ്യൽ — അരിക് മടക്കി തയ്ക്കുന്നത്. 3, പാക്കിംഗ് — സാധനങ്ങൾ പെട്ടിയിലോ കെട്ടിലോ ആക്കുന്നത്. 4, മുത്തു തയ്യൽ — മുത്തുകളും കല്ലുകളും തുന്നുന്നത്. മറ്റു ജോലികൾക്കായി 'മറ്റു ജോലി' അമർത്തി അഗർബത്തി, പൂമാല, പപ്പടം തിരഞ്ഞെടുക്കുകയോ സംസാരിക്കുകയോ ചെയ്യാം.",
+    primaryTiles: {
+      stitching: {
+        title: "തയ്യൽ (Stitching)",
+        description: "ചെരുപ്പ്, ബാഗ് അല്ലെങ്കിൽ തുണി തയ്യൽ",
+      },
+      hemming: {
+        title: "മടക്കിത്തയ്യൽ (Hemming)",
+        description: "തുണിയുടെ അരിക് മടക്കി തയ്ക്കുന്നത്",
+      },
+      packing: {
+        title: "പാക്കിംഗ്",
+        description: "പെട്ടി, കെട്ട് & പാഴ്സൽ പാക്കിംഗ്",
+      },
+      beading: {
+        title: "മുത്തു തയ്യൽ (Beading)",
+        description: "മുത്ത്, കല്ല്, മണി തുന്നൽ",
+      },
+    },
+    otherTile: {
+      title: "മറ്റു ജോലി / എന്റെ സ്വന്തം ജോലി",
+      description: "അഗർബത്തി, പൂമാല, പപ്പടം, വളകൾ അല്ലെങ്കിൽ മറ്റേതെങ്കിലും ജോലി",
+    },
+    quickCraftsHeading: "സാധാരണ കൈത്തൊഴിലുകൾ",
+    quickCrafts: [
+      { id: "agarbatti", label: "അഗർബത്തി", fillValue: "അഗർബത്തി" },
+      { id: "garland", label: "പൂമാല", fillValue: "പൂമാല" },
+      { id: "papad", label: "പപ്പടം", fillValue: "പപ്പടം" },
+      { id: "bangles", label: "വളകൾ", fillValue: "വളകൾ" },
+      { id: "weaving", label: "കുട്ട / പായ നെയ്ത്ത്", fillValue: "കുട്ട / പായ നെയ്ത്ത്" },
+      { id: "embroidery", label: "എംബ്രോയ്ഡറി / കസവ്", fillValue: "എംബ്രോയ്ഡറി / കസവ്" },
+      { id: "tailoring", label: "ടെയിലറിംഗ് / ബ്ലൗസ്", fillValue: "ടെയിലറിംഗ് / ബ്ലൗസ്" },
+      { id: "assembly", label: "അസംബ്ലി / തരംതിരിക്കൽ", fillValue: "അസംബ്ലി / തരംതിരിക്കൽ" },
+    ],
+    customInputLabel: "നിങ്ങളുടെ ജോലി എഴുതുക അല്ലെങ്കിൽ പറയുക",
+    customInputPlaceholder: "നിങ്ങൾ ചെയ്യുന്ന ഏത് ജോലിയും എഴുതുകയോ പറയുകയോ ചെയ്യാം",
+    speakWorkBtn: "ജോലി പറയൂ",
+    listeningWorkBtn: "കേൾക്കുന്നു...",
+    voiceWorkFallbackError: "ജോലിയുടെ പേര് വ്യക്തമായി കേട്ടില്ല. ദയവായി മുകളിൽ നിന്ന് തിരഞ്ഞെടുക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.",
+    selectedBadge: "തിരഞ്ഞെടുത്തു",
+  },
+  draftReview: {
+    fields: {
+      workType: {
+        label: "ജോലിയുടെ തരം",
+        help: "ചിത്രമുള്ള കാർഡ് ടാപ്പ് ചെയ്യുക, അല്ലെങ്കിൽ മറ്റു ജോലികൾക്കായി 'മറ്റു ജോലി' തിരഞ്ഞെടുക്കുക.",
+        placeholder: "നിങ്ങൾ ചെയ്യുന്ന ഏത് ജോലിയും എഴുതുകയോ പറയുകയോ ചെയ്യാം",
+        otherLabel: "മറ്റു ജോലി (സംസാരിക്കുക അല്ലെങ്കിൽ എഴുതുക)",
+      },
+    },
   },
   units: {
     pair: "ജോഡി / pair",
@@ -1218,7 +1425,53 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       hemming: "Hemming",
       packing: "Packing",
       beading: "Beading",
+      embroidery: "Embroidery",
       piecework: "Piecework",
+    },
+    workPicker: {
+      hearOptionsBtn: "Hear Work Options",
+      stopAudioBtn: "Stop Audio",
+      spokenOptionsSummary:
+        "Pick your work from the picture cards: 1, Stitching, sewing shoes, bags, or cloth. 2, Hemming, folding and stitching edges. 3, Packing, putting items into boxes or parcels. 4, Beading, stringing moti, pearls, or stones. Or tap Other to pick crafts like agarbatti, garlands, or papad, or speak your own work.",
+      primaryTiles: {
+        stitching: {
+          title: "Stitching",
+          description: "Sewing shoes, bags, or cloth",
+        },
+        hemming: {
+          title: "Hemming",
+          description: "Folding & stitching cloth edges",
+        },
+        packing: {
+          title: "Packing",
+          description: "Box, bundle & parcel packing",
+        },
+        beading: {
+          title: "Beading",
+          description: "Moti, pearl & stone work",
+        },
+      },
+      otherTile: {
+        title: "Other / My Own Work",
+        description: "Agarbatti, garland, papad, tailoring, or any craft you do",
+      },
+      quickCraftsHeading: "Quick Everyday Indian Crafts",
+      quickCrafts: [
+        { id: "agarbatti", label: "Agarbatti", fillValue: "Agarbatti" },
+        { id: "garland", label: "Flower Garland / Mala", fillValue: "Flower Garland" },
+        { id: "papad", label: "Papad", fillValue: "Papad" },
+        { id: "bangles", label: "Bangles", fillValue: "Bangles" },
+        { id: "weaving", label: "Basket / Mat Weaving", fillValue: "Basket Weaving" },
+        { id: "embroidery", label: "Embroidery / Zari", fillValue: "Embroidery" },
+        { id: "tailoring", label: "Tailoring / Blouse", fillValue: "Tailoring / Blouse" },
+        { id: "assembly", label: "Assembly / Sorting", fillValue: "Assembly / Sorting" },
+      ],
+      customInputLabel: "Write or speak your work name",
+      customInputPlaceholder: "Or write / speak any work you do",
+      speakWorkBtn: "Speak Work",
+      listeningWorkBtn: "Listening...",
+      voiceWorkFallbackError: "Could not hear your work clearly. Tap a craft above or type it here.",
+      selectedBadge: "Selected",
     },
     units: {
       pair: "pair",
@@ -1337,8 +1590,9 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         },
         workType: {
           label: "Work type",
-          help: "Choose the piecework activity (e.g., Stitching, Hemming, Packing).",
-          placeholder: "e.g., stitching",
+          help: "Tap a picture card for your work, or choose Other to pick, write, or speak any craft.",
+          placeholder: "Or write / speak any work you do",
+          otherLabel: "Other work (speak or write)",
         },
         unit: {
           label: "Unit",
@@ -1706,8 +1960,54 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       stitching: "सिलाई (Stitching)",
       hemming: "हेमिंग / तुरपाई",
       packing: "पैकिंग",
-      beading: "मोती / जरी काम",
+      beading: "मोती / बीडिंग काम",
+      embroidery: "कढ़ाई / ज़री",
       piecework: "पीस-रेट काम",
+    },
+    workPicker: {
+      hearOptionsBtn: "काम के विकल्प सुनें",
+      stopAudioBtn: "आवाज़ रोकें",
+      spokenOptionsSummary:
+        "तस्वीर देखकर अपना काम चुनें: पहला, सिलाई — जूते, बैग या कपड़े सिलना। दूसरा, हेमिंग या तुरपाई — कपड़े का किनारा मोड़कर सिलना। तीसरा, पैकिंग — सामान को डिब्बे या बंडल में पैक करना। चौथा, मोती या बीडिंग काम। या 'अन्य काम' चुनकर अगरबत्ती, फूल माला, पापड़ चुनें या बोलकर अपना काम बताएँ।",
+      primaryTiles: {
+        stitching: {
+          title: "सिलाई (Stitching)",
+          description: "जूते, बैग या कपड़े सिलना",
+        },
+        hemming: {
+          title: "हेमिंग / तुरपाई",
+          description: "कपड़े का किनारा मोड़कर सिलना",
+        },
+        packing: {
+          title: "पैकिंग (Packing)",
+          description: "डिब्बे, पैकेट या बंडल बाँधना",
+        },
+        beading: {
+          title: "मोती / बीडिंग",
+          description: "मोती, नग या मनके पिरोना",
+        },
+      },
+      otherTile: {
+        title: "अन्य / मेरा खुद का काम",
+        description: "अगरबत्ती, फूल माला, पापड़, चूड़ी, टेलरिंग या कोई भी काम",
+      },
+      quickCraftsHeading: "रोज़मर्रा के घरेलू काम",
+      quickCrafts: [
+        { id: "agarbatti", label: "अगरबत्ती (Agarbatti)", fillValue: "अगरबत्ती" },
+        { id: "garland", label: "फूल माला / गजरा", fillValue: "फूल माला" },
+        { id: "papad", label: "पापड़", fillValue: "पापड़" },
+        { id: "bangles", label: "चूड़ियाँ", fillValue: "चूड़ियाँ" },
+        { id: "weaving", label: "टोकरी / चटाई बुनाई", fillValue: "टोकरी / चटाई बुनाई" },
+        { id: "embroidery", label: "कढ़ाई / ज़री", fillValue: "कढ़ाई / ज़री" },
+        { id: "tailoring", label: "टेलरिंग / ब्लाउज", fillValue: "टेलरिंग / ब्लाउज" },
+        { id: "assembly", label: "असेंबली / छँटाई", fillValue: "असेंबली / छँटाई" },
+      ],
+      customInputLabel: "अपना काम लिखें या बोलकर बताएँ",
+      customInputPlaceholder: "आप जो भी काम करती हैं वह लिखें या बोलें",
+      speakWorkBtn: "काम बोलें",
+      listeningWorkBtn: "सुन रहे हैं...",
+      voiceWorkFallbackError: "काम का नाम साफ़ सुनाई नहीं दिया। कृपया ऊपर से चुनें या लिखें।",
+      selectedBadge: "चुना गया",
     },
     units: {
       pair: "जोड़ी / pair",
@@ -1826,8 +2126,9 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         },
         workType: {
           label: "काम का प्रकार",
-          help: "काम चुनें (जैसे सिलाई, हेमिंग, पैकिंग)।",
-          placeholder: "जैसे stitching",
+          help: "तस्वीर वाला काम चुनें, या कोई और काम चुनने, लिखने या बोलने के लिए 'अन्य' दबाएँ।",
+          placeholder: "आप जो भी काम करती हैं वह लिखें या बोलें",
+          otherLabel: "अन्य काम (बोलें या लिखें)",
         },
         unit: {
           label: "इकाई (Unit)",
@@ -2194,8 +2495,54 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
       stitching: "தையல் (Stitching)",
       hemming: "ஓரத்தையல் / ஹெம்மிங்",
       packing: "பேக்கிங்",
-      beading: "பாசி / எம்பிராய்டரி வேலை",
+      beading: "பாசி வேலை (Beading)",
+      embroidery: "எம்பிராய்டரி / ஜரிகை",
       piecework: "எண்ணிக்கை வேலை",
+    },
+    workPicker: {
+      hearOptionsBtn: "வேலை வகைகளைக் கேளுங்கள்",
+      stopAudioBtn: "ஒலியை நிறுத்து",
+      spokenOptionsSummary:
+        "படத்தைப் பார்த்து உங்கள் வேலையைத் தேர்ந்தெடுக்கவும்: 1, தையல் — காலணி, பை அல்லது துணி தையல். 2, ஓரத்தையல் — துணியின் ஓரத்தை மடித்துத் தைப்பது. 3, பேக்கிங் — பொருட்களைப் பெட்டியில் அல்லது கட்டில் அடுக்குவது. 4, பாசி வேலை — பாசி, முத்து அல்லது கல் கோர்ப்பது. வேறு வேலை என்றால் 'மற்ற வேலை' தட்டி ஊதுபத்தி, பூ மாலை, அப்பளம் தேர்வு செய்யலாம் அல்லது பேசலாம்.",
+      primaryTiles: {
+        stitching: {
+          title: "தையல் (Stitching)",
+          description: "காலணி, பை அல்லது துணி தையல்",
+        },
+        hemming: {
+          title: "ஓரத்தையல் / ஹெம்மிங்",
+          description: "துணி ஓரம் மடித்துத் தைப்பது",
+        },
+        packing: {
+          title: "பேக்கிங் (Packing)",
+          description: "பெட்டி, கட்டு & பார்சல் அடுக்குவது",
+        },
+        beading: {
+          title: "பாசி வேலை (Beading)",
+          description: "பாசி, முத்து & கல் கோர்ப்பது",
+        },
+      },
+      otherTile: {
+        title: "மற்ற வேலை / என் சொந்த வேலை",
+        description: "ஊதுபத்தி, பூ மாலை, அப்பளம், வளையல் அல்லது எந்த வேலையும்",
+      },
+      quickCraftsHeading: "வழக்கமான கைத்தொழில்கள்",
+      quickCrafts: [
+        { id: "agarbatti", label: "ஊதுபத்தி", fillValue: "ஊதுபத்தி" },
+        { id: "garland", label: "பூ மாலை", fillValue: "பூ மாலை" },
+        { id: "papad", label: "அப்பளம்", fillValue: "அப்பளம்" },
+        { id: "bangles", label: "வளையல்", fillValue: "வளையல்" },
+        { id: "weaving", label: "கூடை / பாய் நெசவு", fillValue: "கூடை / பாய் நெசவு" },
+        { id: "embroidery", label: "எம்பிராய்டரி / ஜரிகை", fillValue: "எம்பிராய்டரி / ஜரிகை" },
+        { id: "tailoring", label: "டெய்லரிங் / பிளவுஸ்", fillValue: "டெய்லரிங் / பிளவுஸ்" },
+        { id: "assembly", label: "அசெம்பிளி / பிரித்தல்", fillValue: "அசெம்பிளி / பிரித்தல்" },
+      ],
+      customInputLabel: "உங்கள் வேலையின் பெயரை எழுதவும் அல்லது பேசவும்",
+      customInputPlaceholder: "நீங்கள் செய்யும் எந்த வேலையையும் எழுதவும் / பேசவும்",
+      speakWorkBtn: "வேலையைப் பேசு",
+      listeningWorkBtn: "கேட்கிறது...",
+      voiceWorkFallbackError: "வேலைப் பெயர் தெளிவாகக் கேட்கவில்லை. மேலே தேர்வு செய்யவும் அல்லது தட்டச்சு செய்யவும்.",
+      selectedBadge: "தேர்ந்தெடுக்கப்பட்டது",
     },
     units: {
       pair: "ஜோடி / pair",
@@ -2314,8 +2661,9 @@ const BASE_PASSBOOK_COPY: Record<"en-IN" | "hi-IN" | "ta-IN", PassbookCopy> = {
         },
         workType: {
           label: "வேலை வகை",
-          help: "வேலை வகையைத் தேர்ந்தெடுக்கவும் (தையல், ஹெம்மிங், பேக்கிங் போன்றவை).",
-          placeholder: "எ.கா. stitching",
+          help: "படத்தைப் பார்த்து வேலையைத் தேர்ந்தெடுக்கவும், அல்லது வேறு வேலையைத் தேர்ந்தெடுக்க, எழுத, பேச 'மற்ற வேலை' அழுத்தவும்.",
+          placeholder: "நீங்கள் செய்யும் எந்த வேலையையும் எழுதவும் / பேசவும்",
+          otherLabel: "மற்ற வேலை (பேசவும் அல்லது எழுதவும்)",
         },
         unit: {
           label: "அலகு (Unit)",
@@ -2675,7 +3023,7 @@ const WORK_TYPE_ALIASES: Record<string, WorkTypeKey> = {
   pack: "packing",
   beading: "beading",
   bead: "beading",
-  embroidery: "beading",
+  embroidery: "embroidery",
   piecework: "piecework",
   piece_work: "piecework",
 };
@@ -2716,7 +3064,16 @@ export function formatWorkTypeLabel(
   if (canonical) {
     return PASSBOOK_COPY[locale].workTypes[canonical];
   }
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return cleaned
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return word;
+      if (/^[a-z]/.test(word)) {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      }
+      return word;
+    })
+    .join(" ");
 }
 
 /** Formats a piecework `unit` into a natural localized label with clean fallback. */

@@ -73,7 +73,7 @@ class AuthRegisterRequest(StrictSchema):
     phone: str | None = Field(default=None, max_length=24)
     pin: str | None = Field(default=None, max_length=6)
     preferred_locale: str = "en-IN"
-    default_work_type: str | None = Field(default=None, max_length=40)
+    default_work_type: str | None = Field(default=None, max_length=120)
     default_unit: str | None = Field(default=None, max_length=20)
     default_rate_paise: UnitRatePaise | None = None
     default_contractor: str | None = Field(default=None, max_length=60)
@@ -119,7 +119,7 @@ class AuthPreferencesUpdateRequest(StrictSchema):
     name: str | None = Field(default=None, max_length=80)
     phone: str | None = Field(default=None, max_length=24)
     preferred_locale: str | None = None
-    default_work_type: str | None = Field(default=None, max_length=40)
+    default_work_type: str | None = Field(default=None, max_length=120)
     default_unit: str | None = Field(default=None, max_length=20)
     default_rate_paise: UnitRatePaise | None = None
     default_contractor: str | None = Field(default=None, max_length=60)

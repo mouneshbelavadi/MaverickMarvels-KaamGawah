@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import {
   updateActivePreferences,
   type ApiClientError,
@@ -10,15 +10,19 @@ import {
 } from "../api/client";
 import { navigateTo, ROUTE_PATHS } from "../app/router";
 import {
+  AlertTriangleIcon,
+  ArrowLeftIcon,
   CheckCircleIcon,
   LanguageIcon,
+  LogOutIcon,
   SettingsIcon,
   ShieldIcon,
   VolumeIcon,
 } from "../components/Icons";
 import { StatusBanner } from "../components/StatusBanner";
+import { WorkTypePicker } from "../components/WorkTypePicker";
 import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
-import { formatWorkTypeLabel, getPassbookCopy } from "../i18n/passbookCopy";
+import { getPassbookCopy } from "../i18n/passbookCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   getStrings,
@@ -48,8 +52,6 @@ export interface SettingsScreenProps {
   ) => Promise<ApiResult<DemoResetResponse>>;
   onRefreshWorkspace: () => Promise<void>;
 }
-
-const WORK_PRESETS = ["stitching", "hemming", "packing", "beading"] as const;
 
 interface SettingsLocalSectionCopy {
   privacyRecordsHeading: string;
@@ -140,6 +142,25 @@ export function SettingsScreen({
   const [isSpeakingGuide, setIsSpeakingGuide] = useState<boolean>(false);
   const [speechHelpNotice, setSpeechHelpNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    setPrefWorkType(workerProfile?.default_work_type || "stitching");
+    setPrefRateRupees(
+      workerProfile?.default_rate_paise
+        ? String(workerProfile.default_rate_paise / 100)
+        : "",
+    );
+    setPrefContractor(workerProfile?.default_contractor || "");
+  }, [
+    workerProfile?.id,
+    workerProfile?.default_work_type,
+    workerProfile?.default_rate_paise,
+    workerProfile?.default_contractor,
+  ]);
+
+  const workerInitial = workerProfile?.name.trim()
+    ? Array.from(workerProfile.name.trim())[0].toUpperCase()
+    : "W";
+
   async function handleSavePreferences(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (isSavingPrefs || !workerProfile) return;
@@ -149,17 +170,18 @@ export function SettingsScreen({
     let ratePaise: number | null = null;
     if (prefRateRupees.trim()) {
       const parsed = Number(prefRateRupees.trim());
-      if (!Number.isFinite(parsed) || parsed <= 0) {
-        setPrefsError(loginCopy.usualRatePlaceholder);
+      const rounded = Math.round(parsed * 100);
+      if (!Number.isFinite(parsed) || parsed <= 0 || rounded <= 0) {
+        setPrefsError(authChat.profileModal.rateInvalidError);
         return;
       }
-      ratePaise = Math.round(parsed * 100);
+      ratePaise = rounded;
     }
 
     setIsSavingPrefs(true);
     const res = await updateActivePreferences({
       preferred_locale: locale,
-      default_work_type: prefWorkType || null,
+      default_work_type: prefWorkType.trim() || null,
       default_unit: "pair",
       default_rate_paise: ratePaise,
       default_contractor: prefContractor.trim() || null,
@@ -230,324 +252,424 @@ export function SettingsScreen({
   }
 
   return (
-    <div className="kg-section">
-      <div className="kg-section-header">
-        <h1 id={pageHeadingId}>{strings.nav.tabs.settings}</h1>
+    <div className="kg-section kg-settings-screen">
+      <div className="kg-settings-header">
+        <h1 id={pageHeadingId} className="kg-settings-title">
+          {strings.nav.tabs.settings}
+        </h1>
         <button
           type="button"
-          className="kg-btn kg-btn--secondary"
+          className="kg-btn kg-btn--secondary kg-settings-back-btn"
           onClick={() => navigateTo(ROUTE_PATHS.speak)}
         >
+          <ArrowLeftIcon size={18} />
           <span>{passbookCopy.common.backToPassbook}</span>
         </button>
       </div>
 
-      {/* 1. Language & Voice Help */}
-      <section className="kg-card" aria-labelledby={langHeadingId}>
-        <div className="kg-section-header">
-          <h2 id={langHeadingId}>{strings.languageSwitcher.label}</h2>
-          <LanguageIcon size={20} />
-        </div>
-
-        <div className="kg-lang-group" role="group" aria-label="Language">
-          {SUPPORTED_LOCALES.map((code) => {
-            const isSelected = code === locale;
-            return (
-              <button
-                key={code}
-                type="button"
-                lang={code}
-                aria-pressed={isSelected}
-                className={isSelected ? "kg-lang-btn kg-lang-btn--active" : "kg-lang-btn"}
-                onClick={() => onLocaleChange(code)}
-              >
-                <span>{LOCALE_METADATA[code].nativeLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          style={{
-            borderTop: "1px solid var(--kg-border)",
-            paddingTop: "var(--kg-space-3)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--kg-space-2)",
-          }}
+      <div
+        className={
+          workerProfile
+            ? "kg-settings-grid kg-settings-grid--with-profile"
+            : "kg-settings-grid"
+        }
+      >
+        {/* 1. Language & Voice Help */}
+        <section
+          className="kg-card kg-settings-card kg-settings-card--lang"
+          aria-labelledby={langHeadingId}
         >
-          <p className="kg-field-label">{simple.helpHeading}</p>
-          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-            {chatCopy.spokenAppHelp}
-          </p>
-          <div className="kg-action-group">
-            <button
-              type="button"
-              className="kg-btn kg-btn--secondary"
-              onClick={handleHearHelp}
-            >
-              <VolumeIcon size={20} />
-              <span>
-                {isSpeakingGuide ? loginCopy.stopInstructionsBtn : chatCopy.hearAppHelpBtn}
+          <div className="kg-settings-card-header">
+            <div className="kg-settings-title-group">
+              <span className="kg-settings-icon" aria-hidden="true">
+                <LanguageIcon size={18} />
               </span>
-            </button>
-          </div>
-          {speechHelpNotice || !voiceCapabilities.ttsVoiceAvailableForLocale ? (
-            <p className="kg-field-hint" role="status">
-              {speechHelpNotice ?? voiceCopy.ttsVoiceMissingNote}
-            </p>
-          ) : null}
-          <p className="kg-field-hint">
-            {!voiceCapabilities.isSecureContext
-              ? voiceCopy.micUnavailableInsecure
-              : !voiceCapabilities.sttSupported
-                ? voiceCopy.micUnsupportedBrowser
-                : voiceCopy.micReadyLabel}
-          </p>
-          {capabilitiesResult?.ok ? (
-            <p className="kg-field-hint">
-              {strings.diagnostics.labels.speechProvider}:{" "}
-              <span>{capabilitiesResult.data.speech_provider}</span> ·{" "}
-              {strings.diagnostics.labels.uploadStt}:{" "}
-              <span>
-                {capabilitiesResult.data.upload_stt_configured
-                  ? strings.diagnostics.values.configured
-                  : strings.diagnostics.values.notConfiguredKeyNotSet}
-              </span>{" "}
-              · {strings.diagnostics.labels.llmParser}:{" "}
-              <span>
-                {capabilitiesResult.data.llm_parser_configured
-                  ? strings.diagnostics.values.configured
-                  : strings.diagnostics.values.notConfiguredKeyNotSet}
-              </span>
-            </p>
-          ) : null}
-        </div>
-      </section>
-
-      {/* 2. Your Profile & Work Defaults */}
-      {workerProfile ? (
-        <section className="kg-card kg-card--confirmed" aria-labelledby={profileHeadingId}>
-          <div className="kg-section-header">
-            <h2 id={profileHeadingId}>{simple.profileHeading}</h2>
-            <span className="kg-pill kg-pill--info">
-              <span className="kg-avatar-dot" aria-hidden="true">
-                {workerProfile.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span>{workerProfile.name}</span>
-            </span>
+              <h2 id={langHeadingId}>{strings.languageSwitcher.label}</h2>
+            </div>
           </div>
 
-          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-            {simple.preferencesHint}
-          </p>
-
-          <form className="kg-section" onSubmit={(e) => void handleSavePreferences(e)} noValidate>
-            <div>
-              <p className="kg-field-label">{loginCopy.usualWorkLabel}</p>
-              <div className="kg-filter-row" style={{ marginTop: "0.35rem" }}>
-                {WORK_PRESETS.map((wt) => (
+          <div className="kg-settings-row">
+            <div className="kg-lang-group" role="group" aria-label="Language">
+              {SUPPORTED_LOCALES.map((code) => {
+                const isSelected = code === locale;
+                return (
                   <button
-                    key={wt}
+                    key={code}
                     type="button"
+                    lang={code}
+                    aria-pressed={isSelected}
                     className={
-                      prefWorkType === wt ? "kg-filter-chip kg-filter-chip--active" : "kg-filter-chip"
+                      isSelected ? "kg-lang-btn kg-lang-btn--active" : "kg-lang-btn"
                     }
-                    onClick={() => setPrefWorkType(wt)}
+                    onClick={() => onLocaleChange(code)}
                   >
-                    <span>{formatWorkTypeLabel(wt, locale)}</span>
+                    <span>{LOCALE_METADATA[code].nativeLabel}</span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
+          </div>
 
-            <div className="kg-form-grid">
-              <div className="kg-field">
-                <label className="kg-field-label" htmlFor="kg-pref-rate">
-                  {loginCopy.usualRateLabel}
-                </label>
-                <input
-                  id="kg-pref-rate"
-                  type="number"
-                  inputMode="decimal"
-                  min="1"
-                  className="kg-input"
-                  value={prefRateRupees}
-                  onChange={(e) => setPrefRateRupees(e.target.value)}
-                  placeholder={loginCopy.usualRatePlaceholder}
-                />
-              </div>
-
-              <div className="kg-field">
-                <label className="kg-field-label" htmlFor="kg-pref-ctr">
-                  {loginCopy.usualContractorLabel}
-                </label>
-                <input
-                  id="kg-pref-ctr"
-                  type="text"
-                  className="kg-input"
-                  value={prefContractor}
-                  onChange={(e) => setPrefContractor(e.target.value)}
-                  placeholder={loginCopy.usualContractorPlaceholder}
-                />
-              </div>
+          <div className="kg-settings-row kg-settings-row--divided">
+            <div className="kg-settings-row-head">
+              <span className="kg-settings-row-icon" aria-hidden="true">
+                <VolumeIcon size={18} />
+              </span>
+              <p className="kg-field-label">{simple.helpHeading}</p>
             </div>
-
-            {prefsError ? <p className="kg-field-error">{prefsError}</p> : null}
-            {prefsSavedBanner ? (
-              <StatusBanner
-                tone="ready"
-                title={simple.savedPreferencesMsg}
-                locale={locale}
-                role="status"
-              />
-            ) : null}
-
+            <p className="kg-settings-desc">{chatCopy.spokenAppHelp}</p>
             <div className="kg-action-group">
               <button
-                type="submit"
-                className="kg-btn kg-btn--primary"
-                disabled={isSavingPrefs}
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={handleHearHelp}
               >
-                <CheckCircleIcon size={18} />
+                <VolumeIcon size={18} />
                 <span>
-                  {isSavingPrefs ? simple.savingPreferencesBtn : simple.savePreferencesBtn}
+                  {isSpeakingGuide ? loginCopy.stopInstructionsBtn : chatCopy.hearAppHelpBtn}
                 </span>
               </button>
             </div>
-          </form>
+            {speechHelpNotice || !voiceCapabilities.ttsVoiceAvailableForLocale ? (
+              <p className="kg-field-hint kg-settings-status-note" role="status">
+                {speechHelpNotice ?? voiceCopy.ttsVoiceMissingNote}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="kg-settings-row kg-settings-row--divided kg-settings-row--subtle">
+            <p className="kg-field-hint kg-settings-status-note">
+              {!voiceCapabilities.isSecureContext
+                ? voiceCopy.micUnavailableInsecure
+                : !voiceCapabilities.sttSupported
+                  ? voiceCopy.micUnsupportedBrowser
+                  : voiceCopy.micReadyLabel}
+            </p>
+            {capabilitiesResult?.ok ? (
+              <p className="kg-field-hint kg-settings-cap-line">
+                {strings.diagnostics.labels.speechProvider}:{" "}
+                <span>{capabilitiesResult.data.speech_provider}</span> ·{" "}
+                {strings.diagnostics.labels.uploadStt}:{" "}
+                <span>
+                  {capabilitiesResult.data.upload_stt_configured
+                    ? strings.diagnostics.values.configured
+                    : strings.diagnostics.values.notConfiguredKeyNotSet}
+                </span>{" "}
+                · {strings.diagnostics.labels.llmParser}:{" "}
+                <span>
+                  {capabilitiesResult.data.llm_parser_configured
+                    ? strings.diagnostics.values.configured
+                    : strings.diagnostics.values.notConfiguredKeyNotSet}
+                </span>
+              </p>
+            ) : null}
+          </div>
         </section>
-      ) : null}
 
-      {/* 3. Privacy & Local Records */}
-      <section className="kg-card" aria-labelledby={dataHeadingId}>
-        <div className="kg-section-header">
-          <h2 id={dataHeadingId}>{sectionCopy.privacyRecordsHeading}</h2>
-          <ShieldIcon size={20} />
-        </div>
-        <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
-          {simple.dataHint}
-        </p>
-
-        <div className="kg-action-group">
-          <button
-            type="button"
-            className="kg-btn kg-btn--secondary"
-            disabled={isResetting}
-            onClick={() => setPendingResetMode("canonical_demo")}
+        {/* 2. Your Profile & Work Defaults */}
+        {workerProfile ? (
+          <section
+            className="kg-card kg-settings-card kg-settings-card--profile"
+            aria-labelledby={profileHeadingId}
           >
-            <span>{simple.loadSampleBtn}</span>
-          </button>
-        </div>
+            <div className="kg-settings-card-header">
+              <div className="kg-settings-title-group">
+                <span className="kg-settings-icon" aria-hidden="true">
+                  <SettingsIcon size={18} />
+                </span>
+                <h2 id={profileHeadingId}>{simple.profileHeading}</h2>
+              </div>
+              <span className="kg-pill kg-settings-worker-pill">
+                <span className="kg-avatar-dot" aria-hidden="true">
+                  {workerInitial}
+                </span>
+                <span>{workerProfile.name}</span>
+              </span>
+            </div>
 
-        {pendingResetMode === "canonical_demo" ? (
-          <div className="kg-card kg-card--caution" role="region">
-            <p>{simple.clearAllConfirm}</p>
+            <form
+              className="kg-settings-form"
+              onSubmit={(e) => void handleSavePreferences(e)}
+              noValidate
+            >
+              <div className="kg-settings-row">
+                <p className="kg-settings-desc">{simple.preferencesHint}</p>
+                <WorkTypePicker
+                  value={prefWorkType}
+                  onChange={setPrefWorkType}
+                  locale={locale}
+                  label={loginCopy.usualWorkLabel}
+                  idPrefix="kg-settings-work-type"
+                  onBeforeAudioAction={() => {
+                    if (isSpeakingGuide) {
+                      stopAllSpeechSynthesis();
+                      setIsSpeakingGuide(false);
+                    }
+                  }}
+                />
+              </div>
+
+              <div className="kg-settings-row kg-settings-row--divided">
+                <div className="kg-form-grid">
+                  <div className="kg-field">
+                    <label className="kg-field-label" htmlFor="kg-pref-rate">
+                      {loginCopy.usualRateLabel}
+                    </label>
+                    <input
+                      id="kg-pref-rate"
+                      type="number"
+                      inputMode="decimal"
+                      min="1"
+                      className="kg-input"
+                      value={prefRateRupees}
+                      onChange={(e) => setPrefRateRupees(e.target.value)}
+                      placeholder={loginCopy.usualRatePlaceholder}
+                    />
+                  </div>
+
+                  <div className="kg-field">
+                    <label className="kg-field-label" htmlFor="kg-pref-ctr">
+                      {loginCopy.usualContractorLabel}
+                    </label>
+                    <input
+                      id="kg-pref-ctr"
+                      type="text"
+                      className="kg-input"
+                      value={prefContractor}
+                      onChange={(e) => setPrefContractor(e.target.value)}
+                      placeholder={loginCopy.usualContractorPlaceholder}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="kg-settings-row kg-settings-row--divided kg-settings-form-footer">
+                {prefsError ? (
+                  <p className="kg-field-error" role="alert">
+                    {prefsError}
+                  </p>
+                ) : null}
+                {prefsSavedBanner ? (
+                  <StatusBanner
+                    tone="ready"
+                    title={simple.savedPreferencesMsg}
+                    locale={locale}
+                    role="status"
+                  />
+                ) : null}
+
+                <div className="kg-action-group">
+                  <button
+                    type="submit"
+                    className="kg-btn kg-btn--primary"
+                    disabled={isSavingPrefs}
+                  >
+                    <CheckCircleIcon size={18} />
+                    <span>
+                      {isSavingPrefs
+                        ? simple.savingPreferencesBtn
+                        : simple.savePreferencesBtn}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+        ) : null}
+
+        {/* 3. Privacy & Local Records */}
+        <section
+          className="kg-card kg-settings-card kg-settings-card--privacy"
+          aria-labelledby={dataHeadingId}
+        >
+          <div className="kg-settings-card-header">
+            <div className="kg-settings-title-group">
+              <span className="kg-settings-icon" aria-hidden="true">
+                <ShieldIcon size={18} />
+              </span>
+              <h2 id={dataHeadingId}>{sectionCopy.privacyRecordsHeading}</h2>
+            </div>
+          </div>
+
+          <div className="kg-settings-row">
+            <p className="kg-settings-desc">{simple.dataHint}</p>
+
             <div className="kg-action-group">
-              <button
-                type="button"
-                className="kg-btn kg-btn--primary"
-                disabled={isResetting}
-                onClick={() => void handleConfirmReset()}
-              >
-                <span>{passbookCopy.common.confirmSave}</span>
-              </button>
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
                 disabled={isResetting}
-                onClick={() => setPendingResetMode(null)}
+                onClick={() => {
+                  setResetError(null);
+                  setResetMessage(null);
+                  setPendingResetMode("canonical_demo");
+                }}
               >
-                <span>{passbookCopy.common.cancel}</span>
+                <span>{simple.loadSampleBtn}</span>
               </button>
             </div>
+
+            {pendingResetMode === "canonical_demo" ? (
+              <div
+                className="kg-card kg-card--caution kg-settings-confirm-box"
+                role="region"
+                aria-label={simple.loadSampleBtn}
+              >
+                <p>{simple.clearAllConfirm}</p>
+                <div className="kg-action-group">
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--primary"
+                    disabled={isResetting}
+                    onClick={() => void handleConfirmReset()}
+                  >
+                    <span>{passbookCopy.common.confirmSave}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="kg-btn kg-btn--secondary"
+                    disabled={isResetting}
+                    onClick={() => setPendingResetMode(null)}
+                  >
+                    <span>{passbookCopy.common.cancel}</span>
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {resetMessage ? (
+              <StatusBanner
+                tone="ready"
+                title={resetMessage}
+                locale={locale}
+                role="status"
+              />
+            ) : null}
+            {resetError && pendingResetMode !== "empty" ? (
+              <StatusBanner
+                tone="warning"
+                title={resetError.message}
+                locale={locale}
+                role="alert"
+              />
+            ) : null}
           </div>
-        ) : null}
+        </section>
 
-        {resetMessage ? (
-          <StatusBanner tone="ready" title={resetMessage} locale={locale} role="status" />
-        ) : null}
-        {resetError && pendingResetMode !== "empty" ? (
-          <StatusBanner tone="warning" title={resetError.message} locale={locale} role="alert" />
-        ) : null}
-      </section>
-
-      {/* 4. Account & Danger Zone */}
-      <section className="kg-card" aria-labelledby={accountHeadingId}>
-        <div className="kg-section-header">
-          <h2 id={accountHeadingId}>{sectionCopy.accountHeading}</h2>
-          <SettingsIcon size={20} />
-        </div>
-
-        {workerProfile ? (
-          <div className="kg-summary-row">
-            <div className="kg-summary-row-label">
-              <span className="kg-field-hint">{simple.signedInAsLabel}: </span>
-              <strong>{workerProfile.name}</strong>
-              {workerProfile.phone ? (
-                <span className="kg-field-hint kg-num"> · {workerProfile.phone}</span>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              className="kg-btn kg-btn--secondary"
-              onClick={() => void onLogout()}
-            >
-              <span>{simple.switchAccountBtn}</span>
-            </button>
-          </div>
-        ) : null}
-
-        <div
-          style={{
-            borderTop: "1px solid var(--kg-border)",
-            paddingTop: "var(--kg-space-3)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--kg-space-2)",
-          }}
+        {/* 4. Account & Danger Zone */}
+        <section
+          className="kg-card kg-settings-card kg-settings-card--account"
+          aria-labelledby={accountHeadingId}
         >
-          <p className="kg-field-label">{sectionCopy.dangerZoneLabel}</p>
-          <div className="kg-action-group">
-            <button
-              type="button"
-              className="kg-btn kg-btn--danger"
-              disabled={isResetting}
-              onClick={() => setPendingResetMode("empty")}
-            >
-              <span>{simple.clearAllBtn}</span>
-            </button>
+          <div className="kg-settings-card-header">
+            <div className="kg-settings-title-group">
+              <span className="kg-settings-icon" aria-hidden="true">
+                <SettingsIcon size={18} />
+              </span>
+              <h2 id={accountHeadingId}>{sectionCopy.accountHeading}</h2>
+            </div>
           </div>
 
-          {pendingResetMode === "empty" ? (
-            <div className="kg-card kg-card--caution" role="region">
-              <p>{simple.clearAllConfirm}</p>
-              <div className="kg-action-group">
+          {workerProfile ? (
+            <div className="kg-settings-row kg-settings-account-row">
+              <div className="kg-settings-account-identity">
+                <span
+                  className="kg-avatar-dot kg-settings-account-avatar"
+                  aria-hidden="true"
+                >
+                  {workerInitial}
+                </span>
+                <div className="kg-summary-row-label">
+                  <span className="kg-field-hint">{simple.signedInAsLabel}: </span>
+                  <strong>{workerProfile.name}</strong>
+                  {workerProfile.phone ? (
+                    <span className="kg-field-hint kg-num">
+                      {" "}
+                      · {workerProfile.phone}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="kg-btn kg-btn--secondary"
+                onClick={() => void onLogout()}
+              >
+                <LogOutIcon size={18} />
+                <span>{simple.switchAccountBtn}</span>
+              </button>
+            </div>
+          ) : null}
+
+          <div
+            className={
+              workerProfile
+                ? "kg-settings-row kg-settings-row--divided kg-settings-danger-row"
+                : "kg-settings-row kg-settings-danger-row"
+            }
+          >
+            <div className="kg-settings-danger-zone">
+              <div className="kg-settings-danger-header">
+                <div className="kg-settings-danger-copy">
+                  <AlertTriangleIcon size={18} />
+                  <p className="kg-settings-danger-title">
+                    {sectionCopy.dangerZoneLabel}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  className="kg-btn kg-btn--danger"
+                  className="kg-btn kg-btn--danger kg-settings-danger-cta"
                   disabled={isResetting}
-                  onClick={() => void handleConfirmReset()}
+                  onClick={() => {
+                    setResetError(null);
+                    setResetMessage(null);
+                    setPendingResetMode("empty");
+                  }}
                 >
-                  <span>{passbookCopy.common.confirmSave}</span>
-                </button>
-                <button
-                  type="button"
-                  className="kg-btn kg-btn--secondary"
-                  disabled={isResetting}
-                  onClick={() => setPendingResetMode(null)}
-                >
-                  <span>{passbookCopy.common.cancel}</span>
+                  <span>{simple.clearAllBtn}</span>
                 </button>
               </div>
-            </div>
-          ) : null}
 
-          {resetError && pendingResetMode === "empty" ? (
-            <StatusBanner tone="warning" title={resetError.message} locale={locale} role="alert" />
-          ) : null}
-        </div>
-      </section>
+              {pendingResetMode === "empty" ? (
+                <div
+                  className="kg-card kg-card--caution kg-settings-confirm-box"
+                  role="region"
+                  aria-label={sectionCopy.dangerZoneLabel}
+                >
+                  <p>{simple.clearAllConfirm}</p>
+                  <div className="kg-action-group">
+                    <button
+                      type="button"
+                      className="kg-btn kg-btn--danger"
+                      disabled={isResetting}
+                      onClick={() => void handleConfirmReset()}
+                    >
+                      <span>{passbookCopy.common.confirmSave}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="kg-btn kg-btn--secondary"
+                      disabled={isResetting}
+                      onClick={() => setPendingResetMode(null)}
+                    >
+                      <span>{passbookCopy.common.cancel}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {resetError && pendingResetMode === "empty" ? (
+                <StatusBanner
+                  tone="warning"
+                  title={resetError.message}
+                  locale={locale}
+                  role="alert"
+                />
+              ) : null}
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

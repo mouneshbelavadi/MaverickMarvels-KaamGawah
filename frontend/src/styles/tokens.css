@@ -1,107 +1,145 @@
 /*
- * KaamGawah — Bolti Passbook: "Speaking Work Journal" Design Tokens
+ * KaamGawah — Bolti Passbook: Wispr Flow Warm-Paper & Forest Teal Design Tokens
  *
- * Calm paper-and-cobalt visual system:
- * - Soft daylight journal canvas (#F5F7FB) paired with clean pure white surfaces (#FFFFFF)
- * - Midnight slate ink (#142338, 15.82:1 on white) and legible supporting ink (#536176, 6.29:1)
- * - Authoritative Cobalt primary actions (#2457C5, 6.47:1 with white ink; hover #1D46A3, 8.55:1)
- * - Accessible >= 3:1 control boundaries (#7A889E, 3.59:1 on white)
- * - Restrained caution (#92400E on #FFF5DF) & accepted/success (#166534 on #EFF8F0) treatments
- * - Locally bundled Plus Jakarta Sans + Noto Sans + Indic script families (offline safe)
+ * - Warm paper canvas (#FCFCFB) with stone sidebar/card surfaces (#F5F4F0) and crisp white panels (#FFFFFF)
+ * - Obsidian ink (#1A1A1A) with muted stone secondary ink (#55534E / #706E68) and warm borders (#E3E0D9)
+ * - Forest Teal voice accent (#034F46) with supporting teal ramp, soft lavender callouts, and warm amber/green/red semantics
+ * - Locally bundled Inter, Instrument Serif, and Noto Sans + Indic script families (zero CDN requests)
  */
 
 :root {
-  /* Core surfaces */
-  --kg-bg: #F5F7FB;
-  --kg-surface: #FFFFFF;
-  --kg-surface-muted: #EEF2F8;
-  --kg-surface-inset: #F8FAFD;
+  /* Core Wispr Flow Surfaces & Ink */
+  --background: #FCFCFB;
+  --sidebar: #F5F4F0;
+  --card: #F5F4F0;
+  --surface: #FFFFFF;
+  --active: #EEEBE3;
+  --hover: #EEEBE3;
+  --border: #E3E0D9;
 
-  /* Borders & Hairlines */
-  --kg-border: #DCE4F0;
-  --kg-border-strong: #7A889E;
+  --text-primary: #1A1A1A;
+  --text-secondary: #55534E;
+  --text-muted: #706E68;
 
-  /* Ink & Brand Cobalt */
-  --kg-ink: #142338;
-  --kg-ink-muted: #536176;
-  --kg-primary: #2457C5;
-  --kg-primary-strong: #1D46A3;
-  --kg-primary-pressed: #163682;
-  --kg-primary-soft: #EAF1FD;
-  --kg-primary-soft-ink: #1E4AA8;
-  --kg-primary-glow: rgba(36, 87, 197, 0.22);
-  --kg-on-primary: #FFFFFF;
+  /* Actions & Brand Accents */
+  --primary: #1A1A1A;
+  --primary-hover: #333333;
+  --primary-text: #FFFFFF;
+  --secondary: #EEEBE3;
 
-  /* Semantic Status Surfaces (always paired with icon, label, and border pattern) */
-  --kg-caution-bg: #FFF5DF;
-  --kg-caution-ink: #92400E;
-  --kg-caution-border: #B45309;
+  --voice-primary: #034F46;
+  --teal-dark: #1A5C5C;
+  --teal-medium: #369489;
+  --teal-light: #68BDB0;
+  --teal-pale: #CEEDEA;
 
-  --kg-danger-bg: #FEF2F2;
-  --kg-danger-ink: #9F1239;
-  --kg-danger-border: #DC2626;
+  --lavender: #F4E1FF;
+  --lavender-soft: #FAF1FF;
+  --orange: #FFA946;
 
-  --kg-badge-info-bg: #EAF1FD;
-  --kg-badge-info-ink: #1E4AA8;
+  /* Semantic Status */
+  --success: #166534;
+  --success-bg: #E8F3E9;
+  --warning: #925400;
+  --warning-bg: #FFF1DD;
+  --danger: #B42318;
+  --danger-bg: #FEECEB;
+  --neutral: #55534E;
+  --neutral-bg: #EEEBE3;
 
-  --kg-accepted-bg: #EFF8F0;
-  --kg-accepted-ink: #166534;
-  --kg-accepted-border: #2E7D4F;
+  /* Typography */
+  --font-primary: "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Malayalam", "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Instrument Serif", "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", "Noto Sans Malayalam", Georgia, serif;
+  --font-size-body: 15px;
+  --font-size-heading: 30px;
+  --font-size-section: 20px;
+  --font-size-financial: 32px;
 
-  /* Keyboard Focus & Modal Overlay */
-  --kg-focus-ring: #2457C5;
-  --kg-overlay: rgba(20, 35, 56, 0.54);
+  /* Radii */
+  --radius-input: 8px;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-modal: 20px;
+  --radius-workspace: 24px;
+  --radius-pill: 999px;
 
-  /* Tested Multilingual Offline Font Families */
-  --kg-font-display:
-    "Plus Jakarta Sans Variable",
-    "Noto Sans",
-    "Noto Sans Devanagari",
-    "Noto Sans Tamil",
-    "Noto Sans Telugu",
-    "Noto Sans Kannada",
-    "Noto Sans Malayalam",
-    "Nirmala UI",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  /* Layout & Touch Sizing */
+  --sidebar-width: 224px;
+  --content-width: 1280px;
+  --page-padding: 32px;
+  --card-padding: 24px;
+  --section-gap: 24px;
+  --button-height: 44px;
+  --voice-height: 56px;
+  --bottom-nav-height: 64px;
 
-  --kg-font-sans:
-    "Noto Sans",
-    "Noto Sans Devanagari",
-    "Noto Sans Tamil",
-    "Noto Sans Telugu",
-    "Noto Sans Kannada",
-    "Noto Sans Malayalam",
-    "Plus Jakarta Sans Variable",
-    "Nirmala UI",
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
+  /* Elevation & Motion */
+  --shadow-card: none;
+  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.10);
+  --transition: 180ms ease-out;
 
-  /* Readable Work-Journal Type Scale (18px primary copy, 36-44px major amounts) */
-  --kg-text-hero: clamp(2.25rem, 1.85rem + 1.25vw, 2.75rem);
-  --kg-text-title: clamp(1.5rem, 1.35rem + 0.7vw, 2rem);
-  --kg-text-h1: clamp(1.45rem, 1.3rem + 0.65vw, 1.85rem);
-  --kg-text-h2: 1.25rem;
-  --kg-text-body: 1.125rem;
-  --kg-text-secondary: 1rem;
-  --kg-text-label: 1rem;
-  --kg-text-hint: 0.9375rem;
-  --kg-text-sm: 0.875rem;
+  /* Legacy --kg-* Aliases Mapped to Wispr Flow Tokens */
+  --kg-bg: var(--background);
+  --kg-surface: var(--surface);
+  --kg-surface-muted: var(--card);
+  --kg-surface-inset: var(--sidebar);
+
+  --kg-border: var(--border);
+  --kg-border-strong: #8D8980;
+
+  --kg-ink: var(--text-primary);
+  --kg-ink-muted: var(--text-secondary);
+
+  --kg-primary: var(--primary);
+  --kg-primary-strong: var(--primary-hover);
+  --kg-primary-pressed: #000000;
+  --kg-primary-soft: var(--teal-pale);
+  --kg-primary-soft-ink: var(--voice-primary);
+  --kg-primary-glow: rgba(3, 79, 70, 0.16);
+  --kg-on-primary: var(--primary-text);
+
+  --kg-voice-primary: var(--voice-primary);
+  --kg-voice-gradient: linear-gradient(135deg, #034F46 0%, #1A5C5C 100%);
+
+  --kg-caution-bg: var(--warning-bg);
+  --kg-caution-ink: var(--warning);
+  --kg-caution-border: #D98A2B;
+
+  --kg-danger-bg: var(--danger-bg);
+  --kg-danger-ink: var(--danger);
+  --kg-danger-border: #D9655C;
+
+  --kg-badge-info-bg: var(--lavender-soft);
+  --kg-badge-info-ink: var(--voice-primary);
+
+  --kg-accepted-bg: var(--success-bg);
+  --kg-accepted-ink: var(--success);
+  --kg-accepted-border: #55A672;
+
+  --kg-focus-ring: var(--voice-primary);
+  --kg-overlay: rgba(26, 26, 26, 0.45);
+
+  --kg-font-display: var(--font-display);
+  --kg-font-sans: var(--font-primary);
+
+  --kg-text-hero: var(--font-size-financial);
+  --kg-text-title: var(--font-size-heading);
+  --kg-text-h1: var(--font-size-heading);
+  --kg-text-h2: var(--font-size-section);
+  --kg-text-body: var(--font-size-body);
+  --kg-text-secondary: 15px;
+  --kg-text-label: 14px;
+  --kg-text-hint: 14px;
+  --kg-text-sm: 13px;
 
   --kg-leading-tight: 1.18;
   --kg-leading-heading: 1.34;
   --kg-leading-body: 1.56;
 
-  /* Generous Accessible Touch Sizing (48px minimum) */
-  --kg-tap-min: 3rem;
-  --kg-tap-primary: 3.5rem;
+  --kg-tap-min: var(--button-height);
+  --kg-tap-primary: var(--voice-height);
   --kg-tap-gap: 0.625rem;
 
-  /* 4/8px Rhythm Spacing Scale */
   --kg-space-1: 0.25rem;
   --kg-space-2: 0.5rem;
   --kg-space-3: 0.75rem;
@@ -110,33 +148,45 @@
   --kg-space-6: 1.5rem;
   --kg-space-8: 2rem;
 
-  /* Modest Panel Corners + Concentric Inner Radius Pairings */
-  --kg-radius-sm: 0.5rem;
-  --kg-radius-md: 0.75rem;
-  --kg-radius-lg: 1rem;
-  --kg-radius-xl: 1.25rem;
-  --kg-radius-pill: 9999px;
+  --kg-radius-sm: var(--radius-input);
+  --kg-radius-md: var(--radius-card);
+  --kg-radius-lg: 16px;
+  --kg-radius-xl: var(--radius-modal);
+  --kg-radius-pill: var(--radius-pill);
 
-  /* Compact Shell Proportions (~208px rail, ~1120px readable workspace cap) */
-  --kg-rail-width: 13rem;
-  --kg-content-max: 70rem;
-  --kg-bottom-nav-height: 4.85rem;
-  --kg-topbar-clearance: 5.5rem;
+  --kg-rail-width: var(--sidebar-width);
+  --kg-content-max: var(--content-width);
+  --kg-bottom-nav-height: 64px;
+  --kg-topbar-clearance: 76px;
 
-  /* Soft Restrained Elevation */
-  --kg-shadow-card: 0 1px 2px rgba(20, 35, 56, 0.04), 0 4px 12px rgba(20, 35, 56, 0.035);
-  --kg-shadow-elevated: 0 2px 6px rgba(20, 35, 56, 0.05), 0 10px 26px rgba(20, 35, 56, 0.06);
-  --kg-shadow-cta: 0 4px 12px rgba(36, 87, 197, 0.24), 0 1px 3px rgba(36, 87, 197, 0.14);
-  --kg-shadow-nav: 0 -2px 12px rgba(20, 35, 56, 0.06);
-  --kg-shadow-dialog: 0 12px 36px rgba(20, 35, 56, 0.22), 0 2px 8px rgba(20, 35, 56, 0.08);
+  --kg-shadow-card: var(--shadow-card);
+  --kg-shadow-elevated: 0 4px 16px rgba(26, 26, 26, 0.05);
+  --kg-shadow-cta: 0 2px 8px rgba(3, 79, 70, 0.22);
+  --kg-shadow-nav: 0 -1px 0 var(--border);
+  --kg-shadow-dialog: var(--shadow-modal);
 
-  /* Purposeful Transitions */
-  --kg-transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
-  --kg-transition-modal: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --kg-transition-fast: var(--transition);
+  --kg-transition-modal: 200ms ease-out;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-padding: 16px;
+    --card-padding: 16px;
+    --section-gap: 16px;
+    --font-size-heading: 26px;
+    --font-size-section: 18px;
+    --font-size-financial: 28px;
+    --radius-workspace: 16px;
+    --button-height: 48px;
+    --voice-height: 64px;
+    --bottom-nav-height: 64px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --transition: 0ms;
     --kg-transition-fast: 0ms;
     --kg-transition-modal: 0ms;
   }

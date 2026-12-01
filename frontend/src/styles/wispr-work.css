@@ -1,0 +1,730 @@
+/*
+ * KaamGawah x Wispr Flow — Work Passbook Stylesheet (`/work` & `/work/:id`)
+ *
+ * Uses Wispr Flow CSS variables from `tokens.css` exclusively (zero cobalt/blue hex):
+ * - Warm paper master list & timeline panels (`--card: #F5F4F0`)
+ * - Crisp `#FFFFFF` (`--surface`) detail cards with `12px` radius (`--radius-card`),
+ *   `1px solid var(--border)` (`#E3E0D9`), and `--shadow-card: none`
+ * - `Instrument Serif` (`--font-display`, 30px desktop / 26px mobile) page title +
+ *   `Inter` (`--font-primary`) tabular currency figures (32px desktop / 28px mobile)
+ * - Selected batch highlight: `2px solid var(--voice-primary)` (`#034F46`) + soft `--teal-pale` (`#CEEDEA`)
+ * - Exact Section 2 4-way piece reconciliation colors:
+ *     Accepted    (`--success-bg` #E8F3E9 / `--success` #166534 / #C5E2C8)
+ *     Rework      (`--warning-bg` #FFF1DD / `--warning` #925400 / #F3D39E)
+ *     Rejected    (`--neutral-bg` #EEEBE3 / `--neutral` #55534E / `--border` #E3E0D9)
+ *     Unaccounted (`--danger-bg`  #FEECEB / `--danger`  #B42318 / #F5C7C4)
+ * - Responsive desktop master-detail & 320px–767px mobile / 200% text-zoom reflow
+ */
+
+.kg-work-passbook,
+.kg-work-receipt-modal {
+  /* Work Passbook exact Section 2 piece-card borders & soft teal tint (non-blue) */
+  --work-accepted-border: #C5E2C8;
+  --work-rework-border: #F3D39E;
+  --work-rejected-border: var(--border);
+  --work-unaccounted-border: #F5C7C4;
+  --work-teal-tint: #EBF7F5;
+  --work-radius-inner: 10px;
+
+  font-family: var(--font-primary);
+  color: var(--text-primary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Page Header & Display Heading                                              */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-work-page-header {
+  align-items: center;
+  gap: var(--kg-space-3) var(--kg-space-4);
+  padding-bottom: var(--kg-space-1);
+}
+
+.kg-work-passbook .kg-work-page-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading); /* 30px desktop, 26px <= 767px via tokens.css */
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook h2,
+.kg-work-passbook h3,
+.kg-work-passbook h4 {
+  font-family: var(--font-primary);
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-work-detail-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Buttons, Pills, Banners & Focus Rings (Zero Cobalt/Blue)                   */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-btn,
+.kg-work-receipt-modal .kg-btn {
+  min-height: var(--kg-tap-min);
+  min-width: var(--kg-tap-min);
+  font-family: var(--font-primary);
+  border-radius: var(--radius-button);
+  box-shadow: var(--shadow-card);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: background-color var(--transition), border-color var(--transition),
+    color var(--transition);
+}
+
+.kg-work-passbook .kg-btn--primary,
+.kg-work-receipt-modal .kg-btn--primary {
+  background-color: var(--primary);
+  color: var(--primary-text);
+  border: 1px solid var(--primary);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-btn--secondary,
+.kg-work-receipt-modal .kg-btn--secondary {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--kg-border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-btn--ghost {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--kg-border-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-btn--danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--work-unaccounted-border);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-btn:disabled,
+.kg-work-passbook .kg-btn[aria-disabled="true"],
+.kg-work-receipt-modal .kg-btn:disabled,
+.kg-work-receipt-modal .kg-btn[aria-disabled="true"] {
+  background-color: var(--card);
+  color: var(--text-muted);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .kg-work-passbook .kg-btn--primary:hover:not(:disabled),
+  .kg-work-receipt-modal .kg-btn--primary:hover:not(:disabled) {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+
+  .kg-work-passbook .kg-btn--secondary:hover:not(:disabled),
+  .kg-work-passbook .kg-btn--ghost:hover:not(:disabled),
+  .kg-work-receipt-modal .kg-btn--secondary:hover:not(:disabled) {
+    background-color: var(--hover);
+    border-color: var(--text-primary);
+  }
+
+  .kg-work-passbook .kg-btn--danger:hover:not(:disabled) {
+    background-color: var(--danger);
+    color: var(--primary-text);
+    border-color: var(--danger);
+  }
+}
+
+.kg-work-passbook :where(a, button, input, select, textarea, [tabindex]):focus-visible,
+.kg-work-receipt-modal :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--voice-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--surface), 0 0 0 7px var(--kg-primary-glow);
+}
+
+.kg-work-passbook .kg-checkbox-row,
+.kg-work-receipt-modal .kg-checkbox-row {
+  background-color: var(--surface);
+  border: 1px solid var(--kg-border-strong);
+  border-radius: var(--radius-input);
+  color: var(--text-primary);
+  min-height: var(--kg-tap-min);
+}
+
+.kg-work-passbook .kg-checkbox-row input[type="checkbox"],
+.kg-work-receipt-modal .kg-checkbox-row input[type="checkbox"] {
+  accent-color: var(--voice-primary);
+}
+
+.kg-work-passbook .kg-checkbox-row:has(input:focus-visible),
+.kg-work-passbook .kg-checkbox-row:focus-within,
+.kg-work-receipt-modal .kg-checkbox-row:has(input:focus-visible),
+.kg-work-receipt-modal .kg-checkbox-row:focus-within {
+  outline: 3px solid var(--voice-primary);
+  outline-offset: 2px;
+  border-color: var(--voice-primary);
+}
+
+/* Override any cobalt pill/banner colors inherited from app.css */
+.kg-work-passbook .kg-pill,
+.kg-work-receipt-modal .kg-pill {
+  font-family: var(--font-primary);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--text-secondary);
+}
+
+.kg-work-passbook .kg-pill--confirmed,
+.kg-work-passbook .kg-pill--accepted,
+.kg-work-receipt-modal .kg-pill--confirmed {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border-color: var(--work-accepted-border);
+}
+
+.kg-work-passbook .kg-pill--info,
+.kg-work-passbook .kg-pill--worker,
+.kg-work-receipt-modal .kg-pill--info,
+.kg-work-receipt-modal .kg-pill--worker {
+  background-color: var(--lavender-soft);
+  color: var(--voice-primary);
+  border-color: var(--lavender);
+}
+
+.kg-work-passbook .kg-pill--effective {
+  background-color: var(--work-teal-tint);
+  color: var(--voice-primary);
+  border-color: var(--teal-pale);
+}
+
+.kg-work-passbook .kg-pill--caution,
+.kg-work-receipt-modal .kg-pill--caution {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border: 1px dashed var(--work-rework-border);
+}
+
+.kg-work-passbook .kg-pill--danger,
+.kg-work-receipt-modal .kg-pill--danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--work-unaccounted-border);
+}
+
+.kg-work-passbook .kg-pill--neutral {
+  background-color: var(--neutral-bg);
+  color: var(--neutral);
+  border-color: var(--work-rejected-border);
+}
+
+.kg-work-passbook .kg-banner,
+.kg-work-receipt-modal .kg-banner {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-banner--info,
+.kg-work-receipt-modal .kg-banner--info {
+  background-color: var(--lavender-soft);
+  color: var(--text-primary);
+  border-color: var(--lavender);
+}
+
+.kg-work-passbook .kg-banner--caution,
+.kg-work-receipt-modal .kg-banner--caution {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--work-rework-border);
+}
+
+.kg-work-passbook .kg-banner--danger,
+.kg-work-receipt-modal .kg-banner--danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--work-unaccounted-border);
+}
+
+.kg-work-passbook .kg-banner--saved,
+.kg-work-receipt-modal .kg-banner--saved {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border-color: var(--work-accepted-border);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Master-Detail Layout (.kg-work-layout)                                     */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-work-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap);
+  align-items: start;
+}
+
+@media (min-width: 980px) {
+  .kg-work-passbook .kg-work-layout {
+    grid-template-columns: minmax(17.5rem, 0.72fr) minmax(0, 1.28fr);
+    gap: var(--section-gap);
+  }
+}
+
+@media (max-width: 979px) {
+  .kg-work-passbook .kg-work-master--detail-open {
+    display: none;
+  }
+}
+
+/* Left Warm Batch List Container (#F5F4F0) */
+.kg-work-passbook .kg-work-master {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--kg-space-4);
+  box-shadow: var(--shadow-card);
+  gap: var(--kg-space-3);
+}
+
+.kg-work-passbook .kg-work-list-heading {
+  font-family: var(--font-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-batch-row {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 0.875rem 1rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-2);
+  min-width: 0;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.kg-work-passbook .kg-batch-row--selected {
+  background-color: var(--teal-pale);
+  border: 2px solid var(--voice-primary);
+}
+
+@media (hover: hover) {
+  .kg-work-passbook .kg-batch-row:hover:not(.kg-batch-row--selected) {
+    border-color: var(--kg-border-strong);
+  }
+}
+
+.kg-work-passbook .kg-work-batch-title {
+  font-family: var(--font-primary);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-work-batch-outstanding {
+  font-weight: 700;
+  color: var(--voice-primary);
+}
+
+.kg-work-passbook .kg-batch-row .kg-summary-row {
+  border-bottom-color: var(--border);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Right Crisp White Detail Cards (12px radius, 1px #E3E0D9, no shadow)       */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-work-detail {
+  gap: var(--kg-space-4);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-detail-transition-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kg-space-2);
+  padding-bottom: var(--kg-space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.kg-work-passbook .kg-card,
+.kg-work-passbook .kg-card--confirmed {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-work-section-title {
+  font-family: var(--font-primary);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-work-zone-title {
+  font-family: var(--font-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-work-meta-value {
+  font-family: var(--font-primary);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.kg-work-passbook .kg-work-due-panel {
+  padding-top: var(--kg-space-3);
+  border-top: 1px solid var(--border);
+  gap: 0.375rem;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4-Way Physical Piece Reconciliation Grid (Exact Section 2 Palette)         */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-piece-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
+  gap: var(--kg-space-3);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-piece-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem;
+  border-radius: var(--work-radius-inner);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-piece-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+  color: inherit;
+}
+
+.kg-work-passbook .kg-piece-header svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.kg-work-passbook .kg-piece-card--accepted {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--work-accepted-border);
+}
+
+.kg-work-passbook .kg-piece-header--accepted {
+  color: var(--success);
+}
+
+.kg-work-passbook .kg-piece-card--rework {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border: 1.5px dashed var(--work-rework-border);
+}
+
+.kg-work-passbook .kg-piece-header--rework {
+  color: var(--warning);
+}
+
+.kg-work-passbook .kg-piece-card--rejected {
+  background-color: var(--neutral-bg);
+  color: var(--neutral);
+  border: 1px solid var(--work-rejected-border);
+}
+
+.kg-work-passbook .kg-piece-header--rejected {
+  color: var(--neutral);
+}
+
+.kg-work-passbook .kg-piece-card--unaccounted {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border: 1.5px dashed var(--work-unaccounted-border);
+}
+
+.kg-work-passbook .kg-piece-header--unaccounted {
+  color: var(--danger);
+}
+
+.kg-work-passbook .kg-piece-label {
+  font-family: var(--font-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.kg-work-passbook .kg-piece-count {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-financial); /* 32px desktop / 28px mobile */
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+
+.kg-work-passbook .kg-piece-card .kg-summary-row-note {
+  color: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Confirmed Finances, Costs & Conditional Zones                              */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: var(--kg-space-3);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kg-space-1);
+  padding: 0.875rem 1rem;
+  border-radius: var(--work-radius-inner);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-metric-tile--emphasis {
+  background-color: var(--work-teal-tint);
+  border: 1.5px solid var(--voice-primary);
+}
+
+.kg-work-passbook .kg-metric-label {
+  font-family: var(--font-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kg-work-passbook .kg-metric-tile--emphasis .kg-metric-label {
+  color: var(--voice-primary);
+}
+
+.kg-work-passbook .kg-zone-confirmed {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-amount--confirmed {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-financial); /* 32px desktop / 28px mobile */
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-metric-tile--emphasis .kg-amount--confirmed {
+  color: var(--voice-primary);
+}
+
+.kg-work-passbook .kg-zone-costs {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-zone-costs .kg-metric-value {
+  font-family: var(--font-primary);
+  font-size: var(--font-size-financial);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.kg-work-passbook .kg-zone-conditional {
+  background-color: var(--card);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-metric-tile--conditional {
+  background-color: var(--surface);
+  border: 1.5px dashed var(--border);
+}
+
+.kg-work-passbook .kg-amount--conditional {
+  font-family: var(--font-primary);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.kg-work-passbook .kg-zone-conditional-tag {
+  background-color: var(--surface);
+  border: 1px dashed var(--kg-border-strong);
+  color: var(--text-secondary);
+  border-radius: var(--radius-pill);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Batch Actions Card & Event Timeline Panel                                  */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-passbook .kg-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: var(--kg-tap-gap);
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-review-summary {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--work-radius-inner);
+  padding: var(--kg-space-4);
+}
+
+.kg-work-passbook .kg-work-timeline-panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--shadow-card);
+}
+
+.kg-work-passbook .kg-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.kg-work-passbook .kg-timeline-item {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--work-radius-inner);
+  padding: 0.875rem 1rem;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kg-work-passbook .kg-timeline-item--superseded {
+  background-color: var(--active);
+  border: 1px dashed var(--border);
+  color: var(--text-secondary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Receipt Preview Modal Refinements (Complements wispr-modals.css)           */
+/* -------------------------------------------------------------------------- */
+
+.kg-work-receipt-modal .kg-receipt-pre {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mobile Narrow Reflow (320px–767px)                                         */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .kg-work-passbook .kg-work-master,
+  .kg-work-passbook .kg-batch-row,
+  .kg-work-passbook .kg-timeline-item {
+    padding: 0.875rem;
+  }
+
+  .kg-work-passbook .kg-piece-card {
+    padding: 0.75rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .kg-work-passbook .kg-work-master,
+  .kg-work-passbook .kg-card,
+  .kg-work-passbook .kg-card--confirmed,
+  .kg-work-passbook .kg-zone-confirmed,
+  .kg-work-passbook .kg-zone-costs,
+  .kg-work-passbook .kg-zone-conditional,
+  .kg-work-passbook .kg-work-timeline-panel {
+    padding: 0.75rem;
+  }
+
+  .kg-work-passbook .kg-action-group,
+  .kg-work-passbook .kg-action-grid {
+    gap: 0.5rem;
+  }
+
+  .kg-work-passbook .kg-btn {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-work-passbook .kg-batch-row,
+  .kg-work-passbook .kg-btn,
+  .kg-work-receipt-modal .kg-btn {
+    transition: none;
+  }
+}

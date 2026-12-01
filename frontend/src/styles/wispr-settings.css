@@ -1,0 +1,585 @@
+/*
+ * KaamGawah × Wispr Flow — Settings Screen Stylesheet (`/settings`)
+ *
+ * Uses Wispr Flow CSS tokens exclusively (zero raw blue/cobalt hex):
+ * - Page heading (`Settings`) in Instrument Serif (`--font-display`, 30px desktop / 26px mobile), `#1A1A1A`
+ * - Grouped section cards (`#F5F4F0` header strips + `#FFFFFF` rows, `12px` radius,
+ *   `1px solid #E3E0D9`, `--shadow-card: none`, and crisp `1px solid #E3E0D9` row dividers)
+ * - Active language pill `.kg-lang-btn--active` in `#1A1A1A` fill with `#FFFFFF` text;
+ *   inactive pills in `#FFFFFF` with `1px solid #E3E0D9`
+ * - Worker badge pill inside Profile section: `#EEEBE3` background / `#1A1A1A` circular initial dot
+ * - Danger Zone block: subtle `#FEECEB` tint + `#B42318` destructive CTA cleanly separated at bottom
+ * - Responsive from 320px mobile up to 1920px desktop & 200% text zoom, with >= 48px touch targets
+ */
+
+.kg-settings-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap, 24px);
+  min-width: 0;
+  width: 100%;
+  font-family: var(--font-primary);
+  color: var(--text-primary, #1A1A1A);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Page Header                                                                */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.kg-settings-screen .kg-settings-title {
+  margin: 0;
+  font-family: var(
+    --font-display,
+    "Instrument Serif",
+    "Inter",
+    "Noto Sans",
+    Georgia,
+    serif
+  );
+  font-size: var(--font-size-heading, 30px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 767px) {
+  .kg-settings-screen .kg-settings-title {
+    font-size: var(--font-size-heading, 26px);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive Grid Layout (1-col Mobile -> Balanced 2-col Desktop)            */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--section-gap, 20px);
+  align-items: start;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .kg-settings-grid--with-profile {
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    gap: var(--section-gap, 24px);
+    align-items: start;
+  }
+
+  .kg-settings-grid--with-profile .kg-settings-card--lang {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .kg-settings-grid--with-profile .kg-settings-card--privacy {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .kg-settings-grid--with-profile .kg-settings-card--profile {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .kg-settings-grid--with-profile .kg-settings-card--account {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wispr Flow Section Cards & Row Dividers                                    */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-screen .kg-settings-card {
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  box-shadow: var(--shadow-card, none);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.kg-settings-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 14px 20px;
+  background-color: var(--card, #F5F4F0);
+  border-bottom: 1px solid var(--border, #E3E0D9);
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+  min-width: 0;
+}
+
+.kg-settings-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 10rem;
+}
+
+.kg-settings-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-input, 8px);
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  color: var(--text-primary, #1A1A1A);
+  flex-shrink: 0;
+}
+
+.kg-settings-card-header h2 {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.kg-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.kg-settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  background-color: var(--surface, #FFFFFF);
+  min-width: 0;
+}
+
+.kg-settings-row--divided {
+  border-top: 1px solid var(--border, #E3E0D9);
+}
+
+.kg-settings-row--subtle {
+  background-color: var(--background, #FCFCFB);
+  gap: 6px;
+}
+
+.kg-settings-card > .kg-settings-row:last-child,
+.kg-settings-form > .kg-settings-row:last-child {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
+}
+
+.kg-settings-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-settings-row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary, #55534E);
+  flex-shrink: 0;
+}
+
+.kg-settings-screen .kg-field-label {
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-settings-screen .kg-settings-desc {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary, #55534E);
+  overflow-wrap: break-word;
+}
+
+.kg-settings-status-note {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #55534E);
+}
+
+.kg-settings-cap-line {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted, #706E68);
+  overflow-wrap: break-word;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Language Switcher Pills                                                    */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-screen .kg-lang-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kg-settings-screen .kg-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.25rem;
+  min-height: 3rem;
+  max-width: 100%;
+  padding: 10px 16px;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-primary, #1A1A1A);
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-button, 8px);
+  box-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: normal;
+  overflow-wrap: break-word;
+  transition:
+    background-color var(--transition, 180ms ease-out),
+    border-color var(--transition, 180ms ease-out),
+    color var(--transition, 180ms ease-out);
+}
+
+.kg-settings-screen .kg-lang-btn--active,
+.kg-settings-screen .kg-lang-btn[aria-pressed="true"] {
+  background-color: var(--primary, #1A1A1A);
+  color: var(--primary-text, #FFFFFF);
+  border-color: var(--primary, #1A1A1A);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .kg-settings-screen .kg-lang-btn:hover:not(.kg-lang-btn--active):not([aria-pressed="true"]) {
+    background-color: var(--hover, #EEEBE3);
+    border-color: #C9C4BA;
+  }
+
+  .kg-settings-screen .kg-lang-btn--active:hover,
+  .kg-settings-screen .kg-lang-btn[aria-pressed="true"]:hover {
+    background-color: var(--primary-hover, #333333);
+    border-color: var(--primary-hover, #333333);
+    color: var(--primary-text, #FFFFFF);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Profile Worker Badge Pill & Form Controls                                  */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-screen .kg-settings-worker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 5px;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--active, #EEEBE3);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.kg-settings-screen .kg-settings-worker-pill .kg-avatar-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background-color: var(--primary, #1A1A1A);
+  color: var(--primary-text, #FFFFFF);
+  font-family: var(--font-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kg-settings-screen .kg-input {
+  min-height: 3rem;
+  font-family: var(--font-primary);
+  font-size: 16px;
+  color: var(--text-primary, #1A1A1A);
+  background-color: var(--surface, #FFFFFF);
+  border: 1px solid var(--kg-border-strong, #8D8980);
+  border-radius: var(--radius-input, 8px);
+}
+
+.kg-settings-screen .kg-input:focus-visible,
+.kg-settings-screen .kg-btn:focus-visible,
+.kg-settings-screen .kg-lang-btn:focus-visible {
+  outline: 2px solid var(--voice-primary, #034F46);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--teal-pale, #CEEDEA);
+}
+
+.kg-settings-screen .kg-field-error {
+  margin: 0;
+  color: var(--danger, #B42318);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kg-settings-form-footer {
+  gap: 12px;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shared Buttons Inside Settings (Obsidian / Crisp White / Destructive Red)  */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-screen .kg-btn {
+  min-height: 3rem;
+  min-width: 3rem;
+  padding: 10px 18px;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-button, 8px);
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: break-word;
+  transition:
+    background-color var(--transition, 180ms ease-out),
+    border-color var(--transition, 180ms ease-out),
+    color var(--transition, 180ms ease-out);
+}
+
+.kg-settings-screen .kg-btn--primary {
+  background-color: var(--primary, #1A1A1A);
+  color: var(--primary-text, #FFFFFF);
+  border: 1px solid var(--primary, #1A1A1A);
+}
+
+.kg-settings-screen .kg-btn--secondary {
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+}
+
+.kg-settings-screen .kg-btn--danger {
+  background-color: var(--danger, #B42318);
+  color: var(--primary-text, #FFFFFF);
+  border: 1px solid var(--danger, #B42318);
+}
+
+.kg-settings-screen .kg-btn:disabled,
+.kg-settings-screen .kg-btn[aria-disabled="true"] {
+  background-color: var(--card, #F5F4F0);
+  color: var(--text-muted, #706E68);
+  border-color: var(--border, #E3E0D9);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .kg-settings-screen .kg-btn--primary:hover:not(:disabled) {
+    background-color: var(--primary-hover, #333333);
+    border-color: var(--primary-hover, #333333);
+  }
+
+  .kg-settings-screen .kg-btn--secondary:hover:not(:disabled) {
+    background-color: var(--hover, #EEEBE3);
+    border-color: #C9C4BA;
+  }
+
+  .kg-settings-screen .kg-btn--danger:hover:not(:disabled) {
+    background-color: #931D13;
+    border-color: #931D13;
+    color: var(--primary-text, #FFFFFF);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Account Identity & Danger Zone                                             */
+/* -------------------------------------------------------------------------- */
+
+.kg-settings-account-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.kg-settings-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.kg-settings-account-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--active, #EEEBE3);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kg-settings-account-row .kg-summary-row-label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.kg-settings-account-row .kg-num {
+  overflow-wrap: anywhere;
+}
+
+.kg-settings-danger-row {
+  background-color: var(--surface, #FFFFFF);
+}
+
+.kg-settings-danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background-color: var(--danger-bg, #FEECEB);
+  border: 1px solid #F3C4C0;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.kg-settings-danger-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.kg-settings-danger-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 12rem;
+  color: var(--danger, #B42318);
+}
+
+.kg-settings-danger-title {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--danger, #B42318);
+  overflow-wrap: break-word;
+}
+
+.kg-settings-confirm-box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  gap: 12px;
+  box-shadow: none;
+  background-color: var(--surface, #FFFFFF);
+  border: 1px dashed #D98A2B;
+}
+
+.kg-settings-card--privacy .kg-settings-confirm-box {
+  background-color: var(--warning-bg, #FFF1DD);
+}
+
+.kg-settings-confirm-box p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary, #1A1A1A);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Narrow Mobile (<= 767px / <= 359px) & Reduced Motion Safety                */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .kg-settings-card-header,
+  .kg-settings-row {
+    padding: 14px 16px;
+  }
+
+  .kg-settings-danger-zone {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .kg-settings-card-header,
+  .kg-settings-row {
+    padding: 12px;
+  }
+
+  .kg-settings-danger-zone,
+  .kg-settings-confirm-box {
+    padding: 12px;
+  }
+
+  .kg-settings-screen .kg-action-group > .kg-btn,
+  .kg-settings-account-row > .kg-btn,
+  .kg-settings-danger-header > .kg-btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-settings-screen .kg-btn,
+  .kg-settings-screen .kg-lang-btn,
+  .kg-settings-screen .kg-input {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .kg-settings-screen .kg-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

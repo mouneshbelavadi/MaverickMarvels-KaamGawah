@@ -66,6 +66,30 @@ export interface AuthAndChatCopy {
     clearAllConfirm: string;
     loadSampleBtn: string;
   };
+  profileModal: {
+    avatarButtonAriaLabel: string;
+    modalTitle: string;
+    completeProfileHeading: string;
+    completeProfileSubtitle: string;
+    nameRequiredError: string;
+    rateInvalidError: string;
+    saveProfileBtn: string;
+    savingProfileBtn: string;
+    savedProfileMsg: string;
+    openFullSettingsBtn: string;
+    defaultWorkerName: string;
+  };
+  notifications: {
+    bellAriaLabel: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    overdueAlertTitle: string;
+    dueTodayAlertTitle: string;
+    flagAlertPrefix: string;
+    openBatchAction: string;
+    emptyTitle: string;
+    emptyBody: string;
+  };
 }
 
 export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
@@ -143,6 +167,32 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllConfirm: "Clear all orders, payments, and local cache to start completely fresh?",
       loadSampleBtn: "Load Sample Data",
     },
+    profileModal: {
+      avatarButtonAriaLabel: "Open profile, language, and account menu",
+      modalTitle: "Profile & Language",
+      completeProfileHeading: "Complete Your Profile",
+      completeProfileSubtitle:
+        "Add your details and usual rate so voice entries fill in faster.",
+      nameRequiredError: "Please enter your name.",
+      rateInvalidError: "Please enter a rate greater than 0 (e.g. 18).",
+      saveProfileBtn: "Save Profile",
+      savingProfileBtn: "Saving...",
+      savedProfileMsg: "Profile updated!",
+      openFullSettingsBtn: "Open Full Settings",
+      defaultWorkerName: "Worker",
+    },
+    notifications: {
+      bellAriaLabel: "Open notifications and alerts",
+      modalTitle: "Notifications & Alerts",
+      modalSubtitle: "Due dates, overdue payments, and batch alerts from your passbook.",
+      overdueAlertTitle: "Past due date",
+      dueTodayAlertTitle: "Due today",
+      flagAlertPrefix: "Batch alert",
+      openBatchAction: "Open batch",
+      emptyTitle: "No alerts right now",
+      emptyBody:
+        "When a batch is due today, past its due date, or needs your attention, it will appear here.",
+    },
   },
 
   "hi-IN": {
@@ -217,6 +267,32 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllBtn: "सारा डेटा साफ़ करें",
       clearAllConfirm: "क्या आप सभी बैच, भुगतान और कैश साफ़ करके बिल्कुल नए सिरे से शुरू करना चाहती हैं?",
       loadSampleBtn: "सैंपल डेटा लोड करें",
+    },
+    profileModal: {
+      avatarButtonAriaLabel: "प्रोफ़ाइल, भाषा और खाता मेनू खोलें",
+      modalTitle: "प्रोफ़ाइल और भाषा",
+      completeProfileHeading: "अपनी प्रोफ़ाइल पूरी करें",
+      completeProfileSubtitle:
+        "अपना नाम, फ़ोन और आम रेट सेव करें ताकि बोलकर एंट्री जल्दी भरे।",
+      nameRequiredError: "कृपया अपना नाम लिखें।",
+      rateInvalidError: "कृपया 0 से ज़्यादा सही रेट लिखें (जैसे: 18)।",
+      saveProfileBtn: "प्रोफ़ाइल सेव करें",
+      savingProfileBtn: "सेव हो रहा है...",
+      savedProfileMsg: "प्रोफ़ाइल अपडेट हो गई!",
+      openFullSettingsBtn: "पूरी सेटिंग्स खोलें",
+      defaultWorkerName: "कारीगर",
+    },
+    notifications: {
+      bellAriaLabel: "सूचनाएँ और अलर्ट खोलें",
+      modalTitle: "सूचनाएँ और अलर्ट",
+      modalSubtitle: "आपकी पासबुक से तय तारीखें, बकाया भुगतान और बैच से जुड़े अलर्ट।",
+      overdueAlertTitle: "तय तारीख निकल चुकी है",
+      dueTodayAlertTitle: "आज तय तारीख है",
+      flagAlertPrefix: "बैच अलर्ट",
+      openBatchAction: "बैच खोलें",
+      emptyTitle: "अभी कोई अलर्ट नहीं है",
+      emptyBody:
+        "जब किसी बैच की तय तारीख आज होगी, तारीख निकल जाएगी, या उस पर ध्यान देने की ज़रूरत होगी, तो वह यहाँ दिखेगा।",
     },
   },
 
@@ -293,6 +369,33 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllConfirm: "அனைத்து பதிவுகளையும் அழித்துப் புதிதாகத் தொடங்கவா?",
       loadSampleBtn: "மாதிரி தரவை ஏற்று",
     },
+    profileModal: {
+      avatarButtonAriaLabel: "சுயவிவரம், மொழி மற்றும் கணக்கு மெனுவைத் திற",
+      modalTitle: "சுயவிவரம் & மொழி",
+      completeProfileHeading: "உங்கள் சுயவிவரத்தை முழுமையாக்குங்கள்",
+      completeProfileSubtitle:
+        "குரல் பதிவுகள் விரைவாக நிரப்ப உங்கள் விவரங்களையும் வழக்கமான விலையையும் சேமிக்கவும்.",
+      nameRequiredError: "தயவுசெய்து உங்கள் பெயரை உள்ளிடவும்.",
+      rateInvalidError: "0-ஐ விட அதிகமான சரியான விலையை உள்ளிடவும் (எ.கா: 18).",
+      saveProfileBtn: "சுயவிவரத்தைச் சேமி",
+      savingProfileBtn: "சேமிக்கிறது...",
+      savedProfileMsg: "சுயவிவரம் புதுப்பிக்கப்பட்டது!",
+      openFullSettingsBtn: "முழு அமைப்புகளைத் திற",
+      defaultWorkerName: "தொழிலாளி",
+    },
+    notifications: {
+      bellAriaLabel: "அறிவிப்புகள் மற்றும் எச்சரிக்கைகளைத் திற",
+      modalTitle: "அறிவிப்புகள் & எச்சரிக்கைகள்",
+      modalSubtitle:
+        "உங்கள் பாஸ்புக்கில் உள்ள கெடு தேதிகள், நிலுவைப் பணம் மற்றும் தொகுப்பு எச்சரிக்கைகள்.",
+      overdueAlertTitle: "கெடு தேதி கடந்துள்ளது",
+      dueTodayAlertTitle: "இன்று கெடு தேதி",
+      flagAlertPrefix: "தொகுப்பு எச்சரிக்கை",
+      openBatchAction: "தொகுப்பைத் திற",
+      emptyTitle: "இப்போது எச்சரிக்கைகள் எதுவும் இல்லை",
+      emptyBody:
+        "இன்று கெடு உள்ள, தேதி கடந்த அல்லது உங்கள் கவனம் தேவையான தொகுப்புகள் இங்கே தோன்றும்.",
+    },
   },
 
   "te-IN": {
@@ -362,6 +465,32 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllBtn: "అన్ని డేటా క్లియర్ చేయండి",
       clearAllConfirm: "మొదటి నుండి ప్రారంభించడానికి అన్ని రికార్డులను తొలగించాలా?",
       loadSampleBtn: "నమూనా డేటా లోడ్ చేయండి",
+    },
+    profileModal: {
+      avatarButtonAriaLabel: "ప్రొఫైల్, భాష మరియు ఖాతా మెను తెరవండి",
+      modalTitle: "ప్రొఫైల్ & భాష",
+      completeProfileHeading: "మీ ప్రొఫైల్ పూర్తి చేయండి",
+      completeProfileSubtitle:
+        "వాయిస్ ఎంట్రీలు వేగంగా నిండడానికి మీ వివరాలు మరియు సాధారణ రేటును సేవ్ చేయండి.",
+      nameRequiredError: "దయచేసి మీ పేరు నమోదు చేయండి.",
+      rateInvalidError: "దయచేసి 0 కంటే ఎక్కువ సరైన రేటు నమోదు చేయండి (ఉదా: 18).",
+      saveProfileBtn: "ప్రొఫైల్ సేవ్ చేయండి",
+      savingProfileBtn: "సేవ్ అవుతోంది...",
+      savedProfileMsg: "ప్రొఫైల్ అప్‌డేట్ చేయబడింది!",
+      openFullSettingsBtn: "పూర్తి సెట్టింగ్స్ తెరవండి",
+      defaultWorkerName: "కార్మికుడు",
+    },
+    notifications: {
+      bellAriaLabel: "నోటిఫికేషన్‌లు మరియు అలర్ట్‌లను తెరవండి",
+      modalTitle: "నోటిఫికేషన్‌లు & అలర్ట్‌లు",
+      modalSubtitle: "మీ పాస్‌బుక్‌లోని గడువు తేదీలు, బకాయి చెల్లింపులు మరియు బ్యాచ్ అలర్ట్‌లు.",
+      overdueAlertTitle: "గడువు తేదీ దాటింది",
+      dueTodayAlertTitle: "ఈరోజే గడువు",
+      flagAlertPrefix: "బ్యాచ్ అలర్ట్",
+      openBatchAction: "బ్యాచ్ తెరవండి",
+      emptyTitle: "ప్రస్తుతం ఎలాంటి అలర్ట్‌లు లేవు",
+      emptyBody:
+        "ఈరోజు గడువు ఉన్న, తేదీ దాటిన లేదా మీ పరిశీలన అవసరమైన బ్యాచ్‌లు ఇక్కడ కనిపిస్తాయి.",
     },
   },
 
@@ -433,6 +562,33 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllConfirm: "ಎಲ್ಲಾ ದಾಖಲೆಗಳನ್ನು ಅಳಿಸಿ ಹೊಸದಾಗಿ ಆರಂಭಿಸಬೇಕೇ?",
       loadSampleBtn: "ಮಾದರಿ ಡೇಟಾ ಲೋಡ್ ಮಾಡಿ",
     },
+    profileModal: {
+      avatarButtonAriaLabel: "ಪ್ರೊಫೈಲ್, ಭಾಷೆ ಮತ್ತು ಖಾತೆ ಮೆನು ತೆರೆಯಿರಿ",
+      modalTitle: "ಪ್ರೊಫೈಲ್ & ಭಾಷೆ",
+      completeProfileHeading: "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಪೂರ್ಣಗೊಳಿಸಿ",
+      completeProfileSubtitle:
+        "ಧ್ವನಿ ದಾಖಲೆಗಳು ವೇಗವಾಗಿ ತುಂಬಲು ನಿಮ್ಮ ವಿವರಗಳು ಮತ್ತು ಸಾಮಾನ್ಯ ದರವನ್ನು ಉಳಿಸಿ.",
+      nameRequiredError: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ.",
+      rateInvalidError: "ದಯವಿಟ್ಟು 0 ಗಿಂತ ಹೆಚ್ಚಿನ ಸರಿಯಾದ ದರವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: 18).",
+      saveProfileBtn: "ಪ್ರೊಫೈಲ್ ಉಳಿಸಿ",
+      savingProfileBtn: "ಉಳಿಸಲಾಗುತ್ತಿದೆ...",
+      savedProfileMsg: "ಪ್ರೊಫೈಲ್ ನವೀಕರಿಸಲಾಗಿದೆ!",
+      openFullSettingsBtn: "ಪೂರ್ಣ ಸೆಟ್ಟಿಂಗ್ಸ್ ತೆರೆಯಿರಿ",
+      defaultWorkerName: "ಕಾರ್ಮಿಕರು",
+    },
+    notifications: {
+      bellAriaLabel: "ಅಧಿಸೂಚನೆಗಳು ಮತ್ತು ಎಚ್ಚರಿಕೆಗಳನ್ನು ತೆರೆಯಿರಿ",
+      modalTitle: "ಅಧಿಸೂಚನೆಗಳು & ಎಚ್ಚರಿಕೆಗಳು",
+      modalSubtitle:
+        "ನಿಮ್ಮ ಪಾಸ್‌ಬುಕ್‌ನಲ್ಲಿರುವ ಗಡುವು ದಿನಾಂಕಗಳು, ಬಾಕಿ ಪಾವತಿಗಳು ಮತ್ತು ಬ್ಯಾಚ್ ಎಚ್ಚರಿಕೆಗಳು.",
+      overdueAlertTitle: "ಗಡುವು ದಿನಾಂಕ ಮೀರಿದೆ",
+      dueTodayAlertTitle: "ಇಂದು ಗಡುವು",
+      flagAlertPrefix: "ಬ್ಯಾಚ್ ಎಚ್ಚರಿಕೆ",
+      openBatchAction: "ಬ್ಯಾಚ್ ತೆರೆಯಿರಿ",
+      emptyTitle: "ಸದ್ಯಕ್ಕೆ ಯಾವುದೇ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ",
+      emptyBody:
+        "ಇಂದು ಗಡುವು ಇರುವ, ದಿನಾಂಕ ಮೀರಿದ ಅಥವಾ ನಿಮ್ಮ ಗಮನ ಬೇಕಾದ ಬ್ಯಾಚ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
+    },
   },
 
   "ml-IN": {
@@ -502,6 +658,33 @@ export const AUTH_CHAT_COPY: Record<SupportedLocale, AuthAndChatCopy> = {
       clearAllBtn: "എല്ലാ ഡാറ്റയും മായ്ക്കുക",
       clearAllConfirm: "പുതിയതായി തുടങ്ങാൻ എല്ലാ വിവരങ്ങളും മായ്ക്കണോ?",
       loadSampleBtn: "സാമ്പിൾ ഡാറ്റ ലോഡ് ചെയ്യുക",
+    },
+    profileModal: {
+      avatarButtonAriaLabel: "പ്രൊഫൈൽ, ഭാഷ, അക്കൗണ്ട് മെനു തുറക്കുക",
+      modalTitle: "പ്രൊഫൈലും ഭാഷയും",
+      completeProfileHeading: "നിങ്ങളുടെ പ്രൊഫൈൽ പൂർത്തിയാക്കുക",
+      completeProfileSubtitle:
+        "വോയ്‌സ് എൻട്രികൾ വേഗത്തിൽ നിറയാൻ നിങ്ങളുടെ വിവരങ്ങളും സാധാരണ നിരക്കും സേവ് ചെയ്യുക.",
+      nameRequiredError: "ദയവായി നിങ്ങളുടെ പേര് നൽകുക.",
+      rateInvalidError: "ദയവായി 0-നേക്കാൾ വലിയ ശരിയായ നിരക്ക് നൽകുക (ഉദാ: 18).",
+      saveProfileBtn: "പ്രൊഫൈൽ സേവ് ചെയ്യുക",
+      savingProfileBtn: "സേവ് ചെയ്യുന്നു...",
+      savedProfileMsg: "പ്രൊഫൈൽ പുതുക്കി!",
+      openFullSettingsBtn: "മുഴുവൻ ക്രമീകരണങ്ങളും തുറക്കുക",
+      defaultWorkerName: "തൊഴിലാളി",
+    },
+    notifications: {
+      bellAriaLabel: "അറിയിപ്പുകളും അലർട്ടുകളും തുറക്കുക",
+      modalTitle: "അറിയിപ്പുകളും അലർട്ടുകളും",
+      modalSubtitle:
+        "നിങ്ങളുടെ പാസ്ബുക്കിലെ അവസാന തീയതികളും കുടിശ്ശിക തുകയും ബാച്ച് അലർട്ടുകളും.",
+      overdueAlertTitle: "അവസാന തീയതി കഴിഞ്ഞു",
+      dueTodayAlertTitle: "ഇന്ന് അവസാന തീയതി",
+      flagAlertPrefix: "ബാച്ച് അലർട്ട്",
+      openBatchAction: "ബാച്ച് തുറക്കുക",
+      emptyTitle: "ഇപ്പോൾ അലർട്ടുകളൊന്നുമില്ല",
+      emptyBody:
+        "ഇന്ന് അവസാന തീയതിയുള്ളതോ തീയതി കഴിഞ്ഞതോ നിങ്ങളുടെ ശ്രദ്ധ വേണ്ടതോ ആയ ബാച്ചുകൾ ഇവിടെ കാണാം.",
     },
   },
 };

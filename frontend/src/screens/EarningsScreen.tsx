@@ -11,7 +11,6 @@ import {
   InfoIcon,
   PassbookIcon,
   RupeeWalletIcon,
-  SettingsIcon,
 } from "../components/Icons";
 import { SpeechReadbackBar } from "../components/SpeechReadbackBar";
 import { StatusBanner } from "../components/StatusBanner";
@@ -352,17 +351,31 @@ export function EarningsScreen({
   const standing = summary?.as_of_standing ?? null;
 
   return (
-    <div className="kg-section">
-      <div className="kg-section-header">
+    <div className="kg-section kg-earnings-screen">
+      <div className="kg-section-header kg-earnings-header">
         <h1 id={pageHeadingId}>{copy.earnings.pageHeading}</h1>
         <button
           type="button"
-          className="kg-btn kg-btn--secondary"
+          className="kg-btn kg-btn--secondary kg-earnings-refresh-btn"
           disabled={isLoadingSummary}
           aria-busy={isLoadingSummary}
           onClick={onRefreshSummary}
         >
-          <SettingsIcon size={20} />
+          <svg
+            width={18}
+            height={18}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
           <span>
             {isLoadingSummary
               ? strings.diagnostics.refreshingButton
@@ -372,7 +385,10 @@ export function EarningsScreen({
       </div>
 
       {/* IST Period Selector */}
-      <section className="kg-card" aria-label={localCopy.periodGroupLabel}>
+      <section
+        className="kg-card kg-earnings-period-card"
+        aria-label={localCopy.periodGroupLabel}
+      >
         <div
           className="kg-period-bar"
           role="group"
@@ -399,7 +415,7 @@ export function EarningsScreen({
 
         {isCustomOpen ? (
           <form
-            className="kg-form-grid"
+            className="kg-form-grid kg-earnings-custom-form"
             onSubmit={handleApplyCustomRange}
             noValidate
           >
@@ -443,10 +459,7 @@ export function EarningsScreen({
               />
             </div>
 
-            <div
-              className="kg-field"
-              style={{ justifyContent: "flex-end", alignSelf: "end" }}
-            >
+            <div className="kg-field kg-earnings-custom-actions">
               <button
                 type="submit"
                 className="kg-btn kg-btn--primary"
@@ -460,8 +473,7 @@ export function EarningsScreen({
               <p
                 id={customErrorId}
                 role="alert"
-                className="kg-field-error"
-                style={{ gridColumn: "1 / -1" }}
+                className="kg-field-error kg-earnings-custom-error"
               >
                 {customRangeError}
               </p>
@@ -470,7 +482,7 @@ export function EarningsScreen({
         ) : null}
 
         {summary ? (
-          <p className="kg-field-hint">
+          <p className="kg-field-hint kg-earnings-period-meta">
             {localCopy.todayIstLabel}:{" "}
             <strong className="kg-num">
               {formatIstDateLabel(summary.today_ist, copy.common.notSet)}
@@ -498,9 +510,8 @@ export function EarningsScreen({
 
       {isLoadingSummary && !summaryResult ? (
         <div
-          className="kg-skeleton"
+          className="kg-skeleton kg-earnings-skeleton"
           aria-busy="true"
-          style={{ padding: "var(--kg-space-4)" }}
         >
           <p>{copy.common.loading}</p>
         </div>
@@ -525,7 +536,7 @@ export function EarningsScreen({
             </button>
           }
         >
-          <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+          <p className="kg-field-hint kg-earnings-error-meta">
             {strings.diagnostics.errors.codeLabel}:{" "}
             <strong>{summaryResult.error.code}</strong>
             {summaryResult.error.request_id ? (
@@ -547,12 +558,14 @@ export function EarningsScreen({
         <div className="kg-section-header">
           <h2 id={confirmedHeadingId}>{copy.earnings.zone1Confirmed.heading}</h2>
           <span className="kg-pill kg-pill--confirmed">
-            <CheckCircleIcon size={20} />
+            <CheckCircleIcon size={18} />
             <span>{copy.earnings.zone1Confirmed.badge}</span>
           </span>
         </div>
 
-        <p className="kg-field-hint">{copy.earnings.zone1Confirmed.rule}</p>
+        <p className="kg-field-hint kg-earnings-zone-rule">
+          {copy.earnings.zone1Confirmed.rule}
+        </p>
 
         {periodSummary && standing ? (
           <>
@@ -715,13 +728,7 @@ export function EarningsScreen({
                     <span className="kg-metric-label">
                       {copy.earnings.zone1Confirmed.advanceCredit}
                     </span>
-                    <div
-                      className="kg-money"
-                      style={{
-                        fontSize: "var(--kg-text-h2)",
-                        fontWeight: 700,
-                      }}
-                    >
+                    <div className="kg-money kg-earnings-callout-secondary-value">
                       {formatInrFromPaise(
                         standing.total_advance_or_credit_paise,
                       )}
@@ -747,171 +754,161 @@ export function EarningsScreen({
 
       <div className="kg-earnings-secondary-grid">
         {/* Zone 2: Worker Costs & Net */}
-      <section className="kg-zone-costs" aria-labelledby={costsHeadingId}>
-        <div className="kg-section-header">
-          <h2 id={costsHeadingId}>{copy.earnings.zone2CostsNet.heading}</h2>
-          <span className="kg-pill kg-pill--info">
-            <RupeeWalletIcon size={20} />
-            <span>{copy.earnings.zone2CostsNet.expenses}</span>
-          </span>
-        </div>
-
-        <p className="kg-field-hint">
-          {copy.earnings.zone2CostsNet.expensesRuleNote}
-        </p>
-
-        {periodSummary ? (
-          <dl>
-            <div className="kg-summary-row">
-              <dt className="kg-summary-row-label">
-                <strong>{copy.earnings.zone2CostsNet.expenses}</strong>
-              </dt>
-              <dd className="kg-money" style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}>
-                {formatInrFromPaise(periodSummary.expenses_paise)}
-              </dd>
-            </div>
-
-            <div className="kg-summary-row">
-              <dt className="kg-summary-row-label">
-                <strong>{copy.earnings.zone2CostsNet.netEarned}</strong>
-              </dt>
-              <dd className="kg-money" style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}>
-                {formatInrFromPaise(periodSummary.net_earned_paise)}
-              </dd>
-            </div>
-
-            <div className="kg-summary-row">
-              <dt className="kg-summary-row-label">
-                <strong>{copy.earnings.zone2CostsNet.netCash}</strong>
-              </dt>
-              <dd className="kg-money" style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}>
-                {formatInrFromPaise(periodSummary.net_cash_paise)}
-              </dd>
-            </div>
-
-            <div className="kg-summary-row">
-              <dt className="kg-summary-row-label">
-                <strong>{copy.earnings.zone2CostsNet.effectiveHourlyIncome}</strong>
-                <span className="kg-summary-row-note">{localCopy.hourlyNote}</span>
-              </dt>
-              <dd
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "flex-end",
-                  minWidth: 0,
-                }}
-              >
-                {periodSummary.hourly_status === "computed" &&
-                periodSummary.effective_hourly_paise !== null ? (
-                  <>
-                    <span
-                      className="kg-money"
-                      style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}
-                    >
-                      {formatInrFromPaise(periodSummary.effective_hourly_paise)}/hr
-                    </span>
-                    <span className="kg-summary-row-note">
-                      {copy.earnings.zone2CostsNet.minutesRecordedPrefix}{" "}
-                      <span className="kg-num">
-                        {periodSummary.recorded_minutes} {localCopy.minutesSuffix}
-                      </span>
-                    </span>
-                  </>
-                ) : (
-                  <span className="kg-field-hint" style={{ fontWeight: 600 }}>
-                    {copy.earnings.zone2CostsNet.workingHoursNotRecorded}
-                  </span>
-                )}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="kg-field-hint">{localCopy.summaryUnavailableNote}</p>
-        )}
-      </section>
-
-      {/* Zone 3: Conditional & Potential Values (Zero Client-Side Cross-Order Math) */}
-      <section
-        className="kg-zone-conditional"
-        aria-labelledby={conditionalHeadingId}
-      >
-        <div className="kg-section-header">
-          <h2 id={conditionalHeadingId}>
-            {copy.earnings.zone3Conditional.heading}
-          </h2>
-          <span className="kg-pill kg-pill--conditional">
-            <InfoIcon size={20} />
-            <span>{copy.earnings.zone3Conditional.badge}</span>
-          </span>
-        </div>
-
-        <p className="kg-field-hint">
-          {copy.earnings.zone3Conditional.explanation}
-        </p>
-
-        {orders.length === 0 ? (
-          <p className="kg-field-hint">{localCopy.noBatchesConditionalNote}</p>
-        ) : (
-          <div className="kg-section">
-            {orders.map((item) => {
-              const workLabel = formatWorkTypeLabel(item.order.work_type, locale);
-              const unitLabel = formatUnitLabel(item.order.unit, locale);
-              const statusLabel = localCopy.batchStatusLabels[item.order.status];
-              return (
-                <div key={item.order.id} className="kg-section">
-                  <div className="kg-section-header">
-                    <p style={{ fontWeight: 700 }}>
-                      {workLabel} ·{" "}
-                      <span className="kg-num">
-                        {item.order.assigned_qty} {unitLabel}
-                      </span>
-                      {item.order.contractor_alias
-                        ? ` · ${item.order.contractor_alias}`
-                        : ""}
-                    </p>
-                    <span className="kg-pill kg-pill--neutral">
-                      {statusLabel}
-                    </span>
-                  </div>
-
-                  <div className="kg-summary-grid">
-                    <div className="kg-metric-tile kg-metric-tile--conditional">
-                      <span className="kg-metric-label">
-                        {copy.earnings.zone3Conditional.orderPotentialValue}
-                      </span>
-                      <span className="kg-metric-value kg-money">
-                        {formatInrFromPaise(item.summary.expected_gross_paise)}
-                      </span>
-                    </div>
-
-                    <div className="kg-metric-tile kg-metric-tile--conditional">
-                      <span className="kg-metric-label">
-                        {copy.earnings.zone3Conditional.reworkConditionalPotential}
-                      </span>
-                      <span className="kg-metric-value kg-money">
-                        {formatInrFromPaise(item.summary.rework_potential_paise)}
-                      </span>
-                    </div>
-
-                    <div className="kg-metric-tile kg-metric-tile--conditional">
-                      <span className="kg-metric-label">
-                        {copy.earnings.zone3Conditional.unaccountedPotential}
-                      </span>
-                      <span className="kg-metric-value kg-money">
-                        {formatInrFromPaise(item.summary.unaccounted_potential_paise)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+        <section className="kg-zone-costs" aria-labelledby={costsHeadingId}>
+          <div className="kg-section-header">
+            <h2 id={costsHeadingId}>{copy.earnings.zone2CostsNet.heading}</h2>
+            <span className="kg-pill kg-pill--info">
+              <RupeeWalletIcon size={18} />
+              <span>{copy.earnings.zone2CostsNet.expenses}</span>
+            </span>
           </div>
-        )}
-      </section>
+
+          <p className="kg-field-hint kg-earnings-zone-rule">
+            {copy.earnings.zone2CostsNet.expensesRuleNote}
+          </p>
+
+          {periodSummary ? (
+            <dl className="kg-earnings-costs-list">
+              <div className="kg-summary-row">
+                <dt className="kg-summary-row-label">
+                  <strong>{copy.earnings.zone2CostsNet.expenses}</strong>
+                </dt>
+                <dd className="kg-money kg-earnings-row-value">
+                  {formatInrFromPaise(periodSummary.expenses_paise)}
+                </dd>
+              </div>
+
+              <div className="kg-summary-row">
+                <dt className="kg-summary-row-label">
+                  <strong>{copy.earnings.zone2CostsNet.netEarned}</strong>
+                </dt>
+                <dd className="kg-money kg-earnings-row-value">
+                  {formatInrFromPaise(periodSummary.net_earned_paise)}
+                </dd>
+              </div>
+
+              <div className="kg-summary-row">
+                <dt className="kg-summary-row-label">
+                  <strong>{copy.earnings.zone2CostsNet.netCash}</strong>
+                </dt>
+                <dd className="kg-money kg-earnings-row-value">
+                  {formatInrFromPaise(periodSummary.net_cash_paise)}
+                </dd>
+              </div>
+
+              <div className="kg-summary-row">
+                <dt className="kg-summary-row-label">
+                  <strong>{copy.earnings.zone2CostsNet.effectiveHourlyIncome}</strong>
+                  <span className="kg-summary-row-note">{localCopy.hourlyNote}</span>
+                </dt>
+                <dd className="kg-earnings-hourly-dd">
+                  {periodSummary.hourly_status === "computed" &&
+                  periodSummary.effective_hourly_paise !== null ? (
+                    <>
+                      <span className="kg-money kg-earnings-row-value">
+                        {formatInrFromPaise(periodSummary.effective_hourly_paise)}/hr
+                      </span>
+                      <span className="kg-summary-row-note">
+                        {copy.earnings.zone2CostsNet.minutesRecordedPrefix}{" "}
+                        <span className="kg-num">
+                          {periodSummary.recorded_minutes} {localCopy.minutesSuffix}
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <span className="kg-field-hint kg-earnings-hourly-unrecorded">
+                      {copy.earnings.zone2CostsNet.workingHoursNotRecorded}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="kg-field-hint">{localCopy.summaryUnavailableNote}</p>
+          )}
+        </section>
+
+        {/* Zone 3: Conditional & Potential Values (Zero Client-Side Cross-Order Math) */}
+        <section
+          className="kg-zone-conditional"
+          aria-labelledby={conditionalHeadingId}
+        >
+          <div className="kg-section-header">
+            <h2 id={conditionalHeadingId}>
+              {copy.earnings.zone3Conditional.heading}
+            </h2>
+            <span className="kg-pill kg-pill--conditional">
+              <InfoIcon size={18} />
+              <span>{copy.earnings.zone3Conditional.badge}</span>
+            </span>
+          </div>
+
+          <p className="kg-field-hint kg-earnings-zone-rule">
+            {copy.earnings.zone3Conditional.explanation}
+          </p>
+
+          {orders.length === 0 ? (
+            <p className="kg-field-hint">{localCopy.noBatchesConditionalNote}</p>
+          ) : (
+            <div className="kg-earnings-conditional-list">
+              {orders.map((item) => {
+                const workLabel = formatWorkTypeLabel(item.order.work_type, locale);
+                const unitLabel = formatUnitLabel(item.order.unit, locale);
+                const statusLabel = localCopy.batchStatusLabels[item.order.status];
+                return (
+                  <div key={item.order.id} className="kg-earnings-batch-card">
+                    <div className="kg-section-header">
+                      <p className="kg-earnings-batch-title">
+                        {workLabel} ·{" "}
+                        <span className="kg-num">
+                          {item.order.assigned_qty} {unitLabel}
+                        </span>
+                        {item.order.contractor_alias
+                          ? ` · ${item.order.contractor_alias}`
+                          : ""}
+                      </p>
+                      <span className="kg-pill kg-pill--neutral">
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="kg-summary-grid">
+                      <div className="kg-metric-tile kg-metric-tile--conditional">
+                        <span className="kg-metric-label">
+                          {copy.earnings.zone3Conditional.orderPotentialValue}
+                        </span>
+                        <span className="kg-metric-value kg-money">
+                          {formatInrFromPaise(item.summary.expected_gross_paise)}
+                        </span>
+                      </div>
+
+                      <div className="kg-metric-tile kg-metric-tile--conditional">
+                        <span className="kg-metric-label">
+                          {copy.earnings.zone3Conditional.reworkConditionalPotential}
+                        </span>
+                        <span className="kg-metric-value kg-money">
+                          {formatInrFromPaise(item.summary.rework_potential_paise)}
+                        </span>
+                      </div>
+
+                      <div className="kg-metric-tile kg-metric-tile--conditional">
+                        <span className="kg-metric-label">
+                          {copy.earnings.zone3Conditional.unaccountedPotential}
+                        </span>
+                        <span className="kg-metric-value kg-money">
+                          {formatInrFromPaise(item.summary.unaccounted_potential_paise)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
 
-      <div className="kg-action-group">
+      <div className="kg-action-group kg-earnings-actions">
         <button
           type="button"
           className="kg-btn kg-btn--primary"

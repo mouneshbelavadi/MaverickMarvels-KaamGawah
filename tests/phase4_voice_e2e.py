@@ -32,6 +32,23 @@ def _wait_health(base_url: str) -> None:
     raise RuntimeError("Uvicorn server failed to become ready.")
 
 
+def _switch_locale(page, locale_code: str) -> None:
+    avatar = page.locator("button.kg-avatar-trigger").first
+    if avatar.count() > 0 and avatar.is_visible():
+        avatar.click()
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for(state="visible", timeout=5000)
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"][aria-pressed="true"]').wait_for(
+            state="visible", timeout=5000
+        )
+        dialog.locator(".kg-modal-header button").first.click()
+        dialog.wait_for(state="hidden", timeout=5000)
+    else:
+        page.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        page.wait_for_timeout(120)
+
+
 _MOCK_SPEECH_INIT_SCRIPT = """
 (() => {
   window.__kgSpeechMock = {
@@ -174,8 +191,8 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             page.get_by_role("link", name="Speak").first.click()
             page.locator("button.kg-btn--speak").wait_for(state="visible", timeout=5000)
 
-            # Switch to hi-IN via header select -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
-            page.locator("header select").first.select_option("hi-IN")
+            # Switch to hi-IN via avatar profile modal -> start listening -> emit order -> self-correct -> uncertain assent -> confirm
+            _switch_locale(page, "hi-IN")
             page.get_by_role("button", name="बोलने के लिए टैप करें").click()
             page.evaluate(
                 'window.__kgSpeechMock.emitResult("Mujhe 100 jodi stitching mili hai 18 rupaye prati jodi Friday ko dena hai", true)'
@@ -225,7 +242,7 @@ def run_phase4_voice_checks(base_url: str, screenshot_dir: Path) -> None:
             page.locator(".kg-voice-fallback-card").wait_for(state="visible", timeout=5000)
 
             # 4. Switch to English (mock has en-IN TTS voice) & run read-only balance query -> Read Balance -> Stop
-            page.locator("header select").first.select_option("en-IN")
+            _switch_locale(page, "en-IN")
             page.get_by_label("Type or paste what you want to record").fill("How much pending balance")
             page.get_by_role("button", name="Review Entry").click()
             page.locator(".kg-voice-query-card").wait_for(state="visible", timeout=5000)

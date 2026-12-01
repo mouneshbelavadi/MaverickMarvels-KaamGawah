@@ -35,6 +35,23 @@ def _wait_health(base_url: str) -> None:
     raise RuntimeError("Server did not become healthy in time.")
 
 
+def _switch_locale(page, locale_code: str) -> None:
+    avatar = page.locator("button.kg-avatar-trigger").first
+    if avatar.count() > 0 and avatar.is_visible():
+        avatar.click()
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for(state="visible", timeout=5000)
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        dialog.locator(f'button.kg-lang-btn[lang="{locale_code}"][aria-pressed="true"]').wait_for(
+            state="visible", timeout=5000
+        )
+        dialog.locator(".kg-modal-header button").first.click()
+        dialog.wait_for(state="hidden", timeout=5000)
+    else:
+        page.locator(f'button.kg-lang-btn[lang="{locale_code}"]').first.click()
+        page.wait_for_timeout(120)
+
+
 def run_phase2_checks(base_url: str) -> None:
     from playwright.sync_api import sync_playwright
 
@@ -182,7 +199,7 @@ def run_phase2_checks(base_url: str) -> None:
             page.locator(".kg-review-summary").get_by_role("button", name="Cancel").click()
 
             # 4. Hindi locale (no TTS voice in mock) -> discloses unavailable speech + 'Ramesh 15 returned' works cleanly
-            page.locator("header select").first.select_option("hi-IN")
+            _switch_locale(page, "hi-IN")
             page.get_by_label("जो दर्ज करना है वह लिखें या पेस्ट करें").fill("Ramesh 15 returned")
             page.get_by_role("button", name="एंट्री जांचें").click()
             page.get_by_role("button", name="Returned for rework").click()

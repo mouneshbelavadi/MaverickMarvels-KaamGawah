@@ -1,6 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2457C5" />
-  <rect x="14" y="12" width="36" height="40" rx="6" fill="#F5F7FB" />
-  <path d="M22 24h20M22 33h14" stroke="#2457C5" stroke-width="4" stroke-linecap="round" />
-  <path d="M23 43l5 5 13-13" fill="none" stroke="#166534" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <mask id="kg-icon-cutout">
+      <rect width="64" height="64" fill="#FFFFFF" />
+      <rect
+        x="5"
+        y="18"
+        width="33.5"
+        height="36"
+        rx="8"
+        transform="rotate(-11 22 36)"
+        fill="#000000"
+        stroke="#000000"
+        stroke-width="4.4"
+      />
+    </mask>
+  </defs>
+  <g mask="url(#kg-icon-cutout)">
+    <rect
+      x="13"
+      y="7"
+      width="38"
+      height="40"
+      rx="8"
+      transform="rotate(-15 33 27)"
+      fill="#1A1A1A"
+    />
+    <g transform="rotate(-9 42 35)">
+      <rect
+        x="27"
+        y="17"
+        width="30"
+        height="35"
+        rx="6.5"
+        fill="#FFFFFF"
+        stroke="#1A1A1A"
+        stroke-width="2.6"
+      />
+      <rect x="42.5" y="24.5" width="11.2" height="3.2" rx="1.6" fill="#1A1A1A" />
+      <rect x="42.5" y="32.9" width="11.2" height="3.2" rx="1.6" fill="#1A1A1A" />
+      <rect x="42.5" y="41.3" width="11.2" height="3.2" rx="1.6" fill="#1A1A1A" />
+    </g>
+  </g>
+  <g transform="rotate(-11 22 36)">
+    <rect x="5" y="18" width="33.5" height="36" rx="8" fill="#034F46" />
+    <rect x="9.5" y="32.3" width="2.9" height="7.4" rx="1.45" fill="#FFFFFF" />
+    <rect x="14.9" y="28.7" width="2.9" height="14.6" rx="1.45" fill="#FFFFFF" />
+    <rect x="20.3" y="24.8" width="2.9" height="22.4" rx="1.45" fill="#FFFFFF" />
+    <rect x="25.7" y="28.7" width="2.9" height="14.6" rx="1.45" fill="#FFFFFF" />
+    <rect x="31.1" y="32.3" width="2.9" height="7.4" rx="1.45" fill="#FFFFFF" />
+  </g>
 </svg>

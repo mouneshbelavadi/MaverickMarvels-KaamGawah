@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   hasNetworkConnection,
   parseVoiceDraft,
@@ -48,6 +48,68 @@ const CONFIRMED_OP_KINDS = new Set<ConfirmedOperation["kind"]>([
   "work_time_recorded",
   "discrepancy_noted",
 ]);
+
+const VOICE_CTA_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  backgroundColor: "var(--voice-primary)",
+  color: "var(--primary-text)",
+  borderColor: "var(--voice-primary)",
+  borderRadius: "var(--radius-button)",
+  fontFamily: "var(--font-primary)",
+  fontWeight: 600,
+};
+
+const SECONDARY_BTN_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  backgroundColor: "var(--surface)",
+  color: "var(--text-primary)",
+  borderColor: "var(--kg-border-strong)",
+  borderRadius: "var(--radius-button)",
+  fontFamily: "var(--font-primary)",
+};
+
+const NEUTRAL_BTN_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  backgroundColor: "var(--secondary)",
+  color: "var(--text-primary)",
+  borderColor: "var(--border)",
+  borderRadius: "var(--radius-button)",
+  fontFamily: "var(--font-primary)",
+};
+
+const DANGER_BTN_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  backgroundColor: "var(--danger-bg)",
+  color: "var(--danger)",
+  borderColor: "var(--kg-danger-border)",
+  borderRadius: "var(--radius-button)",
+  fontFamily: "var(--font-primary)",
+  fontWeight: 600,
+};
+
+const DISABLED_BTN_STYLE: CSSProperties = {
+  minHeight: "3rem",
+  minWidth: "3rem",
+  backgroundColor: "var(--secondary)",
+  color: "var(--text-muted)",
+  borderColor: "var(--border)",
+  borderRadius: "var(--radius-button)",
+  fontFamily: "var(--font-primary)",
+  cursor: "not-allowed",
+};
+
+const PENDING_PILL_STYLE: CSSProperties = {
+  backgroundColor: "var(--warning-bg)",
+  color: "var(--warning)",
+  borderColor: "var(--kg-caution-border)",
+  borderStyle: "dashed",
+  fontFamily: "var(--font-primary)",
+  fontWeight: 600,
+};
 
 function extractConfirmedOps(
   rawOps: Array<ConfirmedOperation | Record<string, unknown>> | undefined,
@@ -477,37 +539,66 @@ export function PendingQueuePanel({
   }
 
   return (
-    <section className="kg-card" aria-labelledby={headingId}>
+    <section
+      className="kg-card"
+      aria-labelledby={headingId}
+      style={{
+        backgroundColor: "var(--surface)",
+        border: "1px solid var(--border)",
+        borderRadius: "var(--radius-card)",
+      }}
+    >
       <div className="kg-section-header">
-        <h2 id={headingId}>{copy.pendingQueue.sectionHeading}</h2>
-        <span className="kg-pill kg-pill--caution">
+        <h2 id={headingId} style={{ color: "var(--text-primary)" }}>
+          {copy.pendingQueue.sectionHeading}
+        </h2>
+        <span className="kg-pill kg-pill--caution" style={PENDING_PILL_STYLE}>
           <AlertTriangleIcon size={16} />
           <span>{copy.pendingQueue.pendingBadge}</span>
         </span>
       </div>
 
-      <p className="kg-field-hint">{copy.recorder.echoNoiseNote}</p>
-      <p className="kg-field-hint">
-        <strong>{copy.recorder.retentionPolicyBadge}</strong>
-        {quotaInfo && quotaInfo.remainingBytes !== null
-          ? ` · ${copy.pendingQueue.freeStoragePrefix} ${formatByteSize(quotaInfo.remainingBytes)}`
-          : ""}
-      </p>
-
-      {recorderDisclosure &&
-      (recorderDisclosure.echoCancellationApplied === false ||
-        recorderDisclosure.noiseSuppressionApplied === false) ? (
-        <p className="kg-field-hint" role="status">
-          <InfoIcon size={16} />{" "}
-          <span>{copy.recorder.echoNoiseNote}</span>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--kg-space-2)",
+          padding: "var(--kg-space-3)",
+          backgroundColor: "var(--sidebar)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-input)",
+        }}
+      >
+        <p className="kg-field-hint" style={{ color: "var(--text-primary)" }}>
+          <strong>{copy.recorder.retentionPolicyBadge}</strong>
+          {quotaInfo && quotaInfo.remainingBytes !== null
+            ? ` · ${copy.pendingQueue.freeStoragePrefix} ${formatByteSize(quotaInfo.remainingBytes)}`
+            : ""}
         </p>
-      ) : null}
+        <p className="kg-field-hint" style={{ color: "var(--text-secondary)" }}>
+          {copy.recorder.echoNoiseNote}
+        </p>
+
+        {recorderDisclosure &&
+        (recorderDisclosure.echoCancellationApplied === false ||
+          recorderDisclosure.noiseSuppressionApplied === false) ? (
+          <p
+            className="kg-field-hint"
+            role="status"
+            style={{ color: "var(--warning)", fontWeight: 600 }}
+          >
+            <InfoIcon size={16} />{" "}
+            <span>{copy.recorder.echoNoiseNote}</span>
+          </p>
+        ) : null}
+      </div>
 
       <div className="kg-action-group">
         {!isRecordingClip ? (
           <button
             type="button"
-            className="kg-btn kg-btn--secondary"
+            className="kg-btn kg-btn--primary"
+            style={VOICE_CTA_STYLE}
             onClick={() => void handleStartClipRecord()}
           >
             <MicIcon size={18} />
@@ -517,14 +608,20 @@ export function PendingQueuePanel({
           <>
             <button
               type="button"
-              className="kg-btn kg-btn--primary"
+              className="kg-btn kg-btn--danger"
+              style={DANGER_BTN_STYLE}
               onClick={() => void handleStopClipRecord()}
             >
+              <span
+                className="kg-recording-dot kg-recording-dot--active"
+                aria-hidden="true"
+              />
               <span>{copy.recorder.stopRecordingBtn}</span>
             </button>
             <button
               type="button"
               className="kg-btn kg-btn--secondary"
+              style={NEUTRAL_BTN_STYLE}
               onClick={handleCancelClipRecord}
             >
               <span>{copy.recorder.cancelRecordingBtn}</span>
@@ -558,19 +655,38 @@ export function PendingQueuePanel({
           role="region"
           aria-label={copy.recorder.consentHeading}
           aria-live="polite"
+          style={{
+            backgroundColor: "var(--card)",
+            border: "1.5px solid var(--voice-primary)",
+            borderRadius: "var(--radius-card)",
+          }}
         >
           <div className="kg-section-header">
-            <h3>{copy.recorder.consentHeading}</h3>
-            <span className="kg-pill kg-pill--worker">
+            <h3 style={{ fontFamily: "var(--font-primary)", color: "var(--text-primary)" }}>
+              {copy.recorder.consentHeading}
+            </h3>
+            <span
+              className="kg-pill kg-pill--worker"
+              style={{
+                backgroundColor: "var(--teal-pale)",
+                color: "var(--voice-primary)",
+                borderColor: "var(--teal-medium)",
+                fontFamily: "var(--font-primary)",
+                fontWeight: 600,
+              }}
+            >
               <ShieldIcon size={16} />
               <span>{formatByteSize(pendingConsentCapture.byteSize)}</span>
             </span>
           </div>
-          <p className="kg-field-help">{copy.recorder.consentBody}</p>
+          <p className="kg-field-help" style={{ color: "var(--text-secondary)" }}>
+            {copy.recorder.consentBody}
+          </p>
           <div className="kg-action-group">
             <button
               type="button"
               className="kg-btn kg-btn--primary"
+              style={VOICE_CTA_STYLE}
               onClick={() => void handleSaveWithConsent()}
             >
               <CheckCircleIcon size={18} />
@@ -579,6 +695,7 @@ export function PendingQueuePanel({
             <button
               type="button"
               className="kg-btn kg-btn--secondary"
+              style={SECONDARY_BTN_STYLE}
               onClick={() => setPendingConsentCapture(null)}
             >
               <span>{copy.recorder.consentDiscardBtn}</span>
@@ -588,7 +705,18 @@ export function PendingQueuePanel({
       ) : null}
 
       {items.length === 0 ? (
-        <p className="kg-field-hint">{copy.pendingQueue.emptyQueueNote}</p>
+        <p
+          className="kg-field-hint"
+          style={{
+            padding: "var(--kg-space-3)",
+            backgroundColor: "var(--sidebar)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-input)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          {copy.pendingQueue.emptyQueueNote}
+        </p>
       ) : (
         <ul className="kg-queue-list">
           {items.map((item) => {
@@ -597,14 +725,27 @@ export function PendingQueuePanel({
               typingId === item.id ||
               item.state === "manual_transcript_required";
             const isDeletingConfirm = confirmDeleteId === item.id;
+            const canSubmitTyped = Boolean(item.transcriptDraft.trim());
 
             return (
-              <li key={item.id} className="kg-queue-item">
+              <li
+                key={item.id}
+                className="kg-queue-item"
+                style={{
+                  backgroundColor: "var(--card)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-card)",
+                }}
+              >
                 <div className="kg-queue-meta">
-                  <span className="kg-pill kg-pill--caution">
+                  <span className="kg-pill kg-pill--caution" style={PENDING_PILL_STYLE}>
+                    <AlertTriangleIcon size={14} />
                     <span>{copy.pendingQueue.stateLabels[item.state]}</span>
                   </span>
-                  <span className="kg-field-hint kg-num">
+                  <span
+                    className="kg-field-hint kg-num"
+                    style={{ color: "var(--text-secondary)" }}
+                  >
                     {formatIstDateLabel(item.captureDateIst, item.captureDateIst)} ·{" "}
                     {Math.max(1, Math.round(item.durationMs / 1000))}s ·{" "}
                     {formatByteSize(item.byteSize)}
@@ -612,7 +753,7 @@ export function PendingQueuePanel({
                 </div>
 
                 {item.orderLabel ? (
-                  <p className="kg-field-hint">
+                  <p className="kg-field-hint" style={{ color: "var(--text-primary)" }}>
                     {passbookCopy.draftReview.fields.batchOrder.label}:{" "}
                     <strong>{item.orderLabel}</strong>
                   </p>
@@ -622,7 +763,14 @@ export function PendingQueuePanel({
                   <p
                     className="kg-field-hint"
                     role="alert"
-                    style={{ color: "var(--kg-caution-ink)" }}
+                    style={{
+                      padding: "var(--kg-space-2) var(--kg-space-3)",
+                      backgroundColor: "var(--warning-bg)",
+                      color: "var(--warning)",
+                      border: "1px solid var(--kg-caution-border)",
+                      borderRadius: "var(--radius-input)",
+                      fontWeight: 600,
+                    }}
                   >
                     {item.lastError}
                   </p>
@@ -637,6 +785,7 @@ export function PendingQueuePanel({
                     <button
                       type="button"
                       className="kg-btn kg-btn--secondary"
+                      style={SECONDARY_BTN_STYLE}
                       onClick={() => handlePlayClip(item)}
                     >
                       <span>{copy.pendingQueue.playClipBtn}</span>
@@ -646,6 +795,7 @@ export function PendingQueuePanel({
                   <button
                     type="button"
                     className="kg-btn kg-btn--secondary"
+                    style={isUploading ? DISABLED_BTN_STYLE : SECONDARY_BTN_STYLE}
                     disabled={isUploading}
                     onClick={() => void handleRetryTranscribe(item)}
                   >
@@ -655,6 +805,7 @@ export function PendingQueuePanel({
                   <button
                     type="button"
                     className="kg-btn kg-btn--secondary"
+                    style={SECONDARY_BTN_STYLE}
                     onClick={() => setTypingId(item.id)}
                   >
                     <span>{copy.pendingQueue.typeTranscriptBtn}</span>
@@ -664,6 +815,7 @@ export function PendingQueuePanel({
                     <button
                       type="button"
                       className="kg-btn kg-btn--secondary"
+                      style={SECONDARY_BTN_STYLE}
                       onClick={() => onUseTranscriptForRedictation(item.transcriptDraft)}
                     >
                       <span>{copy.pendingQueue.redictateBtn}</span>
@@ -674,6 +826,7 @@ export function PendingQueuePanel({
                     <button
                       type="button"
                       className="kg-btn kg-btn--danger"
+                      style={DANGER_BTN_STYLE}
                       onClick={() => setConfirmDeleteId(item.id)}
                     >
                       <span>{copy.pendingQueue.deleteClipBtn}</span>
@@ -683,6 +836,7 @@ export function PendingQueuePanel({
                       <button
                         type="button"
                         className="kg-btn kg-btn--danger"
+                        style={DANGER_BTN_STYLE}
                         onClick={() => void handleDeleteClip(item.id)}
                       >
                         <span>{passbookCopy.common.confirmDeleteEvent}</span>
@@ -690,6 +844,7 @@ export function PendingQueuePanel({
                       <button
                         type="button"
                         className="kg-btn kg-btn--secondary"
+                        style={SECONDARY_BTN_STYLE}
                         onClick={() => setConfirmDeleteId(null)}
                       >
                         <span>{passbookCopy.common.cancelDelete}</span>
@@ -700,12 +855,21 @@ export function PendingQueuePanel({
 
                 {isTyping ? (
                   <div className="kg-section" style={{ gap: "var(--kg-space-2)" }}>
-                    <p className="kg-field-hint">
+                    <p
+                      className="kg-field-hint"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
                       {copy.pendingQueue.recoveredReviewNote}
                     </p>
                     <textarea
                       className="kg-textarea"
                       rows={2}
+                      style={{
+                        backgroundColor: "var(--surface)",
+                        color: "var(--text-primary)",
+                        borderRadius: "var(--radius-input)",
+                        fontSize: "max(1rem, var(--kg-text-body))",
+                      }}
                       aria-label={copy.pendingQueue.typeTranscriptBtn}
                       value={item.transcriptDraft}
                       onChange={(e) => {
@@ -722,7 +886,8 @@ export function PendingQueuePanel({
                       <button
                         type="button"
                         className="kg-btn kg-btn--primary"
-                        disabled={!item.transcriptDraft.trim()}
+                        style={canSubmitTyped ? VOICE_CTA_STYLE : DISABLED_BTN_STYLE}
+                        disabled={!canSubmitTyped}
                         onClick={() =>
                           void handleParseRecoveredTranscript(item, item.transcriptDraft)
                         }

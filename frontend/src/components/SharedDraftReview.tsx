@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import {
   confirmEvents,
   correctEvent,
@@ -27,7 +34,6 @@ import {
   type PassbookCopy,
   type UnitKey,
   type ValidationSubcodeKey,
-  type WorkTypeKey,
 } from "../i18n/passbookCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import { getResilienceCopy } from "../i18n/resilienceCopy";
@@ -60,6 +66,237 @@ import {
 } from "./Icons";
 import { SpeechReadbackBar } from "./SpeechReadbackBar";
 import { StatusBanner } from "./StatusBanner";
+import { WorkTypePicker } from "./WorkTypePicker";
+
+const WISPR_MODAL_TITLE_STYLE: CSSProperties = {
+  fontFamily:
+    "var(--font-display, 'Instrument Serif', 'Inter', 'Noto Sans', Georgia, serif)",
+  fontWeight: 400,
+  fontSize: "clamp(1.625rem, 1.45rem + 0.6vw, 1.875rem)",
+  lineHeight: 1.18,
+  letterSpacing: "-0.01em",
+  color: "var(--text-primary, #1A1A1A)",
+  margin: 0,
+};
+
+const WISPR_CARD_WELL_STYLE: CSSProperties = {
+  backgroundColor: "var(--card, #F5F4F0)",
+  border: "1px solid var(--border, #E3E0D9)",
+  borderRadius: "var(--radius-card, 12px)",
+  padding: "0.875rem 1rem",
+  boxShadow: "none",
+  gap: "0.5rem",
+};
+
+const WISPR_QUOTE_WELL_STYLE: CSSProperties = {
+  backgroundColor: "var(--card, #F5F4F0)",
+  border: "1px solid var(--border, #E3E0D9)",
+  borderRadius: "var(--radius-card, 12px)",
+  padding: "0.875rem 1rem",
+};
+
+const WISPR_REVIEW_CARD_STYLE: CSSProperties = {
+  backgroundColor: "var(--card, #F5F4F0)",
+  border: "1px solid var(--border, #E3E0D9)",
+  borderRadius: "var(--radius-card, 12px)",
+  padding: "1rem",
+  display: "flex",
+  flexDirection: "column",
+  gap: "0.875rem",
+};
+
+const WISPR_REVIEW_TABLE_STYLE: CSSProperties = {
+  backgroundColor: "var(--surface, #FFFFFF)",
+  border: "1px solid var(--border, #E3E0D9)",
+  borderRadius: "var(--radius-input, 8px)",
+  padding: "0.125rem 0.875rem",
+};
+
+const WISPR_SECTION_EYEBROW_STYLE: CSSProperties = {
+  display: "block",
+  fontSize: "0.75rem",
+  fontWeight: 600,
+  letterSpacing: "0.04em",
+  textTransform: "uppercase",
+  color: "var(--text-secondary, #55534E)",
+  marginBottom: "0.2rem",
+};
+
+const WISPR_WORKER_PILL_STYLE: CSSProperties = {
+  backgroundColor: "var(--surface, #FFFFFF)",
+  border: "1px solid var(--border, #E3E0D9)",
+  color: "var(--voice-primary, #034F46)",
+  fontWeight: 600,
+};
+
+const WISPR_SUMMARY_KEY_STYLE: CSSProperties = {
+  color: "var(--text-secondary, #55534E)",
+  fontSize: "0.875rem",
+  fontWeight: 500,
+  flex: "1 1 8.5rem",
+  minWidth: 0,
+};
+
+const WISPR_SUMMARY_VALUE_STYLE: CSSProperties = {
+  color: "var(--text-primary, #1A1A1A)",
+  fontSize: "0.9375rem",
+  fontWeight: 600,
+  textAlign: "end",
+  marginInlineStart: "auto",
+  fontVariantNumeric: "tabular-nums",
+};
+
+const WISPR_SUMMARY_MUTED_VALUE_STYLE: CSSProperties = {
+  color: "var(--text-muted, #706E68)",
+  fontSize: "0.875rem",
+  fontWeight: 500,
+  textAlign: "end",
+  marginInlineStart: "auto",
+};
+
+const WISPR_SUMMARY_MONEY_STYLE: CSSProperties = {
+  color: "var(--text-primary, #1A1A1A)",
+  fontSize: "1rem",
+  fontWeight: 700,
+  textAlign: "end",
+  marginInlineStart: "auto",
+  fontVariantNumeric: "tabular-nums",
+};
+
+const WISPR_SUMMARY_ROW_PAD_STYLE: CSSProperties = {
+  paddingTop: "0.55rem",
+  paddingBottom: "0.55rem",
+};
+
+const WISPR_OP_BODY_COL_STYLE: CSSProperties = {
+  flex: "1 1 8.5rem",
+  minWidth: 0,
+};
+
+const WISPR_OP_TITLE_STYLE: CSSProperties = {
+  color: "var(--text-primary, #1A1A1A)",
+  fontSize: "0.9375rem",
+  fontWeight: 600,
+};
+
+const WISPR_OP_NOTE_STYLE: CSSProperties = {
+  color: "var(--text-secondary, #55534E)",
+  fontSize: "0.8125rem",
+  marginTop: "0.15rem",
+};
+
+const WISPR_CONTEXT_VALUE_STYLE: CSSProperties = {
+  fontWeight: 600,
+  fontSize: "0.9375rem",
+  color: "var(--text-primary, #1A1A1A)",
+  margin: 0,
+};
+
+function getStepPillStyle(step: ReviewStep): CSSProperties {
+  if (step === "review") {
+    return {
+      display: "inline-flex",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: "0.375rem",
+      padding: "0.25rem 0.75rem",
+      borderRadius: "var(--radius-pill, 999px)",
+      fontSize: "0.8125rem",
+      fontWeight: 600,
+      lineHeight: 1.3,
+      backgroundColor: "var(--teal-pale, #CEEDEA)",
+      border: "1px solid var(--teal-light, #68BDB0)",
+      color: "var(--voice-primary, #034F46)",
+    };
+  }
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: "0.375rem",
+    padding: "0.25rem 0.75rem",
+    borderRadius: "var(--radius-pill, 999px)",
+    fontSize: "0.8125rem",
+    fontWeight: 600,
+    lineHeight: 1.3,
+    backgroundColor: "var(--lavender-soft, #FAF1FF)",
+    border: "1px solid var(--lavender, #F4E1FF)",
+    color: "var(--text-primary, #1A1A1A)",
+  };
+}
+
+function getWisprInputStyle(
+  hasError = false,
+  isNumeric = false,
+): CSSProperties {
+  return {
+    backgroundColor: hasError
+      ? "var(--danger-bg, #FEECEB)"
+      : "var(--surface, #FFFFFF)",
+    border: hasError
+      ? "1.5px solid var(--kg-danger-border, #D9655C)"
+      : "1px solid var(--border, #E3E0D9)",
+    borderRadius: "var(--radius-input, 8px)",
+    color: "var(--text-primary, #1A1A1A)",
+    ...(isNumeric ? { fontVariantNumeric: "tabular-nums" } : {}),
+  };
+}
+
+type WisprButtonVariant = "primary" | "confirm" | "secondary" | "subtle";
+
+function getWisprButtonStyle(
+  variant: WisprButtonVariant,
+  disabled = false,
+): CSSProperties {
+  const base: CSSProperties = {
+    borderRadius: "var(--radius-button, 8px)",
+    minHeight: "var(--button-height, 44px)",
+    fontWeight: 600,
+    boxShadow: "none",
+  };
+
+  if (disabled) {
+    return {
+      ...base,
+      backgroundColor: "var(--card, #F5F4F0)",
+      color: "var(--text-muted, #706E68)",
+      border: "1px solid var(--border, #E3E0D9)",
+      cursor: "not-allowed",
+    };
+  }
+
+  switch (variant) {
+    case "confirm":
+      return {
+        ...base,
+        backgroundColor: "var(--voice-primary, #034F46)",
+        color: "var(--primary-text, #FFFFFF)",
+        border: "1px solid var(--voice-primary, #034F46)",
+        boxShadow: "0 2px 8px rgba(3, 79, 70, 0.22)",
+      };
+    case "primary":
+      return {
+        ...base,
+        backgroundColor: "var(--primary, #1A1A1A)",
+        color: "var(--primary-text, #FFFFFF)",
+        border: "1px solid var(--primary, #1A1A1A)",
+      };
+    case "subtle":
+      return {
+        ...base,
+        backgroundColor: "var(--secondary, #EEEBE3)",
+        color: "var(--text-primary, #1A1A1A)",
+        border: "1px solid var(--border, #E3E0D9)",
+      };
+    case "secondary":
+      return {
+        ...base,
+        backgroundColor: "var(--surface, #FFFFFF)",
+        color: "var(--text-primary, #1A1A1A)",
+        border: "1px solid var(--border, #E3E0D9)",
+      };
+  }
+}
 
 /** Supported workflow presets handled by `SharedDraftReview`. */
 export type DraftFlowPreset =
@@ -101,12 +338,10 @@ export interface SharedDraftReviewProps {
 }
 
 type ReviewStep = "edit" | "review";
-type WorkTypeChoice = WorkTypeKey | "other";
 
 interface DraftFormValues {
   selectedOrderId: string;
-  workTypeChoice: WorkTypeChoice;
-  customWorkType: string;
+  workType: string;
   unit: UnitKey;
   contractorAlias: string;
   quantity: string;
@@ -154,14 +389,6 @@ interface StaleVersionState {
   serverVersion: number | null;
 }
 
-const CANONICAL_WORK_TYPES: readonly WorkTypeKey[] = [
-  "stitching",
-  "hemming",
-  "packing",
-  "beading",
-  "piecework",
-] as const;
-
 const CANONICAL_UNITS: readonly UnitKey[] = [
   "pair",
   "piece",
@@ -188,10 +415,6 @@ const MAX_QTY = 1_000_000;
 const MAX_UNIT_RATE_PAISE = 10_000_000;
 const MAX_DURATION_MINUTES = 100_000;
 const IST_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function isCanonicalWorkType(value: string): value is WorkTypeKey {
-  return (CANONICAL_WORK_TYPES as readonly string[]).includes(value);
-}
 
 function isCanonicalUnit(value: string): value is UnitKey {
   return (CANONICAL_UNITS as readonly string[]).includes(value);
@@ -312,12 +535,7 @@ function buildInitialFormValues(
       ? initialOrder?.order.work_type
       : undefined) ??
     "stitching";
-  const normalizedWorkType = rawWorkType.trim().toLowerCase();
-  const workTypeChoice: WorkTypeChoice = isCanonicalWorkType(normalizedWorkType)
-    ? normalizedWorkType
-    : "other";
-  const customWorkType =
-    workTypeChoice === "other" ? rawWorkType.trim() : "";
+  const workType = rawWorkType.trim() || "stitching";
 
   const rawUnit =
     orderCreatedOp?.unit ??
@@ -490,8 +708,7 @@ function buildInitialFormValues(
 
   return {
     selectedOrderId: initialOrder?.order.id ?? "",
-    workTypeChoice,
-    customWorkType,
+    workType,
     unit,
     contractorAlias,
     quantity,
@@ -585,10 +802,7 @@ function buildAndValidateOperations(
 
   switch (effectivePreset) {
     case "create_order": {
-      const workType =
-        values.workTypeChoice === "other"
-          ? values.customWorkType.trim()
-          : values.workTypeChoice;
+      const workType = values.workType.trim();
       if (!workType) {
         fieldErrors.workType = copy.common.requiredField;
       }
@@ -1435,12 +1649,29 @@ export function SharedDraftReview({
       const unitLabel = formatUnitLabel(target.order.unit, locale);
       const alias = target.order.contractor_alias || copy.common.notSet;
       return (
-        <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
-          <span className="kg-field-label">
+        <div
+          className="kg-card"
+          style={{
+            ...WISPR_CARD_WELL_STYLE,
+            gap: "0.25rem",
+          }}
+        >
+          <span
+            className="kg-field-label"
+            style={WISPR_SECTION_EYEBROW_STYLE}
+          >
             {copy.draftReview.fields.batchOrder.label}
           </span>
-          <p style={{ fontWeight: 700 }}>
-            {workLabel} — {alias} ({target.order.assigned_qty} {unitLabel})
+          <p
+            style={{
+              fontWeight: 600,
+              color: "var(--text-primary, #1A1A1A)",
+              margin: 0,
+            }}
+          >
+            {workLabel} — {alias} (
+            <span className="kg-num">{target.order.assigned_qty}</span>{" "}
+            {unitLabel})
           </p>
         </div>
       );
@@ -1458,6 +1689,7 @@ export function SharedDraftReview({
         <select
           id={selectId}
           className="kg-select"
+          style={getWisprInputStyle(Boolean(errorText))}
           value={formValues.selectedOrderId}
           aria-invalid={errorText ? "true" : undefined}
           aria-describedby={describedBy}
@@ -1503,6 +1735,7 @@ export function SharedDraftReview({
           id={inputId}
           type="text"
           className="kg-input"
+          style={getWisprInputStyle(Boolean(errorText))}
           value={formValues.note}
           placeholder={fieldCopy.placeholder}
           maxLength={500}
@@ -1527,7 +1760,6 @@ export function SharedDraftReview({
     switch (effectivePreset) {
       case "create_order": {
         const workTypeId = `${idPrefix}-work-type`;
-        const customWorkId = `${idPrefix}-custom-work-type`;
         const unitId = `${idPrefix}-unit`;
         const aliasId = `${idPrefix}-contractor-alias`;
         const qtyId = `${idPrefix}-assigned-qty`;
@@ -1544,106 +1776,46 @@ export function SharedDraftReview({
 
         return (
           <div className="kg-modal-body">
-            <div className="kg-form-grid">
-              <div className="kg-field">
-                <label htmlFor={workTypeId} className="kg-field-label">
-                  {copy.draftReview.fields.workType.label}
-                </label>
-                <select
-                  id={workTypeId}
-                  className="kg-select"
-                  value={formValues.workTypeChoice}
-                  aria-invalid={
-                    formValues.workTypeChoice !== "other" && wtMeta.errorText
-                      ? "true"
-                      : undefined
-                  }
-                  aria-describedby={wtMeta.describedBy}
-                  onChange={(e) =>
-                    updateField(
-                      "workTypeChoice",
-                      e.target.value as WorkTypeChoice,
-                    )
-                  }
-                >
-                  {CANONICAL_WORK_TYPES.map((wt) => (
-                    <option key={wt} value={wt}>
-                      {copy.workTypes[wt]}
-                    </option>
-                  ))}
-                  <option value="other">
-                    {copy.draftReview.fields.workType.placeholder ?? "Other"}
+            <WorkTypePicker
+              value={formValues.workType}
+              onChange={(nextWorkType) => updateField("workType", nextWorkType)}
+              locale={locale}
+              label={copy.draftReview.fields.workType.label}
+              helpText={copy.draftReview.fields.workType.help}
+              errorText={wtMeta.errorText}
+              invalid={Boolean(wtMeta.errorText)}
+              idPrefix={workTypeId}
+            />
+
+            <div className="kg-field">
+              <label htmlFor={unitId} className="kg-field-label">
+                {copy.draftReview.fields.unit.label}
+              </label>
+              <select
+                id={unitId}
+                className="kg-select"
+                style={getWisprInputStyle(Boolean(unitMeta.errorText))}
+                value={formValues.unit}
+                aria-invalid={unitMeta.errorText ? "true" : undefined}
+                aria-describedby={unitMeta.describedBy}
+                onChange={(e) =>
+                  updateField("unit", e.target.value as UnitKey)
+                }
+              >
+                {CANONICAL_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {copy.units[u]}
                   </option>
-                </select>
-                <p id={wtMeta.helpId} className="kg-field-help">
-                  {copy.draftReview.fields.workType.help}
+                ))}
+              </select>
+              <p id={unitMeta.helpId} className="kg-field-help">
+                {copy.draftReview.fields.unit.help}
+              </p>
+              {unitMeta.errorText ? (
+                <p id={unitMeta.errorId} className="kg-field-error" role="alert">
+                  {unitMeta.errorText}
                 </p>
-                {wtMeta.errorText && formValues.workTypeChoice !== "other" ? (
-                  <p id={wtMeta.errorId} className="kg-field-error" role="alert">
-                    {wtMeta.errorText}
-                  </p>
-                ) : null}
-              </div>
-
-              {formValues.workTypeChoice === "other" ? (
-                <div className="kg-field">
-                  <label htmlFor={customWorkId} className="kg-field-label">
-                    {copy.draftReview.fields.workType.label}
-                  </label>
-                  <input
-                    id={customWorkId}
-                    type="text"
-                    className="kg-input"
-                    value={formValues.customWorkType}
-                    placeholder={copy.draftReview.fields.workType.placeholder}
-                    maxLength={120}
-                    aria-invalid={wtMeta.errorText ? "true" : undefined}
-                    aria-describedby={wtMeta.describedBy}
-                    onChange={(e) =>
-                      updateField("customWorkType", e.target.value)
-                    }
-                  />
-                  {wtMeta.errorText ? (
-                    <p
-                      id={wtMeta.errorId}
-                      className="kg-field-error"
-                      role="alert"
-                    >
-                      {wtMeta.errorText}
-                    </p>
-                  ) : null}
-                </div>
               ) : null}
-
-              <div className="kg-field">
-                <label htmlFor={unitId} className="kg-field-label">
-                  {copy.draftReview.fields.unit.label}
-                </label>
-                <select
-                  id={unitId}
-                  className="kg-select"
-                  value={formValues.unit}
-                  aria-invalid={unitMeta.errorText ? "true" : undefined}
-                  aria-describedby={unitMeta.describedBy}
-                  onChange={(e) =>
-                    updateField("unit", e.target.value as UnitKey)
-                  }
-                >
-                  {CANONICAL_UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {copy.units[u]}
-                    </option>
-                  ))}
-                </select>
-                <p id={unitMeta.helpId} className="kg-field-help">
-                  {copy.draftReview.fields.unit.help}
-                </p>
-                {unitMeta.errorText ? (
-                  <p id={unitMeta.errorId} className="kg-field-error" role="alert">
-                    {unitMeta.errorText}
-                  </p>
-                ) : null}
-              </div>
             </div>
 
             <div className="kg-form-grid">
@@ -1656,6 +1828,7 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="numeric"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(Boolean(qtyMeta.errorText), true)}
                   value={formValues.quantity}
                   placeholder={copy.draftReview.fields.assignedQty.placeholder}
                   aria-invalid={qtyMeta.errorText ? "true" : undefined}
@@ -1681,6 +1854,7 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="decimal"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(Boolean(rateMeta.errorText), true)}
                   value={formValues.unitRateRupees}
                   placeholder={
                     copy.draftReview.fields.unitRateRupees.placeholder
@@ -1712,6 +1886,7 @@ export function SharedDraftReview({
                 id={aliasId}
                 type="text"
                 className="kg-input"
+                style={getWisprInputStyle(false)}
                 value={formValues.contractorAlias}
                 placeholder={
                   copy.draftReview.fields.contractorAlias.placeholder
@@ -1734,6 +1909,7 @@ export function SharedDraftReview({
                   id={delDueId}
                   type="date"
                   className="kg-input"
+                  style={getWisprInputStyle(Boolean(delDueMeta.errorText), true)}
                   value={formValues.deliveryDueDateIst}
                   aria-invalid={delDueMeta.errorText ? "true" : undefined}
                   aria-describedby={delDueMeta.describedBy}
@@ -1763,6 +1939,7 @@ export function SharedDraftReview({
                   id={payDueId}
                   type="date"
                   className="kg-input"
+                  style={getWisprInputStyle(Boolean(payDueMeta.errorText), true)}
                   value={formValues.paymentDueDateIst}
                   aria-invalid={payDueMeta.errorText ? "true" : undefined}
                   aria-describedby={payDueMeta.describedBy}
@@ -1819,6 +1996,7 @@ export function SharedDraftReview({
                 <select
                   id={modeId}
                   className="kg-select"
+                  style={getWisprInputStyle(false)}
                   value={formValues.progressMode}
                   aria-describedby={`${idPrefix}-progress-mode-help`}
                   onChange={(e) =>
@@ -1850,6 +2028,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="numeric"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(qtyMeta.errorText), true)}
                 value={formValues.quantity}
                 placeholder={copy.draftReview.fields.progressQty.placeholder}
                 aria-invalid={qtyMeta.errorText ? "true" : undefined}
@@ -1869,12 +2048,22 @@ export function SharedDraftReview({
             {renderNoteField(false)}
 
             {showExpenseSection ? (
-              <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
-                <label htmlFor={expCheckId} className="kg-checkbox-row">
+              <div className="kg-card" style={WISPR_CARD_WELL_STYLE}>
+                <label
+                  htmlFor={expCheckId}
+                  className="kg-checkbox-row"
+                  style={{
+                    backgroundColor: "var(--surface, #FFFFFF)",
+                    border: "1px solid var(--border, #E3E0D9)",
+                    borderRadius: "var(--radius-input, 8px)",
+                    color: "var(--text-primary, #1A1A1A)",
+                  }}
+                >
                   <input
                     id={expCheckId}
                     type="checkbox"
                     checked={formValues.includeExpense}
+                    style={{ accentColor: "var(--voice-primary, #034F46)" }}
                     onChange={(e) =>
                       updateField("includeExpense", e.target.checked)
                     }
@@ -1896,6 +2085,10 @@ export function SharedDraftReview({
                         type="text"
                         inputMode="decimal"
                         className="kg-input kg-num"
+                        style={getWisprInputStyle(
+                          Boolean(expAmtMeta.errorText),
+                          true,
+                        )}
                         value={formValues.expenseAmountRupees}
                         placeholder={
                           copy.draftReview.fields.expenseAmountRupees
@@ -1929,6 +2122,7 @@ export function SharedDraftReview({
                         id={expNoteId}
                         type="text"
                         className="kg-input"
+                        style={getWisprInputStyle(false)}
                         value={formValues.expenseNote}
                         placeholder={
                           copy.draftReview.fields.expenseNote.placeholder
@@ -1988,6 +2182,10 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="numeric"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(
+                  Boolean(delMeta.errorText || fieldErrors.conservation),
+                  true,
+                )}
                 value={formValues.deliveredQty}
                 placeholder={copy.draftReview.fields.deliveredQty.placeholder}
                 aria-invalid={
@@ -2018,6 +2216,10 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="numeric"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(
+                    Boolean(accMeta.errorText || fieldErrors.conservation),
+                    true,
+                  )}
                   value={formValues.acceptedQty}
                   placeholder={copy.draftReview.fields.acceptedQty.placeholder}
                   aria-invalid={
@@ -2047,6 +2249,10 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="numeric"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(
+                    Boolean(rewMeta.errorText || fieldErrors.conservation),
+                    true,
+                  )}
                   value={formValues.reworkQty}
                   placeholder={copy.draftReview.fields.reworkQty.placeholder}
                   aria-invalid={
@@ -2076,6 +2282,10 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="numeric"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(
+                    Boolean(rejMeta.errorText || fieldErrors.conservation),
+                    true,
+                  )}
                   value={formValues.rejectedQty}
                   placeholder={copy.draftReview.fields.rejectedQty.placeholder}
                   aria-invalid={
@@ -2105,6 +2315,7 @@ export function SharedDraftReview({
                   type="text"
                   inputMode="numeric"
                   className="kg-input kg-num"
+                  style={getWisprInputStyle(Boolean(unaMeta.errorText), true)}
                   value={formValues.unaccountedQty}
                   aria-invalid={unaMeta.errorText ? "true" : undefined}
                   aria-describedby={unaMeta.describedBy}
@@ -2127,6 +2338,7 @@ export function SharedDraftReview({
                 <button
                   type="button"
                   className="kg-btn kg-btn--secondary"
+                  style={getWisprButtonStyle("subtle")}
                   onClick={() =>
                     updateField("unaccountedQty", String(deliveryRemainderHint))
                   }
@@ -2158,6 +2370,7 @@ export function SharedDraftReview({
               <select
                 id={kindId}
                 className="kg-select"
+                style={getWisprInputStyle(false)}
                 value={formValues.paymentKind}
                 aria-describedby={`${idPrefix}-payment-kind-help`}
                 onChange={(e) =>
@@ -2187,6 +2400,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="decimal"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(amtMeta.errorText), true)}
                 value={formValues.amountRupees}
                 placeholder={
                   copy.draftReview.fields.paymentAmountRupees.placeholder
@@ -2219,7 +2433,14 @@ export function SharedDraftReview({
             {renderBatchSelector()}
 
             <div>
-              <span className="kg-pill kg-pill--caution">
+              <span
+                className="kg-pill kg-pill--caution"
+                style={{
+                  backgroundColor: "var(--warning-bg, #FFF1DD)",
+                  color: "var(--warning, #925400)",
+                  border: "1px dashed var(--kg-caution-border, #D98A2B)",
+                }}
+              >
                 {copy.paymentKinds.refund}
               </span>
             </div>
@@ -2233,6 +2454,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="decimal"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(amtMeta.errorText), true)}
                 value={formValues.amountRupees}
                 placeholder={
                   copy.draftReview.fields.paymentAmountRupees.placeholder
@@ -2273,6 +2495,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="decimal"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(amtMeta.errorText), true)}
                 value={formValues.amountRupees}
                 placeholder={
                   copy.draftReview.fields.expenseAmountRupees.placeholder
@@ -2313,6 +2536,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="numeric"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(durMeta.errorText), true)}
                 value={formValues.durationMinutes}
                 placeholder={
                   copy.draftReview.fields.workDurationMinutes.placeholder
@@ -2353,6 +2577,7 @@ export function SharedDraftReview({
                 type="text"
                 inputMode="decimal"
                 className="kg-input kg-num"
+                style={getWisprInputStyle(Boolean(amtMeta.errorText), true)}
                 value={formValues.amountRupees}
                 placeholder={
                   copy.draftReview.fields.discrepancyAmountRupees.placeholder
@@ -2389,51 +2614,98 @@ export function SharedDraftReview({
     switch (op.kind) {
       case "order_created": {
         const unitLabel = formatUnitLabel(op.unit, locale);
+        const deliveryDateLabel = formatIstDateLabel(
+          op.delivery_due_date_ist,
+          copy.common.notSet,
+        );
+        const paymentDateLabel = formatIstDateLabel(
+          op.payment_due_date_ist,
+          copy.common.notSet,
+        );
         return (
-          <li key={`op-${index}`} style={{ display: "block" }}>
+          <li
+            key={`op-${index}`}
+            style={{
+              display: "block",
+              padding: 0,
+              borderBottom: 0,
+            }}
+          >
             <ul className="kg-review-list">
-              <li>
-                <span>{copy.draftReview.fields.workType.label}</span>
-                <strong>{formatWorkTypeLabel(op.work_type, locale)}</strong>
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.workType.label}
+                </span>
+                <strong style={WISPR_SUMMARY_VALUE_STYLE}>
+                  {formatWorkTypeLabel(op.work_type, locale)}
+                </strong>
               </li>
-              <li>
-                <span>{copy.draftReview.fields.assignedQty.label}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.assignedQty.label}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.quantity} {unitLabel}
                 </strong>
               </li>
-              <li>
-                <span>{copy.draftReview.fields.unitRateRupees.label}</span>
-                <strong className="kg-money">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.unitRateRupees.label}
+                </span>
+                <strong className="kg-money" style={WISPR_SUMMARY_MONEY_STYLE}>
                   {formatInrFromPaise(op.unit_rate_paise)} / {unitLabel}
                 </strong>
               </li>
-              <li>
-                <span>{copy.draftReview.fields.contractorAlias.label}</span>
-                <span>{op.contractor_alias || copy.common.notSet}</span>
-              </li>
-              <li>
-                <span>{copy.draftReview.fields.deliveryDueDateIst.label}</span>
-                <span>
-                  {formatIstDateLabel(
-                    op.delivery_due_date_ist,
-                    copy.common.notSet,
-                  )}
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.contractorAlias.label}
+                </span>
+                <span
+                  style={
+                    op.contractor_alias
+                      ? WISPR_SUMMARY_VALUE_STYLE
+                      : WISPR_SUMMARY_MUTED_VALUE_STYLE
+                  }
+                >
+                  {op.contractor_alias || copy.common.notSet}
                 </span>
               </li>
-              <li>
-                <span>{copy.draftReview.fields.paymentDueDateIst.label}</span>
-                <span>
-                  {formatIstDateLabel(
-                    op.payment_due_date_ist,
-                    copy.common.notSet,
-                  )}
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.deliveryDueDateIst.label}
+                </span>
+                <span
+                  className="kg-num"
+                  style={
+                    op.delivery_due_date_ist
+                      ? WISPR_SUMMARY_VALUE_STYLE
+                      : WISPR_SUMMARY_MUTED_VALUE_STYLE
+                  }
+                >
+                  {deliveryDateLabel}
+                </span>
+              </li>
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.paymentDueDateIst.label}
+                </span>
+                <span
+                  className="kg-num"
+                  style={
+                    op.payment_due_date_ist
+                      ? WISPR_SUMMARY_VALUE_STYLE
+                      : WISPR_SUMMARY_MUTED_VALUE_STYLE
+                  }
+                >
+                  {paymentDateLabel}
                 </span>
               </li>
               {op.note ? (
-                <li>
-                  <span>{copy.draftReview.fields.note.label}</span>
-                  <span>{op.note}</span>
+                <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                  <span style={WISPR_SUMMARY_KEY_STYLE}>
+                    {copy.draftReview.fields.note.label}
+                  </span>
+                  <span style={WISPR_SUMMARY_VALUE_STYLE}>{op.note}</span>
                 </li>
               ) : null}
             </ul>
@@ -2447,15 +2719,21 @@ export function SharedDraftReview({
             ? copy.draftReview.fields.progressMode.cumulativeOption
             : copy.draftReview.fields.progressMode.deltaOption;
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.progress_added}</strong>
-              <span className="kg-summary-row-note">{modeLabel}</span>
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.progress_added}
+              </strong>
+              <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                {modeLabel}
+              </span>
               {op.note ? (
-                <span className="kg-summary-row-note">{op.note}</span>
+                <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                  {op.note}
+                </span>
               ) : null}
             </div>
-            <strong className="kg-num">
+            <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
               {op.quantity}
               {unitSuffix}
             </strong>
@@ -2465,47 +2743,66 @@ export function SharedDraftReview({
 
       case "delivery_classified":
         return (
-          <li key={`op-${index}`} style={{ display: "block" }}>
+          <li
+            key={`op-${index}`}
+            style={{
+              display: "block",
+              padding: 0,
+              borderBottom: 0,
+            }}
+          >
             <ul className="kg-review-list">
-              <li>
-                <span>{copy.draftReview.fields.deliveredQty.label}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.draftReview.fields.deliveredQty.label}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.delivered_qty}
                   {unitSuffix}
                 </strong>
               </li>
-              <li>
-                <span>{copy.workPassbook.buckets.accepted.title}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.workPassbook.buckets.accepted.title}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.accepted_qty}
                   {unitSuffix}
                 </strong>
               </li>
-              <li>
-                <span>{copy.workPassbook.buckets.rework.title}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.workPassbook.buckets.rework.title}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.rework_qty ?? 0}
                   {unitSuffix}
                 </strong>
               </li>
-              <li>
-                <span>{copy.workPassbook.buckets.rejected.title}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.workPassbook.buckets.rejected.title}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.rejected_qty ?? 0}
                   {unitSuffix}
                 </strong>
               </li>
-              <li>
-                <span>{copy.workPassbook.buckets.unaccounted.title}</span>
-                <strong className="kg-num">
+              <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                <span style={WISPR_SUMMARY_KEY_STYLE}>
+                  {copy.workPassbook.buckets.unaccounted.title}
+                </span>
+                <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
                   {op.unaccounted_qty ?? 0}
                   {unitSuffix}
                 </strong>
               </li>
               {op.note ? (
-                <li>
-                  <span>{copy.draftReview.fields.note.label}</span>
-                  <span>{op.note}</span>
+                <li style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+                  <span style={WISPR_SUMMARY_KEY_STYLE}>
+                    {copy.draftReview.fields.note.label}
+                  </span>
+                  <span style={WISPR_SUMMARY_VALUE_STYLE}>{op.note}</span>
                 </li>
               ) : null}
             </ul>
@@ -2514,17 +2811,21 @@ export function SharedDraftReview({
 
       case "payment_received":
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.payment_received}</strong>
-              <span className="kg-summary-row-note">
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.payment_received}
+              </strong>
+              <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
                 {copy.paymentKinds[op.payment_kind ?? "partial"]}
               </span>
               {op.note ? (
-                <span className="kg-summary-row-note">{op.note}</span>
+                <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                  {op.note}
+                </span>
               ) : null}
             </div>
-            <strong className="kg-money">
+            <strong className="kg-money" style={WISPR_SUMMARY_MONEY_STYLE}>
               {formatInrFromPaise(op.amount_paise)}
             </strong>
           </li>
@@ -2532,17 +2833,21 @@ export function SharedDraftReview({
 
       case "payment_refunded":
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.payment_refunded}</strong>
-              <span className="kg-summary-row-note">
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.payment_refunded}
+              </strong>
+              <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
                 {copy.paymentKinds.refund}
               </span>
               {op.note ? (
-                <span className="kg-summary-row-note">{op.note}</span>
+                <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                  {op.note}
+                </span>
               ) : null}
             </div>
-            <strong className="kg-money">
+            <strong className="kg-money" style={WISPR_SUMMARY_MONEY_STYLE}>
               {formatInrFromPaise(op.amount_paise)}
             </strong>
           </li>
@@ -2550,14 +2855,18 @@ export function SharedDraftReview({
 
       case "expense_recorded":
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.expense_recorded}</strong>
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.expense_recorded}
+              </strong>
               {op.note ? (
-                <span className="kg-summary-row-note">{op.note}</span>
+                <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                  {op.note}
+                </span>
               ) : null}
             </div>
-            <strong className="kg-money">
+            <strong className="kg-money" style={WISPR_SUMMARY_MONEY_STYLE}>
               {formatInrFromPaise(op.amount_paise)}
             </strong>
           </li>
@@ -2565,27 +2874,43 @@ export function SharedDraftReview({
 
       case "work_time_recorded":
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.work_time_recorded}</strong>
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.work_time_recorded}
+              </strong>
               {op.note ? (
-                <span className="kg-summary-row-note">{op.note}</span>
+                <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                  {op.note}
+                </span>
               ) : null}
             </div>
-            <strong className="kg-num">
-              {op.duration_minutes} {getResilienceCopy(locale).labels.minutesUnit}
+            <strong className="kg-num" style={WISPR_SUMMARY_VALUE_STYLE}>
+              {op.duration_minutes}{" "}
+              {getResilienceCopy(locale).labels.minutesUnit}
             </strong>
           </li>
         );
 
       case "discrepancy_noted":
         return (
-          <li key={`op-${index}`}>
-            <div>
-              <strong>{copy.eventKinds.discrepancy_noted}</strong>
-              <span className="kg-summary-row-note">{op.note}</span>
+          <li key={`op-${index}`} style={WISPR_SUMMARY_ROW_PAD_STYLE}>
+            <div style={WISPR_OP_BODY_COL_STYLE}>
+              <strong style={WISPR_OP_TITLE_STYLE}>
+                {copy.eventKinds.discrepancy_noted}
+              </strong>
+              <span className="kg-summary-row-note" style={WISPR_OP_NOTE_STYLE}>
+                {op.note}
+              </span>
             </div>
-            <strong className="kg-money">
+            <strong
+              className="kg-money"
+              style={
+                op.amount_paise != null
+                  ? WISPR_SUMMARY_MONEY_STYLE
+                  : WISPR_SUMMARY_MUTED_VALUE_STYLE
+              }
+            >
               {op.amount_paise != null
                 ? formatInrFromPaise(op.amount_paise)
                 : copy.common.notSet}
@@ -2598,9 +2923,7 @@ export function SharedDraftReview({
   function buildReviewSpeechSummary(ops: ConfirmedOperation[]): string {
     const firstOrderOp = ops.find((op): op is OrderCreatedOp => op.kind === "order_created");
     const person =
-      firstOrderOp?.contractor_alias ??
-      selectedOrder?.order.contractor_alias ??
-      copy.common.notSet;
+      (firstOrderOp?.contractor_alias ?? selectedOrder?.order.contractor_alias)?.trim() || "";
     const batch = firstOrderOp
       ? formatWorkTypeLabel(firstOrderOp.work_type, locale)
       : selectedOrder
@@ -2626,7 +2949,7 @@ export function SharedDraftReview({
           return `${copy.eventKinds.discrepancy_noted}: ${op.amount_paise ? formatInrFromPaise(op.amount_paise) : ""} ${op.note}`;
       }
     });
-    return `${batch} (${person}). ${parts.join(". ")}`;
+    return `${person ? `${batch} (${person})` : batch}. ${parts.join(". ")}`;
   }
 
   function renderReviewBody() {
@@ -2635,9 +2958,7 @@ export function SharedDraftReview({
     const reviewLabels = REVIEW_SECTION_LABELS[locale];
     const firstOrderOp = ops.find((op): op is OrderCreatedOp => op.kind === "order_created");
     const reviewPerson =
-      firstOrderOp?.contractor_alias ??
-      selectedOrder?.order.contractor_alias ??
-      copy.common.notSet;
+      (firstOrderOp?.contractor_alias ?? selectedOrder?.order.contractor_alias)?.trim() || "";
     const reviewRate = firstOrderOp
       ? `${formatInrFromPaise(firstOrderOp.unit_rate_paise)}/${formatUnitLabel(firstOrderOp.unit, locale)}`
       : selectedOrder
@@ -2652,66 +2973,112 @@ export function SharedDraftReview({
         : copy.common.notSet;
     return (
       <div className="kg-modal-body">
-        <div className="kg-card" style={{ padding: "var(--kg-space-3)" }}>
+        <div className="kg-card" style={WISPR_CARD_WELL_STYLE}>
           <div className="kg-form-grid">
-            <div>
-              <span className="kg-field-label">
+            <div style={{ minWidth: 0 }}>
+              <span
+                className="kg-field-label"
+                style={WISPR_SECTION_EYEBROW_STYLE}
+              >
                 {copy.draftReview.fields.batchOrder.label}
               </span>
-              <p style={{ fontWeight: 700 }}>
+              <p style={WISPR_CONTEXT_VALUE_STYLE}>
                 {firstOrderOp
                   ? `${formatWorkTypeLabel(firstOrderOp.work_type, locale)}`
                   : selectedOrder
                     ? `${formatWorkTypeLabel(selectedOrder.order.work_type, locale)}`
-                    : copy.common.notSet}{" "}
-                — {reviewPerson}
+                    : copy.common.notSet}
+                {reviewPerson ? ` — ${reviewPerson}` : ""}
               </p>
             </div>
-            <div>
-              <span className="kg-field-label">
+            <div style={{ minWidth: 0 }}>
+              <span
+                className="kg-field-label"
+                style={WISPR_SECTION_EYEBROW_STYLE}
+              >
                 {copy.draftReview.fields.unitRateRupees.label}
               </span>
-              <p style={{ fontWeight: 700 }}>{reviewRate}</p>
+              <p className="kg-num" style={WISPR_CONTEXT_VALUE_STYLE}>
+                {reviewRate}
+              </p>
             </div>
-            <div>
-              <span className="kg-field-label">
+            <div style={{ minWidth: 0 }}>
+              <span
+                className="kg-field-label"
+                style={WISPR_SECTION_EYEBROW_STYLE}
+              >
                 {copy.earnings.zone1Confirmed.outstanding}
               </span>
-              <p style={{ fontWeight: 700 }}>{reviewCurrentBalance}</p>
+              <p className="kg-num" style={WISPR_CONTEXT_VALUE_STYLE}>
+                {reviewCurrentBalance}
+              </p>
             </div>
           </div>
         </div>
 
         {session.rawTranscript ? (
-          <div className="kg-transcript">
-            <p className="kg-field-label" style={{ marginBottom: "0.2rem" }}>
+          <div className="kg-transcript" style={WISPR_QUOTE_WELL_STYLE}>
+            <p
+              className="kg-field-label"
+              style={WISPR_SECTION_EYEBROW_STYLE}
+            >
               {reviewLabels.youSaid}
             </p>
-            <p className="kg-field-help" style={{ color: "var(--kg-ink)" }}>
+            <p
+              className="kg-field-help"
+              style={{
+                color: "var(--text-primary, #1A1A1A)",
+                fontSize: "0.9375rem",
+                lineHeight: 1.5,
+                fontWeight: 500,
+                margin: 0,
+              }}
+            >
               {session.rawTranscript}
             </p>
           </div>
         ) : null}
 
-        <div className="kg-review-summary">
+        <div className="kg-review-summary" style={WISPR_REVIEW_CARD_STYLE}>
           <div className="kg-section-header">
-            <div>
-              <h3 style={{ fontSize: "var(--kg-text-body)" }}>
+            <div style={{ minWidth: 0 }}>
+              <h3
+                style={{
+                  fontFamily:
+                    "var(--font-primary, 'Inter', 'Noto Sans', sans-serif)",
+                  fontSize: "1rem",
+                  fontWeight: 600,
+                  color: "var(--text-primary, #1A1A1A)",
+                  margin: 0,
+                }}
+              >
                 {reviewLabels.whatWeUnderstood}
               </h3>
-              <p className="kg-field-hint">
+              <p
+                className="kg-field-hint"
+                style={{
+                  fontSize: "0.8125rem",
+                  color: "var(--text-secondary, #55534E)",
+                  marginTop: "0.125rem",
+                }}
+              >
                 {copy.draftReview.bundleSummaryHeading}
               </p>
             </div>
-            <span className="kg-pill kg-pill--worker">
+            <span
+              className="kg-pill kg-pill--worker"
+              style={WISPR_WORKER_PILL_STYLE}
+            >
               <ShieldIcon size={16} />
               <span>{copy.common.workerReportedBadge}</span>
             </span>
           </div>
 
-          <ul className="kg-review-list">
-            {ops.map((op, index) => renderOperationSummaryItems(op, index))}
-          </ul>
+          <div style={WISPR_REVIEW_TABLE_STYLE}>
+            <ul className="kg-review-list">
+              {ops.map((op, index) => renderOperationSummaryItems(op, index))}
+            </ul>
+          </div>
 
           <SpeechReadbackBar
             text={buildReviewSpeechSummary(ops)}
@@ -2726,6 +3093,13 @@ export function SharedDraftReview({
 
   const canProceedNonCreate =
     effectivePreset === "create_order" || orders.length > 0;
+  const isRefreshDisabled = isRefreshingBatch || isSaving;
+  const isSubmitDisabled = !canProceedNonCreate || isSaving;
+  const isConfirmDisabled =
+    isSaving ||
+    isRefreshingBatch ||
+    Boolean(staleVersionError) ||
+    Boolean(supersededError);
 
   return (
     <div
@@ -2743,6 +3117,11 @@ export function SharedDraftReview({
       <div
         ref={dialogRef}
         className="kg-modal-dialog"
+        style={{
+          backgroundColor: "var(--surface, #FFFFFF)",
+          color: "var(--text-primary, #1A1A1A)",
+          borderColor: "var(--border, #E3E0D9)",
+        }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -2754,9 +3133,11 @@ export function SharedDraftReview({
               display: "flex",
               flexDirection: "column",
               gap: "var(--kg-space-2)",
+              minWidth: 0,
+              flex: "1 1 12rem",
             }}
           >
-            <span className="kg-step-pill">
+            <span className="kg-step-pill" style={getStepPillStyle(step)}>
               <PassbookIcon size={16} />
               <span>
                 {step === "edit"
@@ -2764,12 +3145,15 @@ export function SharedDraftReview({
                   : copy.draftReview.step2Label}
               </span>
             </span>
-            <h2 id={titleId}>{modeTitle}</h2>
+            <h2 id={titleId} style={WISPR_MODAL_TITLE_STYLE}>
+              {modeTitle}
+            </h2>
           </div>
 
           <button
             type="button"
             className="kg-btn kg-btn--secondary"
+            style={getWisprButtonStyle("secondary", isSaving)}
             disabled={isSaving}
             onClick={onCancel}
             aria-label={copy.draftReview.cancelAction}
@@ -2789,7 +3173,8 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
-                disabled={isRefreshingBatch || isSaving}
+                style={getWisprButtonStyle("secondary", isRefreshDisabled)}
+                disabled={isRefreshDisabled}
                 onClick={() => void handleRefreshBatch()}
               >
                 {isRefreshingBatch
@@ -2810,7 +3195,8 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
-                disabled={isRefreshingBatch || isSaving}
+                style={getWisprButtonStyle("secondary", isRefreshDisabled)}
+                disabled={isRefreshDisabled}
                 onClick={() => void handleRefreshBatch()}
               >
                 {copy.common.refresh}
@@ -2836,7 +3222,8 @@ export function SharedDraftReview({
               <button
                 type="submit"
                 className="kg-btn kg-btn--primary"
-                disabled={!canProceedNonCreate || isSaving}
+                style={getWisprButtonStyle("primary", isSubmitDisabled)}
+                disabled={isSubmitDisabled}
               >
                 <CheckCircleIcon size={20} />
                 <span>{copy.draftReview.step2Label}</span>
@@ -2844,6 +3231,7 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
+                style={getWisprButtonStyle("secondary", isSaving)}
                 disabled={isSaving}
                 onClick={onCancel}
               >
@@ -2859,12 +3247,8 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--primary"
-                disabled={
-                  isSaving ||
-                  isRefreshingBatch ||
-                  Boolean(staleVersionError) ||
-                  Boolean(supersededError)
-                }
+                style={getWisprButtonStyle("confirm", isConfirmDisabled)}
+                disabled={isConfirmDisabled}
                 onClick={() => void handleConfirmAndSave()}
               >
                 <CheckCircleIcon size={20} />
@@ -2877,6 +3261,10 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
+                style={getWisprButtonStyle(
+                  "secondary",
+                  isSaving || isRefreshingBatch,
+                )}
                 disabled={isSaving || isRefreshingBatch}
                 onClick={handleBackToEdit}
               >
@@ -2886,6 +3274,7 @@ export function SharedDraftReview({
               <button
                 type="button"
                 className="kg-btn kg-btn--secondary"
+                style={getWisprButtonStyle("secondary", isSaving)}
                 disabled={isSaving}
                 onClick={onCancel}
               >

@@ -68,6 +68,8 @@ export interface SpeakHomeScreenProps {
 interface SpeakHomeLocalCopy {
   taskQuestion: string;
   taskQuestionWithNamePrefix: string;
+  heroHeadline: string;
+  greetingSub: string;
   shortcuts: {
     gotWork: string;
     finishedWork: string;
@@ -95,6 +97,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "en-IN": {
     taskQuestion: "What work did you do?",
     taskQuestionWithNamePrefix: "Namaste",
+    heroHeadline: "Speak your work, we'll keep the record.",
+    greetingSub: "Record your work, track payments, and keep every rupee safe.",
     shortcuts: {
       gotWork: "Got work",
       finishedWork: "Finished work",
@@ -122,6 +126,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "hi-IN": {
     taskQuestion: "आज आपने कौन-सा काम किया?",
     taskQuestionWithNamePrefix: "नमस्ते",
+    heroHeadline: "अपना काम बोलें, हम पूरा हिसाब रखेंगे।",
+    greetingSub: "अपना काम दर्ज करें, भुगतान देखें, और हर रुपये का हिसाब सुरक्षित रखें।",
     shortcuts: {
       gotWork: "नया काम मिला",
       finishedWork: "काम पूरा हुआ",
@@ -149,6 +155,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "ta-IN": {
     taskQuestion: "இன்று என்ன வேலை செய்தீர்கள்?",
     taskQuestionWithNamePrefix: "வணக்கம்",
+    heroHeadline: "உங்கள் வேலையைப் பேசுங்கள், நாங்கள் கணக்கை வைத்திருப்போம்.",
+    greetingSub: "உங்கள் வேலையைப் பதிவு செய்து, பண வரவையும் ஒவ்வொரு ரூபாயையும் பாதுகாப்பாக வையுங்கள்.",
     shortcuts: {
       gotWork: "புதிய வேலை கிடைத்தது",
       finishedWork: "வேலை முடிந்தது",
@@ -176,6 +184,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "te-IN": {
     taskQuestion: "ఈరోజు ఏ పని చేశారు?",
     taskQuestionWithNamePrefix: "నమస్కారం",
+    heroHeadline: "మీ పనిని చెప్పండి, మేము పూర్తి లెక్క ఉంచుతాము.",
+    greetingSub: "మీ పనిని నమోదు చేయండి, చెల్లింపులను చూడండి, ప్రతి రూపాయిని భద్రంగా ఉంచండి.",
     shortcuts: {
       gotWork: "పని వచ్చింది",
       finishedWork: "పని పూర్తయింది",
@@ -201,6 +211,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "kn-IN": {
     taskQuestion: "ಇಂದು ನೀವು ಯಾವ ಕೆಲಸ ಮಾಡಿದಿರಿ?",
     taskQuestionWithNamePrefix: "ನಮಸ್ಕಾರ",
+    heroHeadline: "ನಿಮ್ಮ ಕೆಲಸವನ್ನು ಹೇಳಿ, ನಾವು ಲೆಕ್ಕವನ್ನು ಇಡುತ್ತೇವೆ.",
+    greetingSub: "ನಿಮ್ಮ ಕೆಲಸವನ್ನು ದಾಖಲಿಸಿ, ಪಾವತಿಗಳನ್ನು ನೋಡಿ, ಪ್ರತಿ ರೂಪಾಯಿಯನ್ನೂ ಸುರಕ್ಷಿತವಾಗಿಡಿ.",
     shortcuts: {
       gotWork: "ಕೆಲಸ ಸಿಕ್ಕಿದೆ",
       finishedWork: "ಕೆಲಸ ಮುಗಿದಿದೆ",
@@ -226,6 +238,8 @@ const SPEAK_HOME_COPY: Record<SupportedLocale, SpeakHomeLocalCopy> = {
   "ml-IN": {
     taskQuestion: "ഇന്ന് എന്താണ് ജോലി ചെയ്തത്?",
     taskQuestionWithNamePrefix: "നമസ്കാരം",
+    heroHeadline: "നിങ്ങളുടെ ജോലി പറയൂ, ഞങ്ങൾ കണക്ക് സൂക്ഷിക്കാം.",
+    greetingSub: "നിങ്ങളുടെ ജോലി രേഖപ്പെടുത്തൂ, പേയ്‌മെന്റുകൾ കാണൂ, ഓരോ രൂപയും സുരക്ഷിതമാക്കൂ.",
     shortcuts: {
       gotWork: "ജോലി ലഭിച്ചു",
       finishedWork: "ജോലി തീർന്നു",
@@ -381,9 +395,10 @@ export function SpeakHomeScreen({
     [recentEvents],
   );
 
-  const heroTitle = workerName
-    ? `${copy.taskQuestionWithNamePrefix}, ${workerName} — ${copy.taskQuestion}`
+  const greetingTitle = workerName
+    ? `${copy.taskQuestionWithNamePrefix}, ${workerName}`
     : copy.taskQuestion;
+  const heroTitle = copy.heroHeadline;
 
   async function handleConfirmLoadDemo(): Promise<void> {
     if (isResettingDemo) {
@@ -490,6 +505,8 @@ export function SpeakHomeScreen({
           locale={locale}
           orders={orders}
           activeOrder={activeOrder}
+          greetingTitle={greetingTitle}
+          greetingSubtitle={copy.greetingSub}
           heroTitle={heroTitle}
           onOpenDraft={onOpenDraft}
           onNavigateTab={onNavigateTab}
@@ -505,7 +522,7 @@ export function SpeakHomeScreen({
             </h2>
             <button
               type="button"
-              className="kg-btn kg-btn--ghost"
+              className="kg-btn kg-btn--ghost kg-shortcuts-extra-btn"
               disabled={orderDependentDisabled}
               onClick={() =>
                 onOpenDraft({
@@ -619,20 +636,23 @@ export function SpeakHomeScreen({
       {/* Right Column: Contextual Active Batch, Recent Journal Activity, Offline Queue & Samples */}
       <div className="kg-speak-column">
         {isLoadingOrders && !hasOrders ? (
-          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+          <section className="kg-journal-batch-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId} className="kg-batch-title">
+              {copy.activeBatchHeading}
+            </h2>
             <div
-              className="kg-skeleton"
+              className="kg-skeleton kg-batch-skeleton"
               aria-busy="true"
               aria-label={passbookCopy.common.loading}
-              style={{ padding: "var(--kg-space-4)" }}
             >
               <p>{passbookCopy.common.loading}</p>
             </div>
           </section>
         ) : ordersError && !hasOrders ? (
-          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+          <section className="kg-journal-batch-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId} className="kg-batch-title">
+              {copy.activeBatchHeading}
+            </h2>
             <StatusBanner
               tone="warning"
               title={copy.ordersErrorTitle}
@@ -653,7 +673,7 @@ export function SpeakHomeScreen({
           </section>
         ) : !hasOrders ? (
           <section
-            className="kg-card kg-card--confirmed"
+            className="kg-journal-batch-card kg-card--confirmed"
             aria-labelledby={batchCardHeadingId}
           >
             <div className="kg-section-header">
@@ -663,10 +683,10 @@ export function SpeakHomeScreen({
               </span>
             </div>
 
-            <h2 id={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId} className="kg-batch-title">
               {passbookCopy.workPassbook.emptyHeading}
             </h2>
-            <p className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+            <p className="kg-field-hint kg-empty-batch-desc">
               {passbookCopy.workPassbook.emptyDescription}
             </p>
 
@@ -701,7 +721,7 @@ export function SpeakHomeScreen({
                 role="region"
                 aria-label={copy.confirmLoadDemoLabel}
               >
-                <p style={{ color: "var(--kg-ink)" }}>
+                <p className="kg-demo-confirm-prompt">
                   {passbookCopy.speakHome.demoConfirmPrompt}
                 </p>
                 <div className="kg-action-group">
@@ -765,15 +785,17 @@ export function SpeakHomeScreen({
           >
             <div className="kg-section-header">
               <div>
-                <p className="kg-field-hint">{copy.activeBatchHeading}</p>
-                <h2 id={batchCardHeadingId}>
-                  {formatWorkTypeLabel(activeOrder.order.work_type, locale)} ·{" "}
-                  {activeOrder.order.contractor_alias?.trim() || passbookCopy.common.notSet}
+                <p className="kg-batch-eyebrow">{copy.activeBatchHeading}</p>
+                <h2 id={batchCardHeadingId} className="kg-batch-title">
+                  {formatWorkTypeLabel(activeOrder.order.work_type, locale)}
+                  {activeOrder.order.contractor_alias?.trim()
+                    ? ` · ${activeOrder.order.contractor_alias.trim()}`
+                    : ""}
                 </h2>
               </div>
               <button
                 type="button"
-                className="kg-btn kg-btn--secondary"
+                className="kg-btn kg-btn--switch-batch"
                 onClick={onSwitchBatch}
               >
                 <SwitchArrowsIcon size={18} />
@@ -842,18 +864,9 @@ export function SpeakHomeScreen({
             ) : null}
 
             {/* Last confirmed journal entries */}
-            <div
-              className="kg-section-compact"
-              style={{
-                paddingTop: "var(--kg-space-3)",
-                borderTop: "1px solid var(--kg-border)",
-              }}
-            >
+            <div className="kg-recent-section">
               <div className="kg-section-header">
-                <span
-                  className="kg-field-label"
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.375rem" }}
-                >
+                <span className="kg-recent-heading-label">
                   <HistoryClockIcon size={18} />
                   <span>{copy.recentActivityHeading}</span>
                 </span>
@@ -870,10 +883,10 @@ export function SpeakHomeScreen({
                 <ul className="kg-recent-list">
                   {lastConfirmedEvents.map((ev) => (
                     <li key={ev.id} className="kg-recent-row">
-                      <span className="kg-field-hint" style={{ color: "var(--kg-ink)" }}>
+                      <span className="kg-recent-kind">
                         {passbookCopy.eventKinds[ev.event_kind]}
                       </span>
-                      <span className="kg-field-hint kg-num">
+                      <span className="kg-recent-meta kg-num">
                         {formatRecentEventSummary(
                           ev,
                           formatUnitLabel(activeOrder.order.unit, locale),
@@ -889,8 +902,10 @@ export function SpeakHomeScreen({
             </div>
           </section>
         ) : (
-          <section className="kg-card" aria-labelledby={batchCardHeadingId}>
-            <h2 id={batchCardHeadingId}>{copy.activeBatchHeading}</h2>
+          <section className="kg-journal-batch-card" aria-labelledby={batchCardHeadingId}>
+            <h2 id={batchCardHeadingId} className="kg-batch-title">
+              {copy.activeBatchHeading}
+            </h2>
             <p>{passbookCopy.common.noActiveBatch}</p>
             <div className="kg-action-group">
               <button

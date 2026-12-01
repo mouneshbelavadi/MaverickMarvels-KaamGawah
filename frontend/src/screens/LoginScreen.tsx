@@ -11,17 +11,17 @@ import { getAuthAndChatCopy } from "../i18n/authAndChatCopy";
 import { getVoiceCopy } from "../i18n/voiceCopy";
 import {
   BRAND_NAME,
-  BRAND_TAGLINE,
   LOCALE_METADATA,
   SUPPORTED_LOCALES,
   getDocumentLang,
+  getStrings,
   type SupportedLocale,
 } from "../i18n/strings";
 import {
   CheckCircleIcon,
+  KaamGawahLogoMark,
   LanguageIcon,
   MicIcon,
-  PassbookIcon,
   VolumeIcon,
 } from "../components/Icons";
 import { probeVoiceCapabilities } from "../voice/capabilities";
@@ -60,10 +60,11 @@ function normalizeNumericDigits(raw: string, maxLen: number): string {
 }
 
 /**
- * Clean Cobalt & Porcelain Welcome / Local Passbook Profile Selector.
+ * Wispr Flow Warm-Paper & Forest Teal Welcome / Local Passbook Profile Selector.
  *
  * Offers instant 6-language toggle, spoken onboarding instructions (never autoplaying),
- * 1-tap saved profile selection, voice-dictated name entry, and one-tap Sample Account.
+ * 1-tap saved profile selection with optional PIN unlock, voice-dictated name entry,
+ * and one-tap Sample Account.
  */
 export function LoginScreen({
   locale,
@@ -79,6 +80,7 @@ export function LoginScreen({
 
   const copy = getAuthAndChatCopy(locale).login;
   const passbookCopy = getPassbookCopy(locale);
+  const strings = getStrings(locale);
 
   const [mode, setMode] = useState<"register" | "signin">(
     savedProfiles.length > 0 ? "signin" : "register",
@@ -351,20 +353,24 @@ export function LoginScreen({
   }
 
   return (
-    <div className="kg-login-page" lang={getDocumentLang(locale)}>
+    <div
+      className="kg-login-page notranslate"
+      lang={getDocumentLang(locale)}
+      translate="no"
+    >
       <div className="kg-login-shell">
         <section className="kg-login-hero" aria-label={BRAND_NAME}>
           <div className="kg-login-hero-top">
             <div className="kg-login-crest">
               <span className="kg-login-crest-icon" aria-hidden="true">
-                <PassbookIcon size={24} />
+                <KaamGawahLogoMark size={44} tone="onDark" />
               </span>
-              <div style={{ display: "flex", flexDirection: "column" }}>
+              <div className="kg-login-brand-copy">
                 <span className="kg-login-brand-name" translate="no">
                   {BRAND_NAME}
                 </span>
-                <span style={{ fontSize: "0.875rem", color: "rgba(255,255,255,0.85)" }}>
-                  {BRAND_TAGLINE}
+                <span className="kg-login-brand-tagline">
+                  {strings.brand.tagline}
                 </span>
               </div>
             </div>
@@ -378,7 +384,12 @@ export function LoginScreen({
           <div className="kg-login-voice-card">
             <button
               type="button"
-              className="kg-btn kg-login-voice-btn kg-btn--full"
+              aria-pressed={isSpeakingGuide}
+              className={
+                isSpeakingGuide
+                  ? "kg-btn kg-login-voice-btn kg-login-voice-btn--active kg-btn--full"
+                  : "kg-btn kg-login-voice-btn kg-btn--full"
+              }
               onClick={handleHearInstructions}
             >
               <VolumeIcon size={22} />
@@ -410,7 +421,7 @@ export function LoginScreen({
           <div
             className="kg-lang-group"
             role="group"
-            aria-label={passbookCopy.common.activeBatchStripLabel}
+            aria-label={strings.languageSwitcher.ariaLabel}
           >
             {SUPPORTED_LOCALES.map((code) => {
               const isSelected = code === locale;
@@ -419,8 +430,13 @@ export function LoginScreen({
                   key={code}
                   type="button"
                   lang={code}
+                  translate="no"
                   aria-pressed={isSelected}
-                  className={isSelected ? "kg-lang-btn kg-lang-btn--active" : "kg-lang-btn"}
+                  className={
+                    isSelected
+                      ? "kg-lang-btn kg-lang-btn--active notranslate"
+                      : "kg-lang-btn notranslate"
+                  }
                   onClick={() => onLocaleChange(code)}
                 >
                   <span>{LOCALE_METADATA[code].nativeLabel}</span>
@@ -430,33 +446,41 @@ export function LoginScreen({
           </div>
 
           {savedProfiles.length > 0 ? (
-            <section className="kg-section-compact">
+            <section className="kg-section-compact kg-login-profiles">
               <p className="kg-field-label">{copy.savedProfilesHeading}</p>
               <div className="kg-lang-group">
-                {savedProfiles.map((profile) => (
-                  <button
-                    key={profile.id}
-                    type="button"
-                    className="kg-btn kg-btn--primary"
-                    disabled={isSubmitting}
-                    onClick={() => void handleQuickProfileTap(profile)}
-                  >
-                    <span className="kg-avatar-dot" aria-hidden="true">
-                      {profile.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <span>
-                      {profile.name}
-                      {profile.default_work_type
-                        ? ` · ${formatWorkTypeLabel(profile.default_work_type, locale)}`
-                        : ""}
-                    </span>
-                  </button>
-                ))}
+                {savedProfiles.map((profile) => {
+                  const isPinSelected = selectedProfileForPin?.id === profile.id;
+                  return (
+                    <button
+                      key={profile.id}
+                      type="button"
+                      aria-pressed={selectedProfileForPin ? isPinSelected : undefined}
+                      className={
+                        isPinSelected
+                          ? "kg-btn kg-login-profile-btn kg-login-profile-btn--selected"
+                          : "kg-btn kg-login-profile-btn"
+                      }
+                      disabled={isSubmitting}
+                      onClick={() => void handleQuickProfileTap(profile)}
+                    >
+                      <span className="kg-avatar-dot" aria-hidden="true">
+                        {profile.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span>
+                        {profile.name}
+                        {profile.default_work_type
+                          ? ` · ${formatWorkTypeLabel(profile.default_work_type, locale)}`
+                          : ""}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {selectedProfileForPin ? (
                 <form
-                  className="kg-card"
+                  className="kg-card kg-login-quick-pin"
                   autoComplete="off"
                   onSubmit={(e) => void handleQuickProfilePinSubmit(e)}
                 >
@@ -472,13 +496,12 @@ export function LoginScreen({
                       pattern="[0-9]*"
                       autoComplete="off"
                       maxLength={6}
-                      className="kg-input kg-pin-masked"
+                      className="kg-input kg-pin-masked kg-login-quick-pin-input"
                       value={profilePinInput}
                       onChange={(e) =>
                         setProfilePinInput(normalizeNumericDigits(e.target.value, 6))
                       }
                       placeholder={copy.pinPlaceholder}
-                      style={{ maxWidth: "10rem" }}
                     />
                     <button
                       type="submit"
@@ -536,7 +559,7 @@ export function LoginScreen({
           </div>
 
           <form
-            className="kg-section"
+            className="kg-section kg-login-form"
             autoComplete="off"
             onSubmit={(e) => void handleFormSubmit(e)}
             noValidate
@@ -551,7 +574,6 @@ export function LoginScreen({
                   name="kg_worker_name"
                   type="text"
                   className="kg-input"
-                  style={{ flex: 1 }}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={copy.namePlaceholder}
@@ -559,8 +581,11 @@ export function LoginScreen({
                 />
                 <button
                   type="button"
+                  aria-pressed={isListeningName}
                   className={
-                    isListeningName ? "kg-btn kg-btn--primary" : "kg-btn kg-btn--secondary"
+                    isListeningName
+                      ? "kg-btn kg-login-speak-btn kg-login-speak-btn--listening"
+                      : "kg-btn kg-btn--secondary kg-login-speak-btn"
                   }
                   onClick={handleSpeakName}
                 >
@@ -603,7 +628,6 @@ export function LoginScreen({
                     className={
                       showPinDigits ? "kg-input" : "kg-input kg-pin-masked"
                     }
-                    style={{ flex: 1 }}
                     value={pin}
                     onChange={(e) => setPin(normalizeNumericDigits(e.target.value, 4))}
                     placeholder={copy.pinPlaceholder}
@@ -629,7 +653,7 @@ export function LoginScreen({
 
             <button
               type="submit"
-              className="kg-btn kg-btn--primary kg-btn--full"
+              className="kg-btn kg-btn--primary kg-btn--full kg-login-submit-btn"
               disabled={isSubmitting || isLoadingSample}
             >
               <CheckCircleIcon size={20} />

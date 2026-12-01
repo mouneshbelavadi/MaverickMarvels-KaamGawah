@@ -78,20 +78,57 @@ export function BatchSwitcherModal({
         aria-labelledby={titleId}
         aria-describedby={hintId}
         tabIndex={-1}
+        style={{ fontFamily: "var(--font-primary)" }}
       >
-        <div className="kg-modal-header">
-          <div style={{ display: "flex", flexDirection: "column", gap: "var(--kg-space-1)" }}>
-            <h2 id={titleId} style={{ display: "flex", alignItems: "center", gap: "var(--kg-space-2)" }}>
+        <div
+          className="kg-modal-header"
+          style={{ borderBottomColor: "var(--border)" }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "var(--kg-space-1)",
+              minWidth: 0,
+              flex: "1 1 13rem",
+            }}
+          >
+            <h2
+              id={titleId}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "var(--kg-space-2)",
+                fontFamily: "var(--font-display)",
+                fontWeight: 400,
+                fontSize: "var(--font-size-heading)",
+                lineHeight: 1.18,
+                letterSpacing: "-0.01em",
+                color: "var(--text-primary)",
+                minWidth: 0,
+              }}
+            >
               <PassbookIcon size={24} />
               <span>{copy.workPassbook.batchSwitcherTitle}</span>
             </h2>
-            <p id={hintId} className="kg-field-help">
+            <p
+              id={hintId}
+              className="kg-field-help"
+              style={{
+                fontFamily: "var(--font-primary)",
+                color: "var(--text-secondary)",
+              }}
+            >
               {copy.workPassbook.batchSwitcherHint}
             </p>
           </div>
           <button
             type="button"
             className="kg-btn kg-btn--secondary"
+            style={{
+              fontFamily: "var(--font-primary)",
+              borderRadius: "var(--radius-button)",
+            }}
             onClick={onClose}
             aria-label={copy.common.close}
           >
@@ -101,9 +138,34 @@ export function BatchSwitcherModal({
 
         <div className="kg-modal-body">
           {orders.length === 0 ? (
-            <div className="kg-card">
-              <p style={{ fontWeight: 700 }}>{copy.workPassbook.emptyHeading}</p>
-              <p className="kg-field-help">{copy.workPassbook.emptyDescription}</p>
+            <div
+              className="kg-card"
+              style={{
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-card)",
+                padding: "var(--kg-space-4)",
+                boxShadow: "none",
+              }}
+            >
+              <p
+                style={{
+                  fontFamily: "var(--font-primary)",
+                  fontWeight: 600,
+                  color: "var(--text-primary)",
+                }}
+              >
+                {copy.workPassbook.emptyHeading}
+              </p>
+              <p
+                className="kg-field-help"
+                style={{
+                  fontFamily: "var(--font-primary)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {copy.workPassbook.emptyDescription}
+              </p>
             </div>
           ) : (
             <ul className="kg-batch-list">
@@ -125,64 +187,157 @@ export function BatchSwitcherModal({
                     className={
                       isActive ? "kg-batch-card kg-batch-card--active" : "kg-batch-card"
                     }
+                    style={{
+                      backgroundColor: isActive ? "var(--surface)" : "var(--card)",
+                      border: isActive
+                        ? "2px solid var(--voice-primary)"
+                        : "1px solid var(--border)",
+                      borderRadius: "var(--radius-card)",
+                      boxShadow: "none",
+                    }}
                   >
                     <div className="kg-section-header">
-                      <div style={{ minWidth: 0 }}>
-                        <h3 style={{ fontSize: "var(--kg-text-body)" }}>
+                      <div style={{ minWidth: 0, flex: "1 1 10rem" }}>
+                        <h3
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            fontSize: "1rem",
+                            fontWeight: 600,
+                            lineHeight: 1.35,
+                            color: "var(--text-primary)",
+                          }}
+                        >
                           {workLabel}
                         </h3>
-                        <p className="kg-field-help">{contractorLabel}</p>
+                        <p
+                          className="kg-field-help"
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {contractorLabel}
+                        </p>
                       </div>
 
                       <div
                         style={{
                           display: "flex",
                           flexWrap: "wrap",
+                          alignItems: "center",
                           gap: "var(--kg-space-1)",
                         }}
                       >
                         {isActive ? (
-                          <span className="kg-pill kg-pill--info">
+                          <span
+                            className="kg-pill"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              backgroundColor: "var(--teal-pale)",
+                              color: "var(--voice-primary)",
+                              borderColor: "var(--teal-medium)",
+                            }}
+                          >
                             <CheckCircleIcon size={16} />
                             <span>{copy.workPassbook.activeBadge}</span>
                           </span>
                         ) : null}
                         {order.is_demo_seed ? (
-                          <span className="kg-pill kg-pill--caution">
+                          <span
+                            className="kg-pill kg-pill--caution"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              backgroundColor: "var(--warning-bg)",
+                              color: "var(--warning)",
+                              borderColor: "var(--kg-caution-border)",
+                            }}
+                          >
                             <span>{copy.common.demoBadge}</span>
                           </span>
                         ) : null}
                       </div>
                     </div>
 
-                    <div className="kg-summary-row">
-                      <span className="kg-summary-row-label">
-                        {copy.workPassbook.buckets.accepted.title}
-                      </span>
-                      <span className="kg-num" style={{ fontWeight: 700 }}>
-                        {summary.accepted_qty} / {order.assigned_qty} {unitLabel}
-                      </span>
-                    </div>
-
-                    <div className="kg-summary-row">
-                      <span className="kg-summary-row-label">
-                        {copy.earnings.zone1Confirmed.outstanding}
-                      </span>
-                      <span className="kg-money" style={{ fontWeight: 700 }}>
-                        {formatInrFromPaise(summary.outstanding_paise)}
-                      </span>
-                    </div>
-
-                    {summary.advance_or_credit_paise > 0 ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        minWidth: 0,
+                      }}
+                    >
                       <div className="kg-summary-row">
-                        <span className="kg-summary-row-label">
-                          {copy.earnings.zone1Confirmed.advanceCredit}
+                        <span
+                          className="kg-summary-row-label"
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {copy.workPassbook.buckets.accepted.title}
                         </span>
-                        <span className="kg-money" style={{ fontWeight: 700 }}>
-                          {formatInrFromPaise(summary.advance_or_credit_paise)}
+                        <span
+                          className="kg-num"
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            fontVariantNumeric: "tabular-nums",
+                            fontWeight: 600,
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {summary.accepted_qty} / {order.assigned_qty} {unitLabel}
                         </span>
                       </div>
-                    ) : null}
+
+                      <div className="kg-summary-row">
+                        <span
+                          className="kg-summary-row-label"
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          {copy.earnings.zone1Confirmed.outstanding}
+                        </span>
+                        <span
+                          className="kg-money"
+                          style={{
+                            fontFamily: "var(--font-primary)",
+                            fontVariantNumeric: "tabular-nums",
+                            fontWeight: 700,
+                            fontSize: "1.0625rem",
+                            color: "var(--text-primary)",
+                          }}
+                        >
+                          {formatInrFromPaise(summary.outstanding_paise)}
+                        </span>
+                      </div>
+
+                      {summary.advance_or_credit_paise > 0 ? (
+                        <div className="kg-summary-row">
+                          <span
+                            className="kg-summary-row-label"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            {copy.earnings.zone1Confirmed.advanceCredit}
+                          </span>
+                          <span
+                            className="kg-money"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              fontVariantNumeric: "tabular-nums",
+                              fontWeight: 700,
+                              fontSize: "1rem",
+                              color: "var(--text-primary)",
+                            }}
+                          >
+                            {formatInrFromPaise(summary.advance_or_credit_paise)}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
 
                     {hasOverdue || hasUnaccounted ? (
                       <div
@@ -193,13 +348,29 @@ export function BatchSwitcherModal({
                         }}
                       >
                         {hasOverdue ? (
-                          <span className="kg-pill kg-pill--danger">
+                          <span
+                            className="kg-pill kg-pill--caution"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              backgroundColor: "var(--warning-bg)",
+                              color: "var(--warning)",
+                              borderColor: "var(--kg-caution-border)",
+                            }}
+                          >
                             <AlertCircleIcon size={16} />
                             <span>{copy.workPassbook.overdueBadge}</span>
                           </span>
                         ) : null}
                         {hasUnaccounted ? (
-                          <span className="kg-pill kg-pill--unresolved">
+                          <span
+                            className="kg-pill kg-pill--unresolved"
+                            style={{
+                              fontFamily: "var(--font-primary)",
+                              backgroundColor: "var(--danger-bg)",
+                              color: "var(--danger)",
+                              borderColor: "var(--kg-danger-border)",
+                            }}
+                          >
                             <AlertTriangleIcon size={16} />
                             <span>
                               {summary.unaccounted_qty} {unitLabel} ·{" "}
@@ -217,6 +388,20 @@ export function BatchSwitcherModal({
                           isActive
                             ? "kg-btn kg-btn--primary"
                             : "kg-btn kg-btn--secondary"
+                        }
+                        style={
+                          isActive
+                            ? {
+                                fontFamily: "var(--font-primary)",
+                                borderRadius: "var(--radius-button)",
+                                backgroundColor: "var(--voice-primary)",
+                                borderColor: "var(--voice-primary)",
+                                color: "var(--primary-text)",
+                              }
+                            : {
+                                fontFamily: "var(--font-primary)",
+                                borderRadius: "var(--radius-button)",
+                              }
                         }
                         aria-pressed={isActive}
                         onClick={() => onSelectOrder(order.id)}
@@ -236,10 +421,17 @@ export function BatchSwitcherModal({
           )}
         </div>
 
-        <div className="kg-modal-footer">
+        <div
+          className="kg-modal-footer"
+          style={{ borderTopColor: "var(--border)" }}
+        >
           <button
             type="button"
             className="kg-btn kg-btn--primary"
+            style={{
+              fontFamily: "var(--font-primary)",
+              borderRadius: "var(--radius-button)",
+            }}
             onClick={onCreateNewBatch}
           >
             {copy.workPassbook.actions.newBatch}
@@ -247,6 +439,10 @@ export function BatchSwitcherModal({
           <button
             type="button"
             className="kg-btn kg-btn--secondary"
+            style={{
+              fontFamily: "var(--font-primary)",
+              borderRadius: "var(--radius-button)",
+            }}
             onClick={onClose}
           >
             {copy.common.close}

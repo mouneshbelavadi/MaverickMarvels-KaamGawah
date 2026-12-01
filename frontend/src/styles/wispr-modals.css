@@ -1,0 +1,554 @@
+/*
+ * KaamGawah × Wispr Flow — Modals, Sheets, Notifications & Review Flows
+ *
+ * Covers:
+ * - Centered desktop modal panels (20px radius, #FFFFFF surface, #E3E0D9 hairline, --shadow-modal)
+ * - Smooth mobile (<= 767px) bottom sheets (20px 20px 0 0) with full-width sticky footer actions
+ * - ProfileAccountModal (.kg-profile-modal-*, .kg-avatar-badge-lg in #EEEBE3 + #1A1A1A)
+ * - NotificationsModal (.kg-notif-list, .kg-notif-item, .kg-notif-badge, .kg-notif-trigger, .kg-notif-empty)
+ * - BatchSwitcherModal (.kg-batch-list, .kg-batch-card, .kg-batch-card--active)
+ * - ReceiptPreviewModal (.kg-receipt-box)
+ * - SharedDraftReview (.kg-step-pill, .kg-review-summary, .kg-review-list, .kg-transcript)
+ * - Zero horizontal overflow down to 320px width & @media (prefers-reduced-motion: reduce) safety
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Modal Backdrop & Dialog Shell                                              */
+/* -------------------------------------------------------------------------- */
+
+.kg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background-color: var(--kg-overlay, rgba(26, 26, 26, 0.45));
+  backdrop-filter: blur(2px);
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.kg-modal-dialog {
+  width: 100%;
+  max-width: 40rem;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overflow-x: clip;
+  overscroll-behavior: contain;
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-modal, 20px);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-modal, 0 16px 48px rgba(0, 0, 0, 0.10));
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kg-modal-dialog {
+    animation: kg-modal-enter 180ms ease-out;
+  }
+}
+
+@keyframes kg-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kg-modal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.625rem 0.75rem;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--border, #E3E0D9);
+  min-width: 0;
+}
+
+.kg-modal-header h2 {
+  font-family: var(--font-primary, "Inter", "Noto Sans", sans-serif);
+  font-weight: 600;
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.kg-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border, #E3E0D9);
+  background-color: var(--surface, #FFFFFF);
+  min-width: 0;
+}
+
+/* Mobile (<= 767px): Bottom sheet with 20px top corners & full-width sticky footer */
+@media (max-width: 767px) {
+  .kg-modal-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .kg-modal-dialog {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    padding: 1rem 1rem 0;
+    gap: 0.875rem;
+  }
+
+  @keyframes kg-modal-enter {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .kg-modal-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-inline: -1rem;
+    padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+    background-color: var(--surface, #FFFFFF);
+    border-top: 1px solid var(--border, #E3E0D9);
+  }
+
+  .kg-modal-footer > .kg-btn {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 520px) {
+  .kg-modal-footer {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-bottom: 1rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .kg-modal-dialog {
+    padding: 0.875rem 0.75rem 0;
+  }
+
+  .kg-modal-footer {
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* ProfileAccountModal                                                        */
+/* -------------------------------------------------------------------------- */
+
+.kg-avatar-badge-lg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--active, #EEEBE3);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  font-family: var(--font-primary, "Inter", "Noto Sans", sans-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.kg-profile-modal-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.kg-profile-modal-identity-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.kg-profile-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border, #E3E0D9);
+  min-width: 0;
+}
+
+.kg-profile-modal-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.kg-profile-modal-lang-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-profile-modal-footer {
+  justify-content: space-between;
+}
+
+/* -------------------------------------------------------------------------- */
+/* NotificationsModal & Trigger / Badge                                       */
+/* -------------------------------------------------------------------------- */
+
+.kg-notif-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text-primary, #1A1A1A);
+  border: 1px solid var(--border, #E3E0D9);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--transition, 180ms ease-out),
+    border-color var(--transition, 180ms ease-out);
+}
+
+@media (min-width: 768px) {
+  .kg-notif-trigger {
+    width: 2.625rem;
+    height: 2.625rem;
+    min-width: 2.625rem;
+    min-height: 2.625rem;
+  }
+}
+
+@media (hover: hover) {
+  .kg-notif-trigger:hover {
+    background-color: var(--hover, #EEEBE3);
+    border-color: #D2CEC4;
+  }
+}
+
+.kg-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-pill, 999px);
+  font-family: var(--font-primary, "Inter", "Noto Sans", sans-serif);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  background-color: var(--orange, #FFA946);
+  color: var(--text-primary, #1A1A1A);
+}
+
+.kg-notif-trigger .kg-notif-badge {
+  position: absolute;
+  top: -0.125rem;
+  right: -0.125rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background-color: var(--danger, #B42318);
+  color: #FFFFFF;
+  border: 2px solid var(--surface, #FFFFFF);
+}
+
+.kg-notif-trigger .kg-notif-badge:empty {
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  min-width: 0;
+  padding: 0;
+  background-color: var(--orange, #FFA946);
+  border: 1.5px solid var(--surface, #FFFFFF);
+}
+
+.kg-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.kg-notif-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: break-word;
+  transition: border-color var(--transition, 180ms ease-out),
+    background-color var(--transition, 180ms ease-out);
+}
+
+.kg-notif-item--unread,
+.kg-notif-item--active {
+  background-color: var(--surface, #FFFFFF);
+  border-color: var(--voice-primary, #034F46);
+}
+
+.kg-notif-item--caution,
+.kg-notif-item--warning {
+  background-color: var(--warning-bg, #FFF1DD);
+  border-style: dashed;
+  border-color: #D98A2B;
+}
+
+.kg-notif-item--danger,
+.kg-notif-item--overdue {
+  background-color: var(--danger-bg, #FEECEB);
+  border-color: #F1C4C0;
+}
+
+.kg-notif-item--info {
+  background-color: var(--lavender-soft, #FAF1FF);
+  border-color: var(--lavender, #F4E1FF);
+}
+
+@media (hover: hover) {
+  button.kg-notif-item:hover {
+    border-color: var(--voice-primary, #034F46);
+  }
+}
+
+button.kg-notif-item:focus-visible {
+  outline: 2px solid var(--voice-primary, #034F46);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(3, 79, 70, 0.16);
+}
+
+.kg-notif-item-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.kg-notif-item-title {
+  font-family: var(--font-primary, "Inter", "Noto Sans", sans-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary, #1A1A1A);
+  overflow-wrap: break-word;
+}
+
+.kg-notif-item-body,
+.kg-notif-item-meta {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #55534E);
+  overflow-wrap: break-word;
+}
+
+.kg-notif-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.kg-notif-empty {
+  padding: 1.25rem;
+  background-color: var(--card, #F5F4F0);
+  border: 1px dashed var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  color: var(--text-secondary, #55534E);
+}
+
+/* -------------------------------------------------------------------------- */
+/* BatchSwitcherModal List Cards                                              */
+/* -------------------------------------------------------------------------- */
+
+.kg-batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.kg-batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem;
+  background-color: var(--card, #F5F4F0);
+  border: 1px solid var(--border, #E3E0D9);
+  border-radius: var(--radius-card, 12px);
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  transition: border-color var(--transition, 180ms ease-out),
+    background-color var(--transition, 180ms ease-out);
+}
+
+.kg-batch-card--active {
+  background-color: var(--surface, #FFFFFF);
+  border: 1.5px solid var(--voice-primary, #034F46);
+  box-shadow: 0 0 0 3px rgba(3, 79, 70, 0.08);
+}
+
+/* -------------------------------------------------------------------------- */
+/* ReceiptPreviewModal                                                        */
+/* -------------------------------------------------------------------------- */
+
+.kg-receipt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--border, #E3E0D9);
+  background-color: var(--card, #F5F4F0);
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 359px) {
+  .kg-receipt-box,
+  .kg-batch-card,
+  .kg-notif-item,
+  .kg-notif-empty {
+    padding: 0.75rem;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* SharedDraftReview Step Pills & Review Summary Cards                        */
+/* -------------------------------------------------------------------------- */
+
+.kg-step-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.25rem 0.7rem;
+  font-family: var(--font-primary, "Inter", "Noto Sans", sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  border-radius: var(--radius-pill, 999px);
+  background-color: var(--teal-pale, #CEEDEA);
+  color: var(--voice-primary, #034F46);
+  border: 1px solid #A6D7D0;
+}
+
+.kg-review-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid var(--border, #E3E0D9);
+  background-color: var(--card, #F5F4F0);
+  color: var(--text-primary, #1A1A1A);
+  min-width: 0;
+}
+
+.kg-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.kg-review-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border, #E3E0D9);
+  min-width: 0;
+}
+
+.kg-review-list > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.kg-transcript {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-button, 8px);
+  border: 1px solid var(--border, #E3E0D9);
+  background-color: var(--surface, #FFFFFF);
+  color: var(--text-primary, #1A1A1A);
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reduced Motion Safety                                                      */
+/* -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-modal-dialog,
+  .kg-notif-trigger,
+  .kg-notif-item,
+  .kg-batch-card {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

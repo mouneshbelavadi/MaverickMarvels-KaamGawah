@@ -207,6 +207,8 @@ export function App() {
   const ordersAbortRef = useRef<AbortController | null>(null);
   const detailAbortRef = useRef<AbortController | null>(null);
   const summaryAbortRef = useRef<AbortController | null>(null);
+  const latestLocaleRef = useRef<SupportedLocale>(locale);
+  const hasManualLocaleChangeRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -392,7 +394,8 @@ export function App() {
       if (res.ok) {
         setAuthSession(res.data);
         const prefLoc = res.data.active_profile?.preferred_locale;
-        if (prefLoc && isSupportedLocale(prefLoc)) {
+        if (!hasManualLocaleChangeRef.current && prefLoc && isSupportedLocale(prefLoc)) {
+          latestLocaleRef.current = prefLoc;
           setLocale(prefLoc);
         }
       }
@@ -469,9 +472,15 @@ export function App() {
   }
 
   function handleLocaleChange(nextLocale: SupportedLocale): void {
+    hasManualLocaleChangeRef.current = true;
+    latestLocaleRef.current = nextLocale;
     setLocale(nextLocale);
+    setLastSavedBanner(null);
     if (authSession?.authenticated) {
       void updateActivePreferences({ preferred_locale: nextLocale }).then((res) => {
+        if (latestLocaleRef.current !== nextLocale) {
+          return;
+        }
         if (res.ok) {
           setAuthSession(res.data);
         }
@@ -486,6 +495,7 @@ export function App() {
     setAuthSession(session);
     const prefLoc = session.active_profile?.preferred_locale;
     if (prefLoc && isSupportedLocale(prefLoc)) {
+      latestLocaleRef.current = prefLoc;
       setLocale(prefLoc);
     }
     await refreshWorkspace();
@@ -686,8 +696,36 @@ export function App() {
 
   if (isLoadingAuth) {
     return (
-      <div lang={getDocumentLang(locale)} style={{ padding: "var(--kg-space-6)" }}>
-        <div className="kg-skeleton" role="status" aria-busy="true">
+      <div
+        lang={getDocumentLang(locale)}
+        translate="no"
+        className="notranslate"
+        style={{
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "var(--kg-space-6)",
+          backgroundColor: "var(--kg-bg)",
+          color: "var(--kg-ink)",
+        }}
+      >
+        <div
+          className="kg-skeleton"
+          role="status"
+          aria-busy="true"
+          style={{
+            width: "100%",
+            maxWidth: "28rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "var(--kg-space-4) var(--kg-space-5)",
+            color: "var(--kg-ink-muted)",
+            fontWeight: 600,
+            textAlign: "center",
+          }}
+        >
           {passbookCopy.common.loading}
         </div>
       </div>
@@ -709,16 +747,23 @@ export function App() {
   void _unusedActiveBatchLabel;
 
   return (
-    <div lang={getDocumentLang(locale)}>
+    <div lang={getDocumentLang(locale)} translate="no" className="notranslate">
       <AppShell
         activeTab={route.tab}
         locale={locale}
         onLocaleChange={handleLocaleChange}
         onNavigate={handleNavigate}
         workerName={authSession?.active_profile?.name ?? null}
+        workerProfile={authSession?.active_profile ?? null}
+        onSessionUpdated={setAuthSession}
         onLogout={handleLogout}
         hasDemoOrders={hasDemoOrders}
         isModalOpen={draftSession !== null || isBatchSwitcherOpen}
+        orders={orders}
+        onOpenOrder={(id) => {
+          handleSelectOrder(id);
+          navigateTo(buildWorkOrderPath(id));
+        }}
       >
         <div role="status" aria-live="polite" aria-atomic="true">
           {lastSavedBanner ? (

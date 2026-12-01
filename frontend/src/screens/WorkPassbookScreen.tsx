@@ -686,7 +686,7 @@ function ReceiptPreviewModal({
 
   return (
     <div
-      className="kg-modal-backdrop"
+      className="kg-modal-backdrop kg-work-receipt-modal"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -803,18 +803,7 @@ function ReceiptPreviewModal({
                 <p className="kg-field-help">{receipt.share_disclaimer}</p>
               ) : null}
 
-              <pre
-                style={{
-                  margin: 0,
-                  fontFamily: "inherit",
-                  fontSize: "var(--kg-text-sm)",
-                  lineHeight: "var(--kg-leading-body)",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {receipt.rendered_text}
-              </pre>
+              <pre className="kg-receipt-pre">{receipt.rendered_text}</pre>
             </div>
           ) : null}
 
@@ -1120,10 +1109,12 @@ export function WorkPassbookScreen({
   }
 
   return (
-    <div className="kg-section">
+    <div className="kg-section kg-work-passbook">
       {/* Page Heading & Top Controls */}
-      <div className="kg-section-header">
-        <h1 id={pageHeadingId}>{localCopy.pageHeading}</h1>
+      <div className="kg-section-header kg-work-page-header">
+        <h1 id={pageHeadingId} className="kg-work-page-title">
+          {localCopy.pageHeading}
+        </h1>
 
         <div className="kg-action-group">
           <button
@@ -1297,13 +1288,13 @@ export function WorkPassbookScreen({
           <section
             className={
               orderId && detailOrder
-                ? "kg-section kg-work-master--detail-open"
-                : "kg-section"
+                ? "kg-section kg-work-master kg-work-master--detail-open"
+                : "kg-section kg-work-master"
             }
             aria-labelledby={batchListHeadingId}
           >
             <div className="kg-section-header">
-              <h2 id={batchListHeadingId}>
+              <h2 id={batchListHeadingId} className="kg-work-list-heading">
                 {copy.workPassbook.batchListHeading} ({orders.length})
               </h2>
             </div>
@@ -1335,12 +1326,7 @@ export function WorkPassbookScreen({
                           minWidth: 0,
                         }}
                       >
-                        <h3
-                          style={{
-                            fontSize: "var(--kg-text-h2)",
-                            fontWeight: 700,
-                          }}
-                        >
+                        <h3 className="kg-work-batch-title">
                           {formatWorkTypeLabel(item.order.work_type, locale)}
                         </h3>
                         <p className="kg-field-hint kg-num">
@@ -1386,7 +1372,7 @@ export function WorkPassbookScreen({
                         {localCopy.acceptedSummaryLabel}:{" "}
                         {item.summary.accepted_qty} {unitLabel}
                       </span>
-                      <span className="kg-money" style={{ fontWeight: 700 }}>
+                      <span className="kg-money kg-work-batch-outstanding">
                         {localCopy.outstandingLabel}:{" "}
                         {formatInrFromPaise(item.summary.outstanding_paise)}
                       </span>
@@ -1442,7 +1428,10 @@ export function WorkPassbookScreen({
 
           {/* Selected Order / Reconciliation Detail View */}
           {detailOrder && detailSummary && selectedOrderWithSummary ? (
-            <section className="kg-section" aria-labelledby={detailHeadingId}>
+            <section
+              className="kg-section kg-work-detail"
+              aria-labelledby={detailHeadingId}
+            >
               <div className="kg-detail-transition-bar">
                 {orderId ? (
                   <button
@@ -1495,7 +1484,7 @@ export function WorkPassbookScreen({
                       minWidth: 0,
                     }}
                   >
-                    <h2 id={detailHeadingId}>
+                    <h2 id={detailHeadingId} className="kg-work-detail-title">
                       {formatWorkTypeLabel(detailOrder.work_type, locale)}
                     </h2>
                     <p className="kg-field-hint">
@@ -1531,10 +1520,7 @@ export function WorkPassbookScreen({
                 <div className="kg-summary-grid">
                   <div className="kg-metric-tile">
                     <span className="kg-metric-label">{localCopy.rateLabel}</span>
-                    <span
-                      className="kg-money"
-                      style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}
-                    >
+                    <span className="kg-money kg-work-meta-value">
                       {formatInrFromPaise(detailOrder.agreed_rate_paise)} /{" "}
                       {formatUnitLabel(detailOrder.unit, locale)}
                     </span>
@@ -1543,10 +1529,7 @@ export function WorkPassbookScreen({
                     <span className="kg-metric-label">
                       {localCopy.assignedLabel}
                     </span>
-                    <span
-                      className="kg-num"
-                      style={{ fontSize: "var(--kg-text-h2)", fontWeight: 700 }}
-                    >
+                    <span className="kg-num kg-work-meta-value">
                       {detailOrder.assigned_qty}{" "}
                       {formatUnitLabel(detailOrder.unit, locale)}
                     </span>
@@ -1554,7 +1537,7 @@ export function WorkPassbookScreen({
                 </div>
 
                 {/* IST Due Dates & Blank-Not-Overdue Clarification */}
-                <div className="kg-section">
+                <div className="kg-section kg-work-due-panel">
                   <p className="kg-field-label">
                     {copy.workPassbook.dueDatesHeading}
                   </p>
@@ -1588,119 +1571,121 @@ export function WorkPassbookScreen({
                 </div>
               </div>
 
-          {/* Discrepancy Flags */}
-      {detailFlags.length > 0 ? (
-        <div className="kg-section">
-          {detailFlags.map((flag, idx) => (
-            <StatusBanner
-              key={`${flag.code}-${idx}`}
-              tone={flag.severity === "caution" ? "caution" : "info"}
-              statusLabel={copy.flagCodes[flag.code]}
-              title={flag.message}
-              body={
-                flag.agreed_due_date_ist
-                  ? `${copy.workPassbook.paymentDueLabel}: ${formatIstDateLabel(flag.agreed_due_date_ist, copy.common.notSet)}`
-                  : undefined
-              }
-              locale={locale}
-              role="region"
-            />
-          ))}
-        </div>
-      ) : null}
+              {/* Discrepancy Flags */}
+              {detailFlags.length > 0 ? (
+                <div className="kg-section">
+                  {detailFlags.map((flag, idx) => (
+                    <StatusBanner
+                      key={`${flag.code}-${idx}`}
+                      tone={flag.severity === "caution" ? "caution" : "info"}
+                      statusLabel={copy.flagCodes[flag.code]}
+                      title={flag.message}
+                      body={
+                        flag.agreed_due_date_ist
+                          ? `${copy.workPassbook.paymentDueLabel}: ${formatIstDateLabel(flag.agreed_due_date_ist, copy.common.notSet)}`
+                          : undefined
+                      }
+                      locale={locale}
+                      role="region"
+                    />
+                  ))}
+                </div>
+              ) : null}
 
-      {/* 4-Way Physical Piece Reconciliation Grid */}
-      <section className="kg-card" aria-labelledby={reconHeadingId}>
-        <div className="kg-section-header">
-          <h3 id={reconHeadingId}>
-            {copy.workPassbook.reconciliationHeading}
-          </h3>
-          <span className="kg-pill kg-pill--info kg-num">
-            {localCopy.completedProgressLabel}: {detailSummary.completed_qty}{" "}
-            / {detailOrder.assigned_qty} ·{" "}
-            {localCopy.deliveredProgressLabel}:{" "}
-            {detailSummary.delivered_qty} / {detailOrder.assigned_qty}
-          </span>
-        </div>
+              {/* 4-Way Physical Piece Reconciliation Grid */}
+              <section className="kg-card" aria-labelledby={reconHeadingId}>
+                <div className="kg-section-header">
+                  <h3 id={reconHeadingId} className="kg-work-section-title">
+                    {copy.workPassbook.reconciliationHeading}
+                  </h3>
+                  <span className="kg-pill kg-pill--info kg-num">
+                    {localCopy.completedProgressLabel}: {detailSummary.completed_qty}{" "}
+                    / {detailOrder.assigned_qty} ·{" "}
+                    {localCopy.deliveredProgressLabel}:{" "}
+                    {detailSummary.delivered_qty} / {detailOrder.assigned_qty}
+                  </span>
+                </div>
 
-        <p className="kg-field-hint kg-num">
-          {localCopy.remainingLabel}:{" "}
-          {detailSummary.remaining_to_complete_qty}{" "}
-          {formatUnitLabel(detailOrder.unit, locale)} ·{" "}
-          {copy.workPassbook.conservationRuleLabel}
-        </p>
+                <p className="kg-field-hint kg-num">
+                  {localCopy.remainingLabel}:{" "}
+                  {detailSummary.remaining_to_complete_qty}{" "}
+                  {formatUnitLabel(detailOrder.unit, locale)} ·{" "}
+                  {copy.workPassbook.conservationRuleLabel}
+                </p>
 
-        <div className="kg-piece-grid">
-          <div className="kg-piece-card kg-piece-card--accepted">
-            <div className="kg-piece-header kg-piece-header--accepted">
-              <CheckCircleIcon size={20} />
-              <span className="kg-piece-label">
-                {copy.workPassbook.buckets.accepted.title}
-              </span>
-            </div>
-            <span className="kg-piece-count kg-num">
-              {detailSummary.accepted_qty}
-            </span>
-            <span className="kg-summary-row-note">
-              {copy.workPassbook.buckets.accepted.subtitle}
-            </span>
-          </div>
+                <div className="kg-piece-grid">
+                  <div className="kg-piece-card kg-piece-card--accepted">
+                    <div className="kg-piece-header kg-piece-header--accepted">
+                      <CheckCircleIcon size={20} />
+                      <span className="kg-piece-label">
+                        {copy.workPassbook.buckets.accepted.title}
+                      </span>
+                    </div>
+                    <span className="kg-piece-count kg-num">
+                      {detailSummary.accepted_qty}
+                    </span>
+                    <span className="kg-summary-row-note">
+                      {copy.workPassbook.buckets.accepted.subtitle}
+                    </span>
+                  </div>
 
-          <div className="kg-piece-card kg-piece-card--rework">
-            <div className="kg-piece-header kg-piece-header--rework">
-              <AlertTriangleIcon size={20} />
-              <span className="kg-piece-label">
-                {copy.workPassbook.buckets.rework.title}
-              </span>
-            </div>
-            <span className="kg-piece-count kg-num">
-              {detailSummary.rework_qty}
-            </span>
-            <span className="kg-summary-row-note">
-              {copy.workPassbook.buckets.rework.subtitle}
-            </span>
-          </div>
+                  <div className="kg-piece-card kg-piece-card--rework">
+                    <div className="kg-piece-header kg-piece-header--rework">
+                      <AlertTriangleIcon size={20} />
+                      <span className="kg-piece-label">
+                        {copy.workPassbook.buckets.rework.title}
+                      </span>
+                    </div>
+                    <span className="kg-piece-count kg-num">
+                      {detailSummary.rework_qty}
+                    </span>
+                    <span className="kg-summary-row-note">
+                      {copy.workPassbook.buckets.rework.subtitle}
+                    </span>
+                  </div>
 
-          <div className="kg-piece-card kg-piece-card--rejected">
-            <div className="kg-piece-header kg-piece-header--rejected">
-              <InfoIcon size={20} />
-              <span className="kg-piece-label">
-                {copy.workPassbook.buckets.rejected.title}
-              </span>
-            </div>
-            <span className="kg-piece-count kg-num">
-              {detailSummary.rejected_qty}
-            </span>
-            <span className="kg-summary-row-note">
-              {copy.workPassbook.buckets.rejected.subtitle}
-            </span>
-          </div>
+                  <div className="kg-piece-card kg-piece-card--rejected">
+                    <div className="kg-piece-header kg-piece-header--rejected">
+                      <InfoIcon size={20} />
+                      <span className="kg-piece-label">
+                        {copy.workPassbook.buckets.rejected.title}
+                      </span>
+                    </div>
+                    <span className="kg-piece-count kg-num">
+                      {detailSummary.rejected_qty}
+                    </span>
+                    <span className="kg-summary-row-note">
+                      {copy.workPassbook.buckets.rejected.subtitle}
+                    </span>
+                  </div>
 
-          <div className="kg-piece-card kg-piece-card--unaccounted">
-            <div className="kg-piece-header kg-piece-header--unaccounted">
-              <AlertCircleIcon size={20} />
-              <span className="kg-piece-label">
-                {copy.workPassbook.buckets.unaccounted.title}
-              </span>
-            </div>
-            <span className="kg-piece-count kg-num">
-              {detailSummary.unaccounted_qty}
-            </span>
-            <span className="kg-summary-row-note">
-              {copy.workPassbook.buckets.unaccounted.subtitle}
-            </span>
-          </div>
-        </div>
-      </section>
+                  <div className="kg-piece-card kg-piece-card--unaccounted">
+                    <div className="kg-piece-header kg-piece-header--unaccounted">
+                      <AlertCircleIcon size={20} />
+                      <span className="kg-piece-label">
+                        {copy.workPassbook.buckets.unaccounted.title}
+                      </span>
+                    </div>
+                    <span className="kg-piece-count kg-num">
+                      {detailSummary.unaccounted_qty}
+                    </span>
+                    <span className="kg-summary-row-note">
+                      {copy.workPassbook.buckets.unaccounted.subtitle}
+                    </span>
+                  </div>
+                </div>
+              </section>
 
               {/* Per-Order Financial Strip (Server-Derived) */}
               <section className="kg-section" aria-labelledby={financeHeadingId}>
-                <h3 id={financeHeadingId}>{localCopy.financialStripHeading}</h3>
+                <h3 id={financeHeadingId} className="kg-work-section-title">
+                  {localCopy.financialStripHeading}
+                </h3>
 
                 {/* Confirmed Balances */}
                 <div className="kg-zone-confirmed">
                   <div className="kg-section-header">
-                    <p style={{ fontWeight: 700 }}>
+                    <p className="kg-work-zone-title">
                       {localCopy.confirmedFinancesHeading}
                     </p>
                     <span className="kg-pill kg-pill--confirmed">
@@ -1777,7 +1762,7 @@ export function WorkPassbookScreen({
 
                 {/* Expenses & Net Context */}
                 <div className="kg-zone-costs">
-                  <p style={{ fontWeight: 700 }}>{localCopy.costsNetHeading}</p>
+                  <p className="kg-work-zone-title">{localCopy.costsNetHeading}</p>
                   <div className="kg-summary-grid">
                     <div className="kg-metric-tile">
                       <span className="kg-metric-label">
@@ -1812,7 +1797,7 @@ export function WorkPassbookScreen({
                 {/* Muted / Dashed Conditional Values */}
                 <div className="kg-zone-conditional">
                   <div className="kg-section-header">
-                    <p style={{ fontWeight: 700 }}>
+                    <p className="kg-work-zone-title">
                       {localCopy.conditionalValuesHeading}
                     </p>
                     <span className="kg-zone-conditional-tag">
@@ -1853,7 +1838,9 @@ export function WorkPassbookScreen({
 
               {/* Order Action Buttons */}
               <section className="kg-card">
-                <h3>{localCopy.actionsHeading}</h3>
+                <h3 className="kg-work-section-title">
+                  {localCopy.actionsHeading}
+                </h3>
 
                 <div className="kg-action-grid">
                   <button
@@ -2046,9 +2033,12 @@ export function WorkPassbookScreen({
               </section>
 
               {/* Event History Timeline */}
-              <section className="kg-card" aria-labelledby={historyHeadingId}>
+              <section
+                className="kg-card kg-work-timeline-panel"
+                aria-labelledby={historyHeadingId}
+              >
                 <div className="kg-section-header">
-                  <h3 id={historyHeadingId}>
+                  <h3 id={historyHeadingId} className="kg-work-section-title">
                     {copy.workPassbook.eventHistory.heading}
                   </h3>
                   <label className="kg-checkbox-row">
@@ -2125,7 +2115,7 @@ export function WorkPassbookScreen({
                                 className={
                                   isSuperseded
                                     ? "kg-pill kg-pill--neutral"
-                                    : "kg-pill kg-pill--info"
+                                    : "kg-pill kg-pill--effective"
                                 }
                               >
                                 <span>
