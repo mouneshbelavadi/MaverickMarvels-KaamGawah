@@ -671,6 +671,7 @@ export function App() {
             locale={locale}
             onLocaleChange={handleLocaleChange}
             workerProfile={authSession?.active_profile ?? null}
+            capabilitiesResult={capabilitiesResult}
             onSessionUpdated={setAuthSession}
             onLogout={handleLogout}
             onResetDemo={handleResetDemo}

@@ -4,6 +4,7 @@ import {
   type ApiClientError,
   type ApiResult,
   type AuthSessionResponse,
+  type CapabilitiesResponse,
   type DemoResetResponse,
   type WorkerProfileDTO,
 } from "../api/client";
@@ -39,6 +40,7 @@ export interface SettingsScreenProps {
   locale: SupportedLocale;
   onLocaleChange: (nextLocale: SupportedLocale) => void;
   workerProfile: WorkerProfileDTO | null;
+  capabilitiesResult?: ApiResult<CapabilitiesResponse> | null;
   onSessionUpdated: (session: AuthSessionResponse) => void;
   onLogout: () => Promise<void> | void;
   onResetDemo: (
@@ -92,6 +94,7 @@ export function SettingsScreen({
   locale,
   onLocaleChange,
   workerProfile,
+  capabilitiesResult = null,
   onSessionUpdated,
   onLogout,
   onResetDemo,
@@ -301,6 +304,24 @@ export function SettingsScreen({
                 ? voiceCopy.micUnsupportedBrowser
                 : voiceCopy.micReadyLabel}
           </p>
+          {capabilitiesResult?.ok ? (
+            <p className="kg-field-hint">
+              {strings.diagnostics.labels.speechProvider}:{" "}
+              <span>{capabilitiesResult.data.speech_provider}</span> ·{" "}
+              {strings.diagnostics.labels.uploadStt}:{" "}
+              <span>
+                {capabilitiesResult.data.upload_stt_configured
+                  ? strings.diagnostics.values.configured
+                  : strings.diagnostics.values.notConfiguredKeyNotSet}
+              </span>{" "}
+              · {strings.diagnostics.labels.llmParser}:{" "}
+              <span>
+                {capabilitiesResult.data.llm_parser_configured
+                  ? strings.diagnostics.values.configured
+                  : strings.diagnostics.values.notConfiguredKeyNotSet}
+              </span>
+            </p>
+          ) : null}
         </div>
       </section>
 

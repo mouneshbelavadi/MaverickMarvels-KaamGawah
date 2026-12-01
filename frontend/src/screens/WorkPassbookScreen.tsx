@@ -1676,66 +1676,12 @@ export function WorkPassbookScreen({
             </span>
           </div>
 
-            <div className="kg-piece-grid">
-              <div className="kg-piece-card kg-piece-card--accepted">
-                <div className="kg-piece-header kg-piece-header--accepted">
-                  <CheckCircleIcon size={20} />
-                  <span className="kg-piece-label">
-                    {copy.workPassbook.buckets.accepted.title}
-                  </span>
-                </div>
-                <span className="kg-piece-count kg-num">
-                  {detailSummary.accepted_qty}
-                </span>
-                <span className="kg-summary-row-note">
-                  {copy.workPassbook.buckets.accepted.subtitle}
-                </span>
-              </div>
-
-              <div className="kg-piece-card kg-piece-card--rework">
-                <div className="kg-piece-header kg-piece-header--rework">
-                  <AlertTriangleIcon size={20} />
-                  <span className="kg-piece-label">
-                    {copy.workPassbook.buckets.rework.title}
-                  </span>
-                </div>
-                <span className="kg-piece-count kg-num">
-                  {detailSummary.rework_qty}
-                </span>
-                <span className="kg-summary-row-note">
-                  {copy.workPassbook.buckets.rework.subtitle}
-                </span>
-              </div>
-
-              <div className="kg-piece-card kg-piece-card--rejected">
-                <div className="kg-piece-header kg-piece-header--rejected">
-                  <InfoIcon size={20} />
-                  <span className="kg-piece-label">
-                    {copy.workPassbook.buckets.rejected.title}
-                  </span>
-                </div>
-                <span className="kg-piece-count kg-num">
-                  {detailSummary.rejected_qty}
-                </span>
-                <span className="kg-summary-row-note">
-                  {copy.workPassbook.buckets.rejected.subtitle}
-                </span>
-              </div>
-
-              <div className="kg-piece-card kg-piece-card--unaccounted">
-                <div className="kg-piece-header kg-piece-header--unaccounted">
-                  <AlertCircleIcon size={20} />
-                  <span className="kg-piece-label">
-                    {copy.workPassbook.buckets.unaccounted.title}
-                  </span>
-                </div>
-                <span className="kg-piece-count kg-num">
-                  {detailSummary.unaccounted_qty}
-                </span>
-                <span className="kg-summary-row-note">
-                  {copy.workPassbook.buckets.unaccounted.subtitle}
-                </span>
-              </div>
+          <div className="kg-piece-card kg-piece-card--unaccounted">
+            <div className="kg-piece-header kg-piece-header--unaccounted">
+              <AlertCircleIcon size={20} />
+              <span className="kg-piece-label">
+                {copy.workPassbook.buckets.unaccounted.title}
+              </span>
             </div>
             <span className="kg-piece-count kg-num">
               {detailSummary.unaccounted_qty}
@@ -1922,19 +1868,6 @@ export function WorkPassbookScreen({
                   >
                     <span>{copy.workPassbook.actions.addProgressExpense}</span>
                   </button>
-            </span>
-          </div>
-          <div className="kg-metric-tile kg-metric-tile--conditional">
-            <span className="kg-metric-label">
-              {copy.earnings.zone3Conditional.orderPotentialValue}
-            </span>
-            <span className="kg-amount--conditional kg-money">
-              {formatInrFromPaise(detailSummary.expected_gross_paise)}
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
 
                   {detailSummary.has_delivery_classified ? (
                     <button
@@ -2309,12 +2242,12 @@ export function WorkPassbookScreen({
         </div>
       ) : null}
 
-<ReceiptPreviewModal
-  isOpen={receiptOpen}
-  locale={locale}
-  order={detailOrder}
-  onClose={handleCloseReceipt}
-/>
-    </div >
+      <ReceiptPreviewModal
+        isOpen={receiptOpen}
+        locale={locale}
+        order={detailOrder}
+        onClose={handleCloseReceipt}
+      />
+    </div>
   );
 }

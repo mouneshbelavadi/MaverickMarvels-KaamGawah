@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>KaamGawah — Bolti Passbook | Pitch Deck</title>
+  <title>KaamGawah — Bolti Passbook | 30-Page Text Pitch Deck</title>
   <style>
     @page {
       size: 13.333in 7.5in;
@@ -10,35 +10,29 @@
     }
 
     :root {
-      --bg: #FAF8F4;
+      --bg: #F5F7FB;
       --surface: #FFFFFF;
-      --surface-muted: #F1ECE2;
-      --ink: #1A2220;
-      --ink-muted: #4A5753;
-      --primary: #0F5C53;
-      --primary-strong: #0A433C;
-      --primary-tint: #E7F2F0;
-      --caution-bg: #FEF4E6;
+      --surface-muted: #EEF2F8;
+      --ink: #142338;
+      --ink-muted: #465872;
+      --primary: #2457C5;
+      --primary-strong: #173B8F;
+      --primary-tint: #EAF1FF;
+      --caution-bg: #FFF8EB;
       --caution-ink: #7A3E00;
-      --caution-border: #B36A00;
-      --danger-bg: #FCECEC;
-      --danger-ink: #8E2223;
-      --danger-border: #B43839;
-      --accepted-bg: #E8F3EC;
+      --caution-border: #C47A12;
+      --accepted-bg: #ECFDF3;
       --accepted-ink: #14532D;
-      --border: #D4CEC1;
+      --accepted-border: #2E7D4F;
+      --border: #D2DCEB;
       --font-sans: "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       width: 13.333in;
-      background: #E5E0D6;
+      background: #E2E8F2;
       color: var(--ink);
       font-family: var(--font-sans);
       -webkit-print-color-adjust: exact;
@@ -49,7 +43,7 @@
       width: 13.333in;
       height: 7.5in;
       background: var(--bg);
-      padding: 0.42in 0.56in 0.38in;
+      padding: 0.42in 0.56in 0.36in;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -59,18 +53,15 @@
       break-after: page;
     }
 
-    .slide:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
 
     .slide-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 2px solid var(--border);
-      padding-bottom: 0.12in;
-      margin-bottom: 0.16in;
+      padding-bottom: 0.1in;
+      margin-bottom: 0.14in;
     }
 
     .brand-tag {
@@ -78,7 +69,7 @@
       align-items: center;
       gap: 0.1in;
       font-weight: 700;
-      font-size: 10.5pt;
+      font-size: 10.2pt;
       color: var(--primary-strong);
       letter-spacing: 0.02em;
       text-transform: uppercase;
@@ -88,7 +79,7 @@
       background: var(--primary);
       color: #FFFFFF;
       padding: 3px 9px;
-      border-radius: 5px;
+      border-radius: 6px;
       font-size: 9.5pt;
       font-weight: 700;
     }
@@ -97,74 +88,24 @@
       display: inline-block;
       padding: 3px 10px;
       border-radius: 999px;
-      font-size: 9pt;
+      font-size: 8.8pt;
       font-weight: 700;
       border: 1.5px solid var(--primary);
       background: var(--primary-tint);
       color: var(--primary-strong);
     }
 
-    .pill--caution {
-      border-color: var(--caution-border);
-      background: var(--caution-bg);
-      color: var(--caution-ink);
-    }
+    .pill--caution { border-color: var(--caution-border); background: var(--caution-bg); color: var(--caution-ink); }
+    .pill--accepted { border-color: var(--accepted-border); background: var(--accepted-bg); color: var(--accepted-ink); }
 
-    .pill--accepted {
-      border-color: #2E7D4F;
-      background: var(--accepted-bg);
-      color: var(--accepted-ink);
-    }
+    h1.hero-title { font-size: 32pt; line-height: 1.14; color: var(--primary-strong); font-weight: 800; margin-bottom: 0.08in; }
+    h2.slide-title { font-size: 21pt; line-height: 1.18; color: var(--primary-strong); font-weight: 800; margin-bottom: 0.05in; }
+    .subtitle { font-size: 11.4pt; line-height: 1.38; color: var(--ink-muted); font-weight: 500; margin-bottom: 0.1in; }
 
-    h1.hero-title {
-      font-size: 32pt;
-      line-height: 1.15;
-      color: var(--primary-strong);
-      font-weight: 800;
-      margin-bottom: 0.08in;
-    }
-
-    h2.slide-title {
-      font-size: 21pt;
-      line-height: 1.18;
-      color: var(--primary-strong);
-      font-weight: 800;
-      margin-bottom: 0.06in;
-    }
-
-    .subtitle {
-      font-size: 12pt;
-      line-height: 1.4;
-      color: var(--ink-muted);
-      font-weight: 500;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 0.24in;
-      flex: 1;
-      align-items: stretch;
-    }
-
-    .grid-2-equal {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.22in;
-      flex: 1;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 0.18in;
-    }
-
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.14in;
-    }
+    .body-flex { flex: 1; display: flex; flex-direction: column; gap: 0.14in; justify-content: flex-start; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.22in; flex: 1; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.18in; flex: 1; align-items: stretch; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.14in; }
 
     .card {
       background: var(--surface);
@@ -176,128 +117,34 @@
       gap: 0.08in;
     }
 
-    .card--teal {
-      background: var(--primary-tint);
-      border: 1.5px solid var(--primary);
-    }
+    .card--blue { background: var(--primary-tint); border: 1.5px solid var(--primary); }
+    .card--caution { background: var(--caution-bg); border: 1.5px dashed var(--caution-border); }
+    .card--dark { background: var(--primary-strong); border-color: var(--primary-strong); color: #FFFFFF; }
+    .card--accepted { background: var(--accepted-bg); border: 1.5px solid var(--accepted-border); }
 
-    .card--caution {
-      background: var(--caution-bg);
-      border: 1.5px dashed var(--caution-border);
-    }
+    .card h3 { font-size: 12.2pt; font-weight: 700; color: var(--primary-strong); }
+    .card--dark h3 { color: #FFFFFF; }
+    .card--caution h3 { color: var(--caution-ink); }
+    .card--accepted h3 { color: var(--accepted-ink); }
 
-    .card--dark {
-      background: var(--primary-strong);
-      border-color: var(--primary-strong);
-      color: #FFFFFF;
-    }
+    p, li { font-size: 10.3pt; line-height: 1.42; }
 
-    .card h3 {
-      font-size: 12.5pt;
-      font-weight: 700;
-      color: var(--primary-strong);
-    }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 0.07in; }
+    ul.clean li { padding-left: 0.15in; position: relative; }
+    ul.clean li::before { content: "•"; position: absolute; left: 0; color: var(--primary); font-weight: 800; }
+    .card--dark ul.clean li::before { color: #9EC0FF; }
 
-    .card--dark h3 {
-      color: #FFFFFF;
-    }
+    .stat-num { font-size: 22pt; font-weight: 800; color: var(--primary-strong); line-height: 1.1; }
+    .stat-num--caution { color: var(--caution-ink); }
+    .stat-label { font-size: 9pt; color: var(--ink-muted); font-weight: 600; }
 
-    .card--caution h3 {
-      color: var(--caution-ink);
-    }
-
-    p, li {
-      font-size: 10.2pt;
-      line-height: 1.38;
-    }
-
-    ul.clean {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 0.06in;
-    }
-
-    ul.clean li {
-      padding-left: 0.14in;
-      position: relative;
-    }
-
-    ul.clean li::before {
-      content: "•";
-      position: absolute;
-      left: 0;
-      color: var(--primary);
-      font-weight: 800;
-    }
-
-    .stat-num {
-      font-size: 22pt;
-      font-weight: 800;
-      color: var(--primary-strong);
-      line-height: 1.1;
-    }
-
-    .stat-num--caution {
-      color: var(--caution-ink);
-    }
-
-    .stat-label {
-      font-size: 9pt;
-      color: var(--ink-muted);
-      font-weight: 600;
-    }
-
-    .shot-frame {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      border-radius: 10px;
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      overflow: hidden;
-    }
-
-    .shot-frame img {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 6px;
-      border: 1px solid #E4DFD5;
-      object-fit: contain;
-      object-position: top center;
-      background: #FAF8F4;
-    }
-
-    .shot-caption {
-      font-size: 8.2pt;
-      color: var(--ink-muted);
-      font-weight: 600;
-    }
-
-    .table-clean {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 9.4pt;
-    }
-
-    .table-clean th, .table-clean td {
-      border: 1px solid var(--border);
-      padding: 5px 8px;
-      text-align: left;
-      vertical-align: top;
-    }
-
-    .table-clean th {
-      background: var(--surface-muted);
-      color: var(--primary-strong);
-      font-weight: 700;
-    }
+    .table-clean { width: 100%; border-collapse: collapse; font-size: 9.6pt; background: #FFFFFF; color: var(--ink); }
+    .table-clean th, .table-clean td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; }
+    .table-clean th { background: var(--surface-muted); color: var(--primary-strong); font-weight: 700; }
 
     .formula-box {
-      background: #1A2220;
-      color: #FAF8F4;
+      background: #142338;
+      color: #F5F7FB;
       border-radius: 8px;
       padding: 0.12in 0.16in;
       font-family: Consolas, "Courier New", monospace;
@@ -305,29 +152,17 @@
       line-height: 1.45;
     }
 
-
     code {
       font-family: Consolas, "Courier New", monospace;
       font-size: 0.91em;
-      background: rgba(15, 92, 83, 0.08);
+      background: rgba(36, 87, 197, 0.08);
       color: var(--primary-strong);
-      padding: 0.5px 4px;
+      padding: 1px 4px;
       border-radius: 3px;
-      white-space: nowrap;
     }
 
-    .nowrap {
-      white-space: nowrap;
-    }
-
-    .card--dark code {
-      background: rgba(255, 255, 255, 0.16);
-      color: #FFFFFF;
-    }
-
-    .card--dark ul.clean li::before {
-      color: #7EE0D2;
-    }
+    .card--dark code { background: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
+    .card--dark table.table-clean code { background: rgba(36, 87, 197, 0.08); color: var(--primary-strong); }
 
     .slide-foot {
       display: flex;
@@ -339,510 +174,926 @@
       font-size: 8.5pt;
       color: var(--ink-muted);
     }
-
-    .step-row {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 0.1in;
-    }
-
-    .step-box {
-      background: var(--surface);
-      border: 1.5px solid var(--primary);
-      border-radius: 8px;
-      padding: 0.09in 0.1in;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .step-box strong {
-      font-size: 9.5pt;
-      color: var(--primary-strong);
-    }
-
-    .step-box span {
-      font-size: 8.5pt;
-      color: var(--ink);
-      line-height: 1.3;
-    }
   </style>
 </head>
 <body>
 
-  <!-- ==================== SLIDE 1: TITLE ==================== -->
+  <!-- SLIDE 1 -->
   <section class="slide">
     <div class="slide-top">
-      <div class="brand-tag">
-        <span class="brand-badge">KG</span>
-        <span>KaamGawah — Bolti Passbook</span>
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>KaamGawah — Bolti Passbook · Executive Overview</span></div>
+      <span class="pill pill--accepted">Team MaverickMarvels · Text-Only Submission Deck</span>
+    </div>
+    <div class="body-flex">
+      <div>
+        <h1 class="hero-title">KaamGawah — Bolti Passbook</h1>
+        <p style="font-size:15pt; font-weight:700; color:var(--primary); margin-bottom:0.08in;">
+          "Every piece counts. Every rupee matters." · हर पीस की गिनती, हर रुपये का हिसाब।
+        </p>
+        <p class="subtitle" style="font-size:11.2pt; color:var(--ink);">
+          A voice-first, worker-owned personal work passbook for home-based piece-rate workers in India and accessibility users who cannot easily type or read. Converts spoken daily work and payment updates into clarified, read-back-verified, deterministic integer-paise financial records—running completely keyless with zero external secrets or contractor logins required.
+        </p>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <span class="pill">Scaler × Wispr Flow · Round 1 Track 05: Everyday Access</span>
-        <span class="pill pill--caution">Team Identity: PENDING TEAM DETAILS</span>
+      <div class="grid-4">
+        <div class="card"><span class="stat-num">6</span><span class="stat-label">Active Indian Languages (en-IN, hi-IN, ta-IN, kn-IN, te-IN, ml-IN)</span></div>
+        <div class="card"><span class="stat-num">₹0</span><span class="stat-label">API Keys or Paid Accounts Needed at Startup</span></div>
+        <div class="card"><span class="stat-num">100%</span><span class="stat-label">Deterministic Integer-Paise Server Math</span></div>
+        <div class="card"><span class="stat-num">79 / 8</span><span class="stat-label">Automated pytest &amp; Playwright Verifications</span></div>
       </div>
-    </div>
-
-    <div class="grid-2" style="align-items:center;">
-      <div style="display:flex; flex-direction:column; gap:0.16in;">
-        <div>
-          <p class="pill pill--accepted" style="margin-bottom:0.1in;">Working Keyless Prototype · Docker Port 3000</p>
-          <h1 class="hero-title">KaamGawah — Bolti Passbook</h1>
-          <p style="font-size:15pt; font-weight:700; color:var(--primary); margin-bottom:0.1in;">
-            "Every piece counts. Every rupee matters." · हर पीस की गिनती, हर रुपये का हिसाब।
-          </p>
-          <p class="subtitle" style="font-size:11.5pt; color:var(--ink);">
-            A multilingual, voice-capable personal work passbook that converts informal piecework arrangements into worker-owned records with deterministic server-side reconciliation and localized read-back.
-          </p>
-        </div>
-
-        <div class="grid-4">
-          <div class="card" style="padding:0.1in 0.12in;">
-            <span class="stat-num">3</span>
-            <span class="stat-label">Active UI &amp; Parser Locales (<code>en-IN</code>, <code>hi-IN</code>, prov. <code>ta-IN</code>)</span>
-          </div>
-          <div class="card" style="padding:0.1in 0.12in;">
-            <span class="stat-num">0</span>
-            <span class="stat-label">API Keys Required for Keyless Cold Start</span>
-          </div>
-          <div class="card" style="padding:0.1in 0.12in;">
-            <span class="stat-num">100%</span>
-            <span class="stat-label">Integer-Paise Server Math (<code>work_events</code>)</span>
-          </div>
-          <div class="card" style="padding:0.1in 0.12in;">
-            <span class="stat-num">59 / 5</span>
-            <span class="stat-label">Automated <code>pytest</code> &amp; Playwright Suites Passing</span>
-          </div>
-        </div>
-
-        <div class="card card--caution" style="padding:0.1in 0.14in;">
-          <p style="font-size:9.3pt;">
-            <strong>Scope &amp; Deadline Honesty:</strong> Proceeding under user authorization anchored to dashboard deadline
-            <strong>30 November 2026, 11:59 PM IST</strong> (conflicting public 29 Nov text noted). Separate Round 2 problem statement compatibility remains <strong>UNVERIFIED</strong>. No live field pilot or team names fabricated.
-          </p>
-        </div>
-      </div>
-
-      <div class="shot-frame">
-        <img src="assets/speak-home-hi-desktop.png" alt="KaamGawah Hindi and Hinglish Speak Passbook UI" style="max-height:4.9in;" />
-        <span class="shot-caption">Actual rendered prototype (<code>hi-IN</code> unreviewed UI + live SQLite batch card on <code>localhost</code>).</span>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 1 / 7</span>
-      <span>Working Prototype (<code>1074b93</code>) · Synthetic Demo Data Only</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 2: PROBLEM & EVIDENCE ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Problem &amp; Grounded Evidence</span></div>
-      <span class="pill">Informal Piece-Rate Record Asymmetry</span>
-    </div>
-
-    <div style="margin-bottom:0.12in;">
-      <h2 class="slide-title">Why Informal Piece-Rate Workers Lose Clarity Before Disputes Begin</h2>
-      <p class="subtitle">Verbal orders, uncounted rejections/rework returns, and hidden supply costs turn small daily errors into unpaid balances.</p>
-    </div>
-
-    <div class="grid-2">
-      <div style="display:flex; flex-direction:column; gap:0.14in;">
-        <div class="card">
-          <h3>Grounded Secondary Evidence (Strictly Bounded Scope)</h3>
-          <div class="grid-2-equal" style="gap:0.12in; margin-top:0.04in;">
-            <div style="background:var(--primary-tint); padding:0.12in; border-radius:8px; border:1px solid var(--primary);">
-              <span class="stat-num" style="font-size:20pt;">~74M / ~44M</span>
-              <p style="font-size:9.3pt; font-weight:700; margin-top:4px;">India Home-Based Category (WIEGO)</p>
-              <p style="font-size:8.7pt; color:var(--ink-muted); margin-top:3px;">
-                ~74M total home-based workers (~44M women) across diverse trades — <strong>NOT</strong> all piece-rate footwear/garment artisans.
-              </p>
-            </div>
-            <div style="background:var(--caution-bg); padding:0.12in; border-radius:8px; border:1px solid var(--caution-border);">
-              <span class="stat-num stat-num--caution" style="font-size:20pt;">98% · 10%</span>
-              <p style="font-size:9.3pt; font-weight:700; margin-top:4px;">Ambur Local Survey (Cividep, n=80)</p>
-              <p style="font-size:8.7pt; color:var(--ink-muted); margin-top:3px;">
-                In Cividep's Ambur leather study (80 women): 98% piece-rate, only 10% countersigned cards; &gt;10,000 local workers estimated. May 2024 diary notes ₹1/pair bargaining.
-              </p>
-            </div>
-          </div>
-          <p style="font-size:8.8pt; color:var(--ink-muted); margin-top:4px;">
-            <strong>Evidence Rule:</strong> Cividep's Ambur numbers describe one local footwear cluster, <em>not</em> a national prevalence rate. Zero firsthand interviews or claimed earnings recoveries were run by our team.
-          </p>
-        </div>
-
-        <div class="card">
-          <h3>Why Existing Tools Fail Home-Based Pieceworkers</h3>
+      <div class="grid-2">
+        <div class="card card--blue">
+          <h3>Four Core Pillars Covered in This Deck</h3>
           <ul class="clean">
-            <li><strong>Verbal-Only Arrangements:</strong> Batch size, rate per unit, and payment due dates live in memory or contractor chits, rarely countersigned (10% in Cividep's local sample).</li>
-            <li><strong>Generic Khata / Expense Apps Mix Funds:</strong> Personal thread/needle costs get conflated with contractor balance due, and rework/rejected pieces vanish into one lump total.</li>
-            <li><strong>Accounting Jargon &amp; Literacy Barriers:</strong> Dense English spreadsheet forms create friction on budget phones in regional languages.</li>
+            <li><strong>The Problem (Slides 2–4):</strong> Verbal piecework terms, mixed expenses, rework confusion, and missing pieces erode earnings before formal disputes begin.</li>
+            <li><strong>Target Users (Slides 5–7):</strong> Home-based women stitchers (busy hands/eyes, shared phones) plus secondary accessibility users needing non-voice keyboard/touch parity.</li>
+            <li><strong>What It Depends On (Slides 18–21):</strong> Keyless FastAPI + SQLite WAL Docker runtime, offline bundled Noto fonts, optional browser SpeechRecognition/SpeechSynthesis + network, and full text/touch fallbacks.</li>
+            <li><strong>Launch Plan (Slides 24–26):</strong> Consent-first 5–10 worker pre-pilot followed by a 100-worker 3-month collective/SHG cluster pilot with strict evaluation gates.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Core Product Principles &amp; Honesty Commitment</h3>
+          <ul class="clean">
+            <li><strong>Deterministic Math vs. Parser Separation:</strong> Parsers extract draft structure and flag ambiguity; pure Python domain logic computes all money in integer paise.</li>
+            <li><strong>No Guessing &amp; Explicit Read-Back:</strong> Every financial mutation requires 1-question clarification (when ambiguous), visible + spoken read-back, and explicit confirmation.</li>
+            <li><strong>Worker-Reported Neutral Provenance:</strong> Clearly labeled "Worker-reported" personal records—never claiming contractor verification, legal proof, or unverified field results.</li>
+            <li><strong>Repository:</strong> Public code exported at <code>https://github.com/mouneshbelavadi/MaverickMarvels-KaamGawah</code>.</li>
           </ul>
         </div>
       </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 1 / 30</span><span>Team MaverickMarvels · Text-Only Selectable Deck</span></div>
+  </section>
 
-      <div class="card card--teal" style="justify-content:space-between;">
-        <div>
-          <h3>Concrete Failure Mode: Canonical 100-Pair Batch</h3>
-          <p style="margin-top:4px;">Without structured reconciliation, common handover edge cases erase ₹440–₹800 easily:</p>
-          <table class="table-clean" style="margin-top:0.1in; background:#FFFFFF;">
-            <thead>
-              <tr><th>Event in Piecework Batch</th><th>Mental / Chit Failure</th><th>KaamGawah Separation</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>Assigned <code>100</code> pairs @ <code>₹18</code> (<code>₹1,800</code>)</td><td>Treated as "already earned" before delivery</td><td>Marked <strong>Conditional Potential Value (<code>₹1,800</code>)</strong></td></tr>
-              <tr><td>Thread expense <code>-₹40</code> before acceptance</td><td>Either forgotten or deducted from contractor</td><td>Shows honest <strong><code>-₹40</code> Net Earned</strong>; contractor still owes full rate</td></tr>
-              <tr><td><code>100</code> delivered: <code>80</code> OK, <code>15</code> rework, <code>5</code> missing</td><td>Rejected/rework lumped blindly; <code>5</code> disappear</td><td>Enforces <code>100 = 80+15+0+5</code>; flags <code>₹270</code> &amp; <code>₹90</code> conditional</td></tr>
-              <tr><td><code>₹1,000</code> partial cash payment received</td><td>Balance forgotten once advance is spent</td><td>Confirmed: <code>₹1,440</code> earned − <code>₹1,000</code> = <strong><code>₹440</code> Outstanding</strong></td></tr>
-            </tbody>
-          </table>
+  <!-- SLIDE 2 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>1. The Problem · Grounded Research Context</span></div>
+      <span class="pill">Informal Piece-Rate Record Asymmetry</span>
+    </div>
+    <h2 class="slide-title">The Problem: Millions of Home-Based Pieceworkers Operate Without Written Ledgers</h2>
+    <p class="subtitle">We anchor problem sizing strictly in verifiable public studies without inventing field statistics or confusing broad national categories with local clusters.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Broad National Context (WIEGO India Home-Based Workforce)</h3>
+        <span class="stat-num">~74 Million Total · ~44 Million Women</span>
+        <ul class="clean">
+          <li><strong>Source:</strong> WIEGO (Women in Informal Employment: Globalizing and Organizing) India home-based worker statistics.</li>
+          <li><strong>Scope Discipline:</strong> Represents the broad home-based work category across India (garments, crafts, incense, textiles, electronics assembly, leather). We treat ~74M (~44M women) strictly as national macro context, NOT as an immediate day-1 addressable user count.</li>
+          <li><strong>Structural Isolation:</strong> Working inside homes keeps workers invisible to formal factory payrolls, overtime protections, and standardized wage slips.</li>
+        </ul>
+      </div>
+      <div class="card card--caution">
+        <h3>Beachhead Cluster Evidence (Cividep India Ambur Footwear Study)</h3>
+        <span class="stat-num stat-num--caution">98% Piece-Rate · 10% Cards · 80% No Agreement</span>
+        <ul class="clean">
+          <li><strong>Sample &amp; Geography:</strong> Cividep India survey of 80 women in Ambur's leather footwear cluster (&gt;10,000 local workers estimated in the cluster).</li>
+          <li><strong>Empirical Findings:</strong> 98% are paid strictly on piece-rates; only 10% receive countersigned wage cards; 80% work with zero written agreements covering rates or rejections.</li>
+          <li><strong>Daily Margin Vulnerability:</strong> Cividep's May 2024 field diary documents homeworkers bargaining over ₹1 per pair differences while absorbing thread and material expenses out of pocket.</li>
+          <li><strong>Strict Citation Rule:</strong> Cividep's numbers reflect the Ambur leather cluster locally and are never misstated as a national average.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 2 / 30</span><span>Strictly Cited: WIEGO (~74M/~44M) &amp; Cividep Ambur Study (n=80)</span></div>
+  </section>
+
+  <!-- SLIDE 3 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>1. The Problem · Breakdown of Daily Failure Points</span></div>
+      <span class="pill">Why Existing Ledgers &amp; Mental Tracking Fail</span>
+    </div>
+    <h2 class="slide-title">Why Mental Math, Paper Chits, and Generic Khata Apps Break Down</h2>
+    <p class="subtitle">Generic digital bookkeeping assumes shopkeeper workflows, desktop keyboards, English literacy, and single-tier cash receipts—none of which fit piece-rate homeworkers.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>1. Input &amp; Attention Friction</h3>
+        <ul class="clean">
+          <li>Workers stitch, bead, hem, or pack continuously while managing childcare and cooking; stopping to type multi-field forms breaks rhythm.</li>
+          <li>Generic finance apps rely on tiny buttons, English accounting labels ("receivables", "invoices"), and calendar pickers poorly suited for low-literacy users.</li>
+          <li>Budget Android devices on shared household connections drop mid-entry, causing duplicate taps or lost totals.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. Physical Split &amp; Rework Blindness</h3>
+        <ul class="clean">
+          <li>Contractors rarely confirm full delivery on the spot: out of 100 delivered pairs, 80 may be accepted, 15 returned for rework, and 5 left unaccounted.</li>
+          <li>Generic khata apps have only debit/credit money columns—they cannot enforce piece conservation (<code>Delivered = Accepted + Rework + Rejected + Unaccounted</code>).</li>
+          <li>Workers accidentally count conditional rework or undelivered order value as guaranteed pay, leading to rude shocks on payday.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. Mixed Money &amp; Supply Deductions</h3>
+        <ul class="clean">
+          <li>Workers buy needles, glue, or thread out of pocket (e.g., ₹40). Generic expense apps subtract that from contractor balances or bury net income clarity.</li>
+          <li>Partial cash advances arrive across days ("Got 1000"); previous balances get forgotten once cash goes toward household groceries.</li>
+          <li>Relative timelines like "kal" (yesterday vs. tomorrow) or unstated payment dates trigger fake overdue alarms or wrong periods.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 3 / 30</span><span>Problem Root Causes Across Interaction, Physics, and Finance</span></div>
+  </section>
+
+  <!-- SLIDE 4 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>1. The Problem · Concrete Canonical Failure Case</span></div>
+      <span class="pill">Canonical 100-Pair Stitching Reconciliation Example</span>
+    </div>
+    <h2 class="slide-title">Concrete Failure Analysis: Where ₹440–₹800 Gets Lost in One Typical Batch</h2>
+    <p class="subtitle">Comparing mental chit memory and generic expense apps against KaamGawah's separated piece-and-rupee accounting across a complete 100-pair cycle.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Stage in Worker Week</th><th>Raw Event Reported</th><th>Informal Chit / Khata Trap</th><th>KaamGawah Deterministic Record</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1. Order Taken</strong></td><td>Assigned 100 pairs stitching @ ₹18/pair from Ramesh; no payment date fixed</td><td>Worker assumes ₹1,800 guaranteed pay and guesses an arbitrary due date</td><td>Records <code>Conditional Order Value: ₹1,800</code> (₹0 earned yet); blank payment date never marked overdue</td></tr>
+          <tr><td><strong>2. Work &amp; Supply Cost</strong></td><td>35 pairs done + ₹40 spent on thread; later +65 pairs done (100/100 complete)</td><td>₹40 thread receipt either lost or wrongly subtracted from Ramesh's bill</td><td>Atomic bundle commits +35 completed &amp; ₹40 expense; shows honest <code>Net Earned: -₹40</code> pre-acceptance</td></tr>
+          <tr><td><strong>3. Handover Split</strong></td><td>100 delivered: 80 accepted, 15 returned for rework, 0 rejected</td><td>Contractor disputes 5 missing pairs later; 15 rework pairs inflate expected pay</td><td>Auto-computes <code>5 Unaccounted</code> (<code>100 = 80+15+0+5</code>); Confirmed Earned = <strong>₹1,440</strong>; conditional <code>₹270</code> &amp; <code>₹90</code> isolated</td></tr>
+          <tr><td><strong>4. Partial Payment</strong></td><td>Ramesh pays ₹1,000 partial cash</td><td>Advance blurs whether full batch was settled or ₹440 stays unpaid</td><td><strong>Confirmed:</strong> ₹1,440 earned − ₹1,000 received = <strong>₹440 Outstanding</strong> · Net Earned ₹1,400 · Net Cash ₹960</td></tr>
+        </tbody>
+      </table>
+      <div class="card card--blue">
+        <h3>Key Financial Truth Preserved Automatically</h3>
+        <p>Worker-paid material expenses (₹40) reduce the worker's <strong>Net Earned</strong> (₹1,440 → ₹1,400) and <strong>Net Cash</strong> (₹1,000 → ₹960), while <strong>never reducing the contractor's unpaid balance (₹440)</strong>. Unaccepted rework (₹270) and missing items (₹90) remain visibly conditional.</p>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 4 / 30</span><span>Canonical Oracle Verification: 1,800 / 1,440 / 1,000 / 440 / 40 / 1,400 / 960 / 270 / 90</span></div>
+  </section>
+
+  <!-- SLIDE 5 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>2. Target Users · Primary Persona</span></div>
+      <span class="pill pill--accepted">Worker-Owned Personal Passbook</span>
+    </div>
+    <h2 class="slide-title">Primary Users: Home-Based Women Pieceworkers with Occupied Hands &amp; Limited Time</h2>
+    <p class="subtitle">Built specifically for workers tracking what they made and what they are owed—not for small business owners managing payroll or inventory.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Daily Reality &amp; Usage Environment</h3>
+        <ul class="clean">
+          <li><strong>Work Context:</strong> Stitching leather shoe uppers, garment tailoring, hemming, beading, or packing pieces at home under tight turnaround expectations.</li>
+          <li><strong>Physical Constraints:</strong> Hands holding fabric, needle, or awl; eyes focused on seam alignment; intermittent interruptions from children or household chores.</li>
+          <li><strong>Language Pattern:</strong> Comfortable speaking in regional languages mixed naturally with Hindi/English trade loanwords ("100 jodi", "18 rupaye", "80 pass", "15 rework", "dhaga").</li>
+          <li><strong>Shared Device Reality:</strong> Often shares one smartphone inside the household; sensitive earnings figures must stay private until she taps to listen.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>How Every Screen Meets Primary User Needs</h3>
+        <ul class="clean">
+          <li><strong>Single Prominent Speak Action:</strong> Minimal home screen prioritizing one high-contrast Tap-to-Speak control and compact active-batch context (no dense SaaS dashboards).</li>
+          <li><strong>Plain, Reassuring Terminology:</strong> Explains "Correction / Rework" explicitly as <em>"Sent back to fix — not earned pay until re-accepted"</em> and "Unaccounted" as <em>"Missing pieces — check with contractor"</em>.</li>
+          <li><strong>No Unsolicited Financial Audio:</strong> Spoken balance playback (<code>Read Balance</code>, <code>Read Summary</code>) never autoplays on page open, protecting household privacy.</li>
+          <li><strong>Zero Contractor Dependency:</strong> Requires no contractor app install, phone number verification, or countersignature—preventing gatekeeping.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 5 / 30</span><span>Primary User Focus: Hands-Busy Stitchers &amp; Home Artisans</span></div>
+  </section>
+
+  <!-- SLIDE 6 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>2. Target Users · Accessibility &amp; Secondary Users</span></div>
+      <span class="pill">Never Assume Voice Works for Every Disability</span>
+    </div>
+    <h2 class="slide-title">Secondary Users: Accessible Equal-Access Workflows Beyond Voice-Only Design</h2>
+    <p class="subtitle">Designed inclusively for people who cannot easily type or read dense interfaces, including users with motor, visual, speech, hearing, or cognitive barriers.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Complete Multi-Modal Workflow Parity</h3>
+        <ul class="clean">
+          <li><strong>Speech / Hearing Impairments:</strong> Never assumes voice capture or audio output works for everyone. Every capture, clarification, draft review, balance lookup, and receipt workflow works 100% through large touch forms and text entry.</li>
+          <li><strong>Explicit Speech Unavailability Disclosure:</strong> When TTS is unavailable or muted, the UI clearly states so and requires an accessible on-screen confirmation checkbox verifying Person, Batch, Amount, Rate, Unit, and Resulting Balance before saving.</li>
+          <li><strong>Voice-Guided Onboarding + PIN Privacy:</strong> Optional voice-assisted name entry alongside simple non-typing quick sign-in profiles or optional 4-digit PIN protection.</li>
+        </ul>
+      </div>
+      <div class="card card--accepted">
+        <h3>WCAG-Aligned Engineering Verification</h3>
+        <ul class="clean">
+          <li><strong>Keyboard-Only Use &amp; Focus Safety:</strong> Global skip navigation link on initial Tab, modal focus trapping (<code>useModalFocus</code>), Escape-key dismissal returning focus to trigger buttons, and crisp 3px high-contrast <code>focus-visible</code> focus rings.</li>
+          <li><strong>Large Touch Targets &amp; Contrast:</strong> Primary controls >= 48px minimum hit target; Cobalt &amp; Porcelain palette >= 4.5:1 text contrast.</li>
+          <li><strong>Never Color, Icon, or Audio Alone:</strong> Semantic status cards pair color + solid/dashed borders + text explanations + distinct icons.</li>
+          <li><strong>Reflow &amp; Reduced Motion:</strong> Zero horizontal overflow across <code>320px</code> mobile, <code>360px</code> at <code>200%</code> text zoom, and <code>1280px</code> desktop; respects <code>prefers-reduced-motion: reduce</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 6 / 30</span><span>Full Voice, Touch, Text, Keyboard &amp; Screen-Reader Accessibility</span></div>
+  </section>
+
+  <!-- SLIDE 7 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>2. Target Users · Ecosystem &amp; Governance Boundary</span></div>
+      <span class="pill">Worker Sovereignty &amp; Anti-Retaliation Design</span>
+    </div>
+    <h2 class="slide-title">Ecosystem Role: Supporting Workers &amp; Collectives Without Contractor Surveillance</h2>
+    <p class="subtitle">KaamGawah aligns incentives around the worker first while enabling optional, worker-initiated summary sharing with collectives or caseworkers.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Homeworkers (Data Owners)</h3>
+        <ul class="clean">
+          <li>Worker controls every entry, batch deletion, event correction, and local storage wipe directly from Settings.</li>
+          <li>App keeps records strictly inside the worker's SQLite workspace isolated by profile.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Collectives, SHGs &amp; Caseworkers</h3>
+        <ul class="clean">
+          <li>Workers can generate a plain-text summary receipt (<code>Share Preview Receipt</code>) to copy, download <code>.txt</code>, or share with an SHG facilitator or caseworker.</li>
+          <li>Private material costs (thread/needles) stay unchecked and excluded from shared summaries by default unless the worker opts in.</li>
+        </ul>
+      </div>
+      <div class="card card--caution">
+        <h3>Non-Adversarial Neutral Framing</h3>
+        <ul class="clean">
+          <li>Every receipt and banner states <strong>"Worker-reported personal record only — not contractor-verified or legal proof"</strong> and uses neutral phrasing (<code>"according to your records"</code>).</li>
+          <li>Zero automated contractor alerts or accusatory overdue claims when payment dates are blank.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 7 / 30</span><span>Worker Ownership Without Legal Overclaiming or Retaliation Risk</span></div>
+  </section>
+
+  <!-- SLIDE 8 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>3. Product Flow · End-to-End State Machine</span></div>
+      <span class="pill pill--accepted">Capture → Clarify → Read Back → Confirm → Save</span>
+    </div>
+    <h2 class="slide-title">Strict State Machine Prevents Any Unreviewed Voice Input from Mutating Records</h2>
+    <p class="subtitle">Implemented explicitly inside <code>voiceStateMachine.ts</code> and enforced across backend <code>/api/voice/parse</code> and <code>/api/events/confirm</code> APIs.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Workflow Stage</th><th>Trigger / User Action</th><th>System Guarantee</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>captured</code></td><td>Worker taps Speak (or types entry &amp; taps Review Entry)</td><td>Calls non-mutating <code>POST /api/voice/parse</code>; database untouched</td></tr>
+          <tr><td><code>needs_clarification</code></td><td>Parser finds ambiguity ("15 returned", "kal", multi-batch "Got 1000")</td><td>Asks 1 concise question while preserving prior confirmed person/batch context</td></tr>
+          <tr><td><code>ready_for_read_back</code></td><td>All required slots valid and disambiguated</td><td>Displays You said, What we understood (Person, Batch, Rate, Unit, Resulting Balance)</td></tr>
+          <tr><td><code>awaiting_confirmation</code></td><td>Worker listens to Read Summary OR checks accessible review checkbox</td><td>Binds approval strictly to exact <code>draftSignature</code>; edits invalidate prior approval</td></tr>
+          <tr><td><code>confirmed → saving → saved</code></td><td>Explicit tap on Confirm &amp; Save (or explicit spoken confirmation)</td><td>Executes <code>BEGIN IMMEDIATE</code> SQLite write with unique <code>idempotency_key</code>; retains draft on error</td></tr>
+          <tr><td><code>cancelled / validation_failed / save_failed</code></td><td>Worker taps Cancel, validation fails, or network drops</td><td>Cancel saves 0 records; save failure retains draft &amp; idempotency key for safe retry</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 8 / 30</span><span>Zero Silent Writes · Full Correction &amp; Failure Recovery</span></div>
+  </section>
+
+  <!-- SLIDE 9 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>3. Product Flow · Narrow Clarification Engine</span></div>
+      <span class="pill">Never Guess Ambiguous Money, Units, Dates, or Batches</span>
+    </div>
+    <h2 class="slide-title">Deterministic Clarification Rules Handle Real-World Spoken Ambiguity One Question at a Time</h2>
+    <p class="subtitle">High confidence never overrides missing facts. Ambiguous utterances pause safely in <code>clarification.py</code> with one-tap choice buttons.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Ambiguous Worker Utterance</th><th>Ambiguity Risk If Guessed</th><th>KaamGawah Clarification Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>"I got 30,000 for 10 pairs"</strong></td><td>Unrealistic ₹3,000/pair cash payment vs. agreed batch terms vs. typo</td><td>Prompts: <em>"Did you receive ₹30,000 cash, agree to ₹30,000 total for 10 pairs, or mean something else?"</em></td></tr>
+          <tr><td><strong>"15 returned"</strong></td><td>Counted wrongly as permanently rejected vs. conditional rework</td><td>Prompts: <em>"Were the 15 returned to fix (rework), permanently rejected, or another meaning?"</em></td></tr>
+          <tr><td><strong>"Got 1000" (with 2+ open batches)</strong></td><td>Credits ₹1,000 to the wrong contractor (e.g., Ramesh vs. Beena)</td><td>Lists active contractor batches (<code>Stitching · Ramesh</code> vs <code>Beading · Beena</code>) even when a passive batch is selected</td></tr>
+          <tr><td><strong>"80 accepted" (without delivered split)</strong></td><td>Double-counts cumulative total as an extra +80 delta</td><td>Clarifies whether additional acceptance vs. correction/total and asks for total delivered count</td></tr>
+          <tr><td><strong>"kal dena hai" (date ambiguity)</strong></td><td>Hindi "kal" means both yesterday and tomorrow (-1 vs +1 day)</td><td>Offers exact IST calendar buttons for yesterday vs. tomorrow with explicit <code>YYYY-MM-DD</code> dates</td></tr>
+          <tr><td><strong>Mixed units or missing rate</strong></td><td>Assumes ×12 (dozen) or ×2 (pair vs. piece) silently; zeroing rate</td><td>Blocks silent unit conversion; asks explicit unit/count and missing agreed rate before review</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 9 / 30</span><span>Implemented in backend/app/services/clarification.py &amp; Verified in E2E</span></div>
+  </section>
+
+  <!-- SLIDE 10 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>3. Product Flow · Read-Back &amp; Self-Correction Safeguards</span></div>
+      <span class="pill pill--accepted">Spoken &amp; Screen Fact Alignment</span>
+    </div>
+    <h2 class="slide-title">Exact-Draft Confirmation, Self-Correction Replacement &amp; Honest Audio Boundaries</h2>
+    <p class="subtitle">Workers often correct themselves mid-sentence or cancel drafts. KaamGawah replaces quantities accurately and enforces fresh review after every change.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Read-Back Parity &amp; Draft Signature Binding</h3>
+        <ul class="clean">
+          <li><strong>Required Fact Display:</strong> Every pending confirmation renders <code>Person</code>, <code>Work batch</code>, <code>Rate</code>, <code>Unit</code>, operation quantities/rupees, and deterministic server-computed <code>Resulting balance</code>.</li>
+          <li><strong>Spoken + Visual Match:</strong> Spoken summary (<code>Read Summary</code>) and read-only balance answers (<code>Read Balance</code>) speak the exact same server-computed rupee values shown visually on screen.</li>
+          <li><strong>Uncertain Phrases Blocked:</strong> Ambiguous assent words like <code>"theek hai"</code> or <code>"maybe"</code> never confirm a draft; only explicit confirmation commits writes.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Self-Correction &amp; Edit Invalidation (F07 / F11)</h3>
+        <ul class="clean">
+          <li><strong>Mid-Sentence Replacement:</strong> Saying <code>"100 nahi, 120 jodi"</code> replaces <code>100</code> cleanly with <code>120</code> in the pending draft—never summing them to <code>220</code>.</li>
+          <li><strong>Draft Invalidation on Edit:</strong> Tapping <code>Edit / Correct</code> or modifying any numeric/text value after read-back wipes <code>readBackCompletedForSignature</code> and <code>accessibleReviewForSignature</code>, requiring a fresh review before Confirm unlocks.</li>
+          <li><strong>Zero-Cost Cancel:</strong> Cancelling a draft after clarification or read-back clears temporary state cleanly with zero database writes.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 10 / 30</span><span>Verified Across Spoken Self-Correction &amp; Cancellation Automated Suites</span></div>
+  </section>
+
+  <!-- SLIDE 11 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Architecture · Pure Domain Layer Separation</span></div>
+      <span class="pill">Zero LLM / UI / Database Coupling in Math</span>
+    </div>
+    <h2 class="slide-title">Deterministic Domain Engine (app/domain/) Strictly Isolated from LLMs, UI, and SQL</h2>
+    <p class="subtitle">Every money conversion, conservation rule, and balance reconciliation lives inside pure Python modules enforced by automated AST import tests.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Pure Domain Module Structure (backend/app/domain/)</h3>
+        <ul class="clean">
+          <li><strong><code>money.py</code>:</strong> Exact decimal string validation (<code><= 2</code> decimal places), integer paise conversion (<code>₹18.50 → 1850</code>), Indian rupee formatting, and hourly-rate <code>Decimal ROUND_HALF_UP</code> math. Rejects floats, NaN, and >2 decimals cleanly.</li>
+          <li><strong><code>events.py</code>:</strong> Formal event mode taxonomy separating initial assignment, progress deltas vs cumulative snapshots, classification snapshots, payment/refund deltas, expense deltas, work time, and notes.</li>
+          <li><strong><code>reconciliation.py</code>:</strong> Single source of truth computing per-order balances, 4-way piece counts, flags, workspace non-netting aggregates, and text receipts.</li>
+          <li><strong><code>errors.py</code>:</strong> Structured <code>DomainValidationError</code> codes (<code>OVERDUE</code>, <code>QUANTITY_CONSERVATION_ERROR</code>, <code>REFUND_EXCEEDS_RECEIVED</code>, etc.) ready for localized clarification.</li>
+        </ul>
+      </div>
+      <div class="card card--dark">
+        <h3>Non-Negotiable Separation Guarantees</h3>
+        <ul class="clean" style="color:#F5F7FB;">
+          <li><strong>AST Isolation Enforced:</strong> Automated test parses every file in <code>backend/app/domain/</code> AST and asserts zero imports of <code>fastapi</code>, <code>pydantic</code>, <code>sqlite3</code>, UI, or LLM SDKs.</li>
+          <li><strong>Untrusted Extraction Boundary:</strong> Voice parser (or any optional LLM extractor) only outputs candidate operations and <code>uncertain_fields</code>—it NEVER sums earnings, never writes SQL, and never marks records confirmed.</li>
+          <li><strong>Zero Client-Side Calculators:</strong> React displays strictly server-derived totals so voice, mobile UI, desktop UI, and receipt text never diverge by even 1 paisa.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 11 / 30</span><span>Verified by Pure Domain Unit Tests &amp; AST Isolation Checks</span></div>
+  </section>
+
+  <!-- SLIDE 12 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Financial Semantics · Exact Integer-Paise Formulas</span></div>
+      <span class="pill pill--accepted">Oracle-Verified Accounting Definitions</span>
+    </div>
+    <h2 class="slide-title">Strict Financial Separation: Earned Income, Cash Received, Outstanding &amp; Costs</h2>
+    <p class="subtitle">All currency calculations execute in 64-bit integer paise over effective (non-superseded) events inside deterministic domain code.</p>
+    <div class="body-flex">
+      <div class="grid-2">
+        <div class="formula-box">
+          Accepted Gross Income   = accepted_qty * agreed_rate_paise<br/>
+          Net Received Cash       = sum(payments) - sum(refunds)<br/>
+          Raw Batch Balance       = Accepted Gross - Net Received<br/><br/>
+          Outstanding Due         = max(Raw Balance, 0)<br/>
+          Advance / Credit        = max(-Raw Balance, 0)   [never netted across batches]<br/><br/>
+          Worker Expenses         = sum(effective expenses)<br/>
+          Net Earned              = Accepted Gross - Expenses   [allows valid negatives]<br/>
+          Net Cash                = Net Received - Expenses     [allows valid negatives]
         </div>
-        <p style="font-size:8.6pt; color:var(--primary-strong); font-weight:600;">
-          Sources: WIEGO (Home-Based Workers in India: <code>wiego.org</code>), Cividep India (Leather Footwear Research Findings &amp; May 2024 Field Diary: <code>cividep.org</code>).
+        <div class="card">
+          <h3>Semantic Safeguards Against Misreporting</h3>
+          <ul class="clean">
+            <li><strong>Conditional Totals Never Payable:</strong> <code>Order Potential Value</code>, <code>Rework Potential (₹270)</code>, and <code>Unaccounted Potential (₹90)</code> sit inside a dashed Conditional box and are never summed into <code>Accepted Earned</code> or <code>Outstanding</code>.</li>
+            <li><strong>Non-Netting Multi-Batch Aggregation:</strong> An advance/overpayment from Contractor B never cancels out unpaid money owed by Contractor A (<code>F08</code>).</li>
+            <li><strong>Valid Negative Nets Kept Visible:</strong> Logging ₹40 thread before work is accepted honestly reports <code>Net Earned: -₹40</code> (<code>F03</code>), never clamped silently to ₹0.</li>
+            <li><strong>Refund Caps &amp; Unknown Rates:</strong> Refunds exceeding gross received cash fail validation cleanly; missing rates stay unknown rather than becoming ₹0.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 12 / 30</span><span>Deterministic Integer-Paise Formulas Verified Against Canonical Oracle</span></div>
+  </section>
+
+  <!-- SLIDE 13 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Physical Quantity Integrity · Conservation &amp; Units</span></div>
+      <span class="pill">Delivered = Accepted + Rework + Rejected + Unaccounted</span>
+    </div>
+    <h2 class="slide-title">Physical Piece Conservation &amp; Explicit Unit Boundaries Prevent Double Counting</h2>
+    <p class="subtitle">KaamGawah models garments and pairs as physical items—distinguishing work completed at home from pieces inspected upon delivery.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Four-Way Handover Split &amp; Progress Rules</h3>
+        <ul class="clean">
+          <li><strong>Conservation Law:</strong> Every delivery classification requires <code>delivered_qty == accepted + rework + rejected + unaccounted</code> with non-negative integers (<code>0..1,000,000</code>).</li>
+          <li><strong>Auto-Remainder Flagging:</strong> If a worker reports 100 delivered, 80 accepted, and 15 rework, the domain engine deterministically flags <code>5</code> pieces as <code>Unaccounted</code> (<code>UNACCOUNTED_PIECES</code>) rather than dropping them.</li>
+          <li><strong>Over-Count Guard (<code>F12</code>):</strong> If <code>accepted + rework + rejected &gt; delivered</code>, confirmation blocks (<code>422</code>) and asks the worker to fix counts before saving.</li>
+          <li><strong>Delta vs. Cumulative Protection (<code>F04</code>):</strong> Distinguishes "35 today" (incremental delta) from "total 100 so far" (target minus prior progress), blocking impossible drops cleanly.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Explicit Units &amp; Safe Numeric Bounds</h3>
+        <ul class="clean">
+          <li><strong>Zero Silent Multipliers:</strong> Maps natural synonyms (<code>jodi</code> → <code>pair</code>, <code>nag</code> → <code>piece</code>, <code>darjan</code> → <code>dozen</code>, <code>bundle</code>) cleanly without ever guessing hidden <code>×2</code> or <code>×12</code> conversions across orders.</li>
+          <li><strong>Unit Mismatch Block:</strong> Submitting pieces against an order agreed in pairs triggers explicit clarification instead of corrupted division/multiplication.</li>
+          <li><strong>Hard Upper Bounds:</strong> Quantities bounded <code>[1, 1_000_000]</code>, unit rates <code>[1, 10_000_000]</code> paise (₹1 lakh/unit), and total batch potential <code><= 100_000_000</code> paise (₹10 lakh)—preventing noisy ASR hallucination blowups and JS integer loss.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 13 / 30</span><span>Physical Item Accounting Integrity Enforced in Domain &amp; SQLite Constraints</span></div>
+  </section>
+
+  <!-- SLIDE 14 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Temporal &amp; Calendar Integrity · IST &amp; Honest Metrics</span></div>
+      <span class="pill">UTC Storage + Asia/Kolkata Semantics</span>
+    </div>
+    <h2 class="slide-title">IST Calendar Accuracy, Injectable Clock &amp; Zero-Fabrication Overdue/Hourly Rules</h2>
+    <p class="subtitle">Designed so Docker containers running in UTC compute Indian dates, workdays, "kal" deadlines, and hourly averages accurately.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>IST Cutoff &amp; Period Flow</h3>
+        <ul class="clean">
+          <li>All system timestamps persist in ISO-8601 UTC (<code>Z</code>), while calendar dates and queries ("Today", "This Month", "Custom IST Range") project explicitly onto <code>Asia/Kolkata</code> (UTC+05:30).</li>
+          <li>Period flow aggregates accepted work, payments, and expenses by IST occurrence date while keeping cumulative <strong>Total Outstanding</strong> separately across all open batches.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Strict Neutral Overdue Rule (F09 / F10)</h3>
+        <ul class="clean">
+          <li>An order is flagged overdue <strong>if and only if</strong> <code>payment_due_date_ist IS NOT NULL</code> AND <code>today_ist &gt; payment_due_date_ist</code> AND <code>outstanding_paise &gt; 0</code>.</li>
+          <li>On the exact due date (<code>today == due_date</code>), it shows "Due today"—not overdue.</li>
+          <li>Blank/unspecified dates ("jab paise milenge") remain <code>NULL</code> and are <strong>never marked overdue</strong>.</li>
+        </ul>
+      </div>
+      <div class="card card--caution">
+        <h3>Honest Hourly Rate Omission (ADR-009)</h3>
+        <ul class="clean">
+          <li>Computes effective hourly income using exact <code>Decimal ROUND_HALF_UP</code> <strong>only</strong> when comparable working minutes are genuinely logged (<code>recorded_minutes &gt; 0</code>).</li>
+          <li>When hours are not logged, the UI explicitly displays <strong>"Working hours not recorded"</strong> across all locales—never printing a misleading <code>₹0/hr</code> figure.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 14 / 30</span><span>Tested Across 18:29 UTC vs 18:31 UTC Midnight IST Boundaries &amp; Injectable Clock</span></div>
+  </section>
+
+  <!-- SLIDE 15 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Ledger Durability · Concurrency, Idempotency &amp; Corrections</span></div>
+      <span class="pill pill--accepted">Append-Only Supersession History</span>
+    </div>
+    <h2 class="slide-title">SQLite Concurrency, Atomic Bundles, Idempotent Retries &amp; Traceable Corrections</h2>
+    <p class="subtitle">Protects low-connectivity workers from double-saves, stale multi-tab conflicts, lost ACKs, and silent financial history edits.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Write Safety &amp; Idempotency Order (ADR-006)</h3>
+        <ul class="clean">
+          <li><strong><code>BEGIN IMMEDIATE</code> Serialization:</strong> Every confirmation (<code>POST /api/events/confirm</code>) and correction (<code>POST /api/events/{id}/correct</code>) runs atomically inside one SQLite write lock.</li>
+          <li><strong>Idempotency Checked First:</strong> Stores <code>(workspace_id, operation_name, idempotency_key)</code> with SHA-256 <code>request_hash</code>. Exact retries return saved snapshots (<code>replayed=true</code>) safely even after <code>order.version</code> incremented (<code>409 IDEMPOTENCY_CONFLICT</code> on payload mismatch).</li>
+          <li><strong>Stale-Version Detection:</strong> If a batch changed concurrently after read-back, <code>409 STALE_VERSION</code> invalidates confirmation, refreshes server totals, and recalculates balances before review.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Equal-Payment Protection &amp; Correction History</h3>
+        <ul class="clean">
+          <li><strong>Legitimate Equal Payments Preserved (<code>F13</code>):</strong> Two separate ₹1,000 confirmations mint fresh <code>idempotency_key</code>s and save independently—issuing a non-blocking same-day duplicate warning instead of swallowing real cash.</li>
+          <li><strong>Atomic Bundles:</strong> Multi-action reports (progress + thread expense, or handover split + ₹1,000 payment) share one <code>bundle_id</code> and roll back cleanly if any piece invariant fails.</li>
+          <li><strong>Supersession Over Silenced Overwrites (<code>F11</code>):</strong> Editing a confirmed entry marks the original <code>status='superseded'</code> and inserts an effective replacement linked via <code>supersedes_event_id</code>, visible in history while counted once.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 15 / 30</span><span>Verified by Double-Tap, Transient Failure Retry, Rollback &amp; Stale-Draft Suites</span></div>
+  </section>
+
+  <!-- SLIDE 16 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Voice Architecture · Adapter Hardening &amp; Echo Guard</span></div>
+      <span class="pill">Hands-Free Safety &amp; Honest Failure Handling</span>
+    </div>
+    <h2 class="slide-title">Modular Browser Speech Adapters with Acoustic Echo Guard &amp; Stale Callback Protection</h2>
+    <p class="subtitle">Voice recognition and synthesis sit cleanly behind modular TypeScript interfaces (<code>speechAdapter.ts</code>), preventing mic self-echo and stalled listening states.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Echo Cancellation &amp; Session Guard</h3>
+        <ul class="clean">
+          <li><strong>TTS Echo Guard:</strong> Before playing any read-back (<code>speakLocalizedText</code>), <code>pauseMicForSpeechOutput()</code> cancels active microphone capture and sets <code>isSpeechSynthesisActive()</code>, ensuring spoken balances never re-enter <code>SpeechRecognition</code> as phantom commands.</li>
+          <li><strong>Interim Flush on Stop:</strong> Tapping <code>Stop Listening</code> keeps listeners active long enough to flush captured interim phrases (<code>650ms</code> fallback timer), preventing silent drop of completed speech.</li>
+          <li><strong>Stale Token Rejection:</strong> Monotonic session IDs drop delayed callbacks after user cancellation cleanly.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Honest Error Recovery &amp; 2-Failure Escalation</h3>
+        <ul class="clean">
+          <li><strong>Explicit Error Classification:</strong> Distinguishes <code>not-allowed</code> (mic permission refused), <code>audio-capture</code> (hardware missing), <code>no-speech</code> (silence), <code>language-not-supported</code>, <code>network</code> (discloses browser speech connectivity requirement honestly), and <code>aborted</code> (interruptions).</li>
+          <li><strong>Two-Failure Touch Escalation (<code>F06</code>):</strong> After two consecutive voice errors, a calm fallback card surfaces direct touch-form buttons without erasing partial context.</li>
+          <li><strong>Accessible Live States:</strong> Publishes <code>role="status"</code> and <code>role="alert"</code> updates across ready, listening, processing, clarifying, reviewing, saving, saved, and failure stages.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 16 / 30</span><span>Verified via Phase 4 Voice E2E Adapter Suite [MOCKED_BROWSER_SPEECH_API]</span></div>
+  </section>
+
+  <!-- SLIDE 17 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>4. Localization Matrix · Six Languages Reported Separately</span></div>
+      <span class="pill">Bundled Offline Fonts · Transparent Layer Status</span>
+    </div>
+    <h2 class="slide-title">Multi-Script Indian Language Support with Honest Layer-by-Layer Coverage Reporting</h2>
+    <p class="subtitle">We separate UI dictionaries, deterministic backend parsers, browser STT, and OS TTS strictly so no language capability is exaggerated.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Locale Code</th><th>UI &amp; Dictionary Coverage</th><th>Deterministic Server Parser Coverage</th><th>Browser STT / TTS Reality</th><th>Native Review Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>en-IN</code> (English)</td><td>Complete (all screens, errors, receipts)</td><td>Full intents, batches, amounts, units, dates, balance/summary queries</td><td>Chromium SpeechRecognition + OS voice</td><td>Baseline verified</td></tr>
+          <tr><td><code>hi-IN</code> (Hindi / Hinglish)</td><td>Complete (Devanagari + Hinglish labels)</td><td>Devanagari digits + script + Hinglish vocabulary, corrections (<code>nahi</code>), <code>kal</code> dates</td><td>Chromium SpeechRecognition + OS voice (honest fallback when absent)</td><td>Automated tests pass; speaker review pending</td></tr>
+          <tr><td><code>ta-IN</code> (Tamil / Tanglish)</td><td>Complete UI, buckets, alerts, receipts</td><td>Tamil digits, words, Tanglish domain terms &amp; navigation</td><td>Runtime capability probe; honest notice when OS voice unavailable</td><td>Provisional; speaker review pending</td></tr>
+          <tr><td><code>kn-IN</code> (Kannada / Kanglish)</td><td>Complete UI, localized work buckets</td><td>Kannada numerals, vocabulary (<code>jote</code>, <code>roopayi</code>, <code>holige</code>, <code>kharchu</code>, <code>daara</code>)</td><td>Runtime capability probe; UI/text parity guaranteed</td><td>Provisional; speaker review pending</td></tr>
+          <tr><td><code>te-IN</code> / <code>ml-IN</code></td><td>Complete UI &amp; localized work/earnings labels</td><td>Numeric recognition (<code>0..1000</code>), tab/language switching, chip inputs (full script verbs partial)</td><td>Runtime capability probe + touch/text parity</td><td>Early dictionary; speaker review pending</td></tr>
+          <tr><td><code>mr-IN</code> (Marathi)</td><td>Deferred — not listed active in switcher</td><td>Deferred cleanly</td><td>Not enabled</td><td>Explicitly disclosed out of scope</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 17 / 30</span><span>Offline @fontsource Noto Sans Families Bundled for Devanagari, Tamil, Kannada, Telugu &amp; Malayalam</span></div>
+  </section>
+
+  <!-- SLIDE 18 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. What It Depends On · Single-Container Runtime Stack</span></div>
+      <span class="pill pill--accepted">One-Command Keyless Docker Boot</span>
+    </div>
+    <h2 class="slide-title">What It Depends On: Lightweight Single-Container Stack with Zero External Infrastructure</h2>
+    <p class="subtitle">Designed specifically to cold-start reliably on unfamiliar developer or community hardware via one Compose command and a single origin port.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Runtime Dependencies</h3>
+        <ul class="clean">
+          <li><strong>Backend API &amp; SSR Origin:</strong> Python <code>3.13-slim</code>, FastAPI (<code>0.141.1</code>), Uvicorn (<code>0.52.4</code>), Pydantic v2 (<code>2.13.5</code>) serving both <code>/api/*</code> JSON routes and static SPA files from one origin (zero CORS hassle).</li>
+          <li><strong>Embedded Database:</strong> Local SQLite with Write-Ahead Logging (<code>PRAGMA journal_mode = WAL</code>, <code>foreign_keys = ON</code>) stored at <code>/data/kaamgawah.db</code> mounted on a persistent Docker named volume (<code>kaamgawah_data</code>).</li>
+          <li><strong>Frontend Build Stage:</strong> Node 24 compiles React <code>19.3.1</code> + TypeScript + Vite <code>8.4.0</code> into static assets including offline <code>@fontsource</code> fonts (zero Google Fonts CDN calls at runtime).</li>
+          <li><strong>Container Security:</strong> Multi-stage <code>Dockerfile</code> running cleanly under non-root <code>appuser</code>, exposed via <code>3000:8000</code> inside root <code>docker-compose.yml</code>.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Operational Simplifications (What We Avoid)</h3>
+        <ul class="clean">
+          <li><strong>No External Database Servers:</strong> No Postgres, MongoDB, Redis, message queues, or managed auth providers required for startup or persistence.</li>
+          <li><strong>No On-Container ML Model Downloads:</strong> Avoids multi-GB Whisper/ASR checkpoints inside the Docker image that stall low-bandwidth installations.</li>
+          <li><strong>No Separate Proxy Container:</strong> Strict route isolation returns structured JSON <code>404 API_ROUTE_NOT_FOUND</code> for unknown <code>/api/*</code> calls while serving SPA navigation cleanly across refresh.</li>
+          <li><strong>Non-Destructive Startup Migrations:</strong> Numbered forward-only SQL migrations (<code>001_initial_schema.sql</code>, <code>002_worker_profiles.sql</code>) run atomically inside <code>BEGIN IMMEDIATE</code> without ever wiping worker records.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 18 / 30</span><span>Single Origin Port 3000:8000 · Zero External DB or Auth Dependencies</span></div>
+  </section>
+
+  <!-- SLIDE 19 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. What It Depends On · Speech, Browser &amp; Network Reality</span></div>
+      <span class="pill">Honest Hardware &amp; Browser Constraints</span>
+    </div>
+    <h2 class="slide-title">Speech &amp; Device Dependencies: Browser Web Speech Constraints vs. Local Fallbacks</h2>
+    <p class="subtitle">We explicitly disclose every external browser/OS dependency required by live voice capture and speech playback—never pretending browser ASR works offline.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Capability</th><th>Exact External / Platform Dependency</th><th>What Happens When Unavailable</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Live Dictation (Browser STT)</strong></td><td>Browser Web Speech API (<code>SpeechRecognition</code> / <code>webkitSpeechRecognition</code>), Chromium/Edge browser, active mic permission, <code>localhost</code> or HTTPS secure context, and browser vendor cloud connectivity</td><td>App detects capability honestly via <code>probeVoiceCapabilities</code>, disables or surfaces clear message (<code>micNetworkError</code> / <code>micUnsupportedBrowser</code>), and funnels straight to manual text + large touch controls</td></tr>
+          <tr><td><strong>Spoken Read-Back (Browser TTS)</strong></td><td>Browser <code>window.speechSynthesis</code> and OS-installed language voices (<code>en-IN</code>, <code>hi-IN</code>, <code>ta-IN</code>, etc.)</td><td>Read button disables cleanly and reveals <code>ttsVoiceMissingNote</code>, requiring explicit accessible visual review checkbox before save</td></tr>
+          <tr><td><strong>Offline Consented Audio Clip</strong></td><td>Browser <code>MediaRecorder</code> API + IndexedDB local storage (7-day expiry, 60s / 5 MiB size limit)</td><td>Explicit opt-in consent box before saving raw blobs; tagged <code>Pending input — NOT saved earnings</code>. Replayable offline cleanly</td></tr>
+          <tr><td><strong>Core Passbook Ledger</strong></td><td>Local browser + single FastAPI container + SQLite disk volume only (<code>0</code> external internet dependencies)</td><td>All work batch creation, 4-way splits, expenses, payments, balance views, corrections, and receipt <code>.txt</code> exports work 100% locally offline</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 19 / 30</span><span>Transparent Hardware &amp; Network Boundaries Documented in docs/voice-capabilities.md</span></div>
+  </section>
+
+  <!-- SLIDE 20 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. What It Depends On · Keyless Startup &amp; Optional Cloud Mode</span></div>
+      <span class="pill pill--accepted">Zero Secrets Required (SPEECH_PROVIDER=browser)</span>
+    </div>
+    <h2 class="slide-title">Keyless Cold-Start Architecture &amp; Graceful Handling of Unconfigured Optional APIs</h2>
+    <p class="subtitle">The root environment works out-of-the-box without <code>.env</code> files, cloud credentials, or AI service logins while leaving clean extension hooks for future upgrades.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Keyless Runtime Guarantees</h3>
+        <ul class="clean">
+          <li><strong>No Secret Boot Blocking:</strong> <code>docker-compose.yml</code> does not require <code>env_file: .env</code>; <code>.env.example</code> provides safe placeholder variable names only (<code>SPEECH_PROVIDER=browser</code>, <code>OPTIONAL_SPEECH_API_KEY=</code>, <code>OPTIONAL_LLM_API_KEY=</code>).</li>
+          <li><strong>Zero Startup Network Calls:</strong> FastAPI health (<code>/api/health</code>) and capability discovery (<code>/api/capabilities</code>) complete in milliseconds against local SQLite without calling external OpenAI, Whisper, or Google APIs.</li>
+          <li><strong>Lazy Key Evaluation:</strong> Optional keys are never bundled into client JavaScript; server upload route <code>/api/voice/transcribe</code> returns explicit JSON <code>503 PROVIDER_UNAVAILABLE</code> ("Voice provider key not set") when keyless.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>PWA App-Shell &amp; Offline Recovery Model</h3>
+        <ul class="clean">
+          <li><strong>Minimal Safe Service Worker (<code>sw.js</code>):</strong> Caches static UI shell assets (<code>/</code>, <code>/assets/*</code>, offline fonts) so screens render cleanly when cellular signal drops, while explicitly skipping <code>/api/*</code> calls so stale cached API responses never mislead the worker about balances.</li>
+          <li><strong>Pending Queue Honesty:</strong> Saved offline audio clips stay strictly isolated from confirmed earnings (<code>Pending Audio Input Queue</code>) with built-in replay, Share/Copy/Download <code>.txt</code> fallback, and one-tap deletion.</li>
+          <li><strong>Offline Text &amp; Touch Fallback:</strong> Deterministic parser and full batch forms execute without paid AI inference.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 20 / 30</span><span>Clean-Clone Cold Start Verified Without .env or API Secrets</span></div>
+  </section>
+
+  <!-- SLIDE 21 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. What It Depends On · Transparent Cost &amp; Scaling Model</span></div>
+      <span class="pill">No Fabricated Vendor Pricing — Clear Formula Only</span>
+    </div>
+    <h2 class="slide-title">Assumptions-Based Cost Model &amp; Instant Cost-Spike Circuit Breaker</h2>
+    <p class="subtitle">Because vendor speech/LLM API rates depend on optional provider choice, costs are modeled as an explicit equation—with ₹0 external API spend in default mode.</p>
+    <div class="body-flex">
+      <div class="formula-box">
+        Monthly Operating Cost = (M_in × R_stt) + (N_parse × C_llm) + C_tts + C_host<br/><br/>
+        • M_in    = Monthly spoken audio minutes uploaded to a paid server STT endpoint (0 in default browser mode)<br/>
+        • R_stt   = Optional STT tariff per audio minute (verified against live vendor pricing only when configured)<br/>
+        • N_parse = Monthly utterances routed to an optional LLM extractor (0 when deterministic rule parser suffices)<br/>
+        • C_llm   = Cost per structured extraction prompt · C_tts = Server TTS cost (₹0 with OS SpeechSynthesis)<br/>
+        • C_host  = Single small VPS / community server host cost (SQLite container has minimal RAM/CPU footprint)
+      </div>
+      <div class="grid-2">
+        <div class="card card--blue">
+          <h3>Illustrative Workload Sizing Assumption (Not Observed Telemetry)</h3>
+          <p>Using the project handoff's illustrative assumption for a 100-worker pilot cluster: <strong>100 workers × 4 updates/day × 10 seconds/utterance × 26 workdays/month ≈ 1,733 audio input minutes/month</strong> (before noisy retries or conversational repetitions).</p>
+          <p style="font-size:9pt; color:var(--caution-ink); font-weight:700;">Explicit Disclosure: 1,733 input minutes/month is an illustrative sizing assumption for planning capacity—NOT measured field telemetry.</p>
+        </div>
+        <div class="card">
+          <h3>Built-In Cost &amp; Outage Circuit Breaker</h3>
+          <ul class="clean">
+            <li><strong>Default Keyless Cost = ₹0 API Spend:</strong> With <code>SPEECH_PROVIDER=browser</code>, <code>R_stt = ₹0</code>, <code>C_llm = ₹0</code>, and <code>C_tts = ₹0</code>.</li>
+            <li><strong>Instant Fallback Switch:</strong> If any future optional cloud STT/LLM quota exhausts or prices spike, switching <code>SPEECH_PROVIDER</code> back to <code>browser</code> immediately degrades gracefully to free browser voice + deterministic parsing without downtime.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 21 / 30</span><span>Transparent Unit Economics · Zero Secret Cloud Lock-In</span></div>
+  </section>
+
+  <!-- SLIDE 22 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. Product Polish · Cobalt &amp; Porcelain Accessible UI</span></div>
+      <span class="pill pill--accepted">Low-Cognitive-Load Worker Interface</span>
+    </div>
+    <h2 class="slide-title">UI Craft Tailored for Busy Hands, Limited Reading Confidence &amp; Small Budget Phones</h2>
+    <p class="subtitle">Designed around four clear tasks—Speak, Work Passbook, Earnings, and Settings—avoiding dense tables, redundant badges, and duplicate controls.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Visual &amp; Interaction Hierarchy (Phase 5 UI Refinement)</h3>
+        <ul class="clean">
+          <li><strong>Speak Home Priority:</strong> Displays one focal Tap-to-Speak CTA, one compact active-batch balance summary card, clear quick shortcuts, and collapsible sample test phrases cleanly tucked away.</li>
+          <li><strong>Clear Metric Separation:</strong> Explicitly labels <strong>Accepted Earned</strong> (<em>"From accepted pieces only"</em>), <strong>Received</strong> (<em>"Already paid to you"</em>), and visually emphasizes <strong>Outstanding</strong> (<em>"Contractor still owes you"</em>).</li>
+          <li><strong>Clean Rework &amp; Missing Explanations:</strong> Concise helper captions explain rework and unaccounted pieces in everyday language across all 6 scripts without nested pill clutter.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Accessibility &amp; Mobile Reflow Standards Verified</h3>
+        <ul class="clean">
+          <li><strong>Viewport &amp; Zoom Safety:</strong> Tested across <code>320px</code>, <code>360px</code> (<code>200%</code> text scaling), and <code>1280px</code> desktop across all 6 Indian scripts (<code>en-IN</code>, <code>hi-IN</code>, <code>ta-IN</code>, <code>kn-IN</code>, <code>te-IN</code>, <code>ml-IN</code>) with zero horizontal overflow or button text clipping.</li>
+          <li><strong>Strong Keyboard Focus &amp; Reduced Motion:</strong> Enhanced <code>outline: 3px</code> <code>focus-visible</code> halo across buttons, links, disclosure tabs, and checkboxes; suppresses pulse animation and active scaling when <code>prefers-reduced-motion: reduce</code> is active.</li>
+          <li><strong>Clear Empty, Loading &amp; Error States:</strong> Calm error alerts with working <code>Retry</code> controls never render false ₹0 states during outages.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 22 / 30</span><span>Verified via Playwright 6-Locale x Mobile/Desktop Accessibility &amp; Reflow Audit</span></div>
+  </section>
+
+  <!-- SLIDE 23 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>5. Safety &amp; Governance · Privacy, Data Ownership &amp; Trust</span></div>
+      <span class="pill">Shared-Phone Safety &amp; Explicit Deletion</span>
+    </div>
+    <h2 class="slide-title">Built-In Privacy, Zero Telemetry &amp; Worker-Controlled Deletion Protects Shared-Phone Users</h2>
+    <p class="subtitle">Informal homeworkers share devices and face economic power imbalances—making silent audio privacy and transparent records essential security requirements.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Household Shared-Phone Protection</h3>
+        <ul class="clean">
+          <li><strong>Zero Financial Autoplay:</strong> Opening Speak, Work, or Earnings never speaks private rupee balances automatically (<code>noAutoplayNotice</code>). Audio plays only upon explicit tap.</li>
+          <li><strong>Optional 4-Digit PIN &amp; Switch Profile:</strong> Supports fast profile switching or PIN-protected entry plus an always-visible <code>Log Out</code> button.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Explicit Consent &amp; Scoped Deletion</h3>
+        <ul class="clean">
+          <li><strong>Opt-In Audio &amp; Transcript Storage:</strong> Raw transcripts stay <code>NULL</code> unless opted in; raw local audio clips require explicit consent (<code>7-day</code> retention limit).</li>
+          <li><strong>Full Worker Deletion Rights:</strong> Workers can delete single events, whole batches (<code>DELETE /api/orders/{id}</code>), pending clips, or clear all local/profile workspace data cleanly.</li>
+        </ul>
+      </div>
+      <div class="card card--caution">
+        <h3>Anti-Overclaiming Receipt Policy</h3>
+        <ul class="clean">
+          <li>Exported receipts display <strong>"Worker-reported personal record only — not contractor-verified or legal proof"</strong>.</li>
+          <li>Thread/material expenses remain excluded (<code>off by default</code>) on shared contractor receipts unless explicitly enabled by the worker.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 23 / 30</span><span>No Analytics Telemetry · No Secret External Transmission · Local SQLite Isolation</span></div>
+  </section>
+
+  <!-- SLIDE 24 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>6. Launch Plan · Stages 0 &amp; 1 (Pre-Pilot &amp; Cluster Validation)</span></div>
+      <span class="pill pill--caution">Consent-First Rollout · Strictly Proposed Targets</span>
+    </div>
+    <h2 class="slide-title">Launch Plan (Stages 0–1): Co-Design Safety Gates Before Reaching 100 Workers</h2>
+    <p class="subtitle">Every rollout step prioritizes worker consent, linguistic validation, and zero harm over premature growth metrics.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Stage 0 · Qualitative Pre-Pilot Discovery (5–10 Workers)</h3>
+        <ul class="clean">
+          <li><strong>Goal:</strong> Validate real speech phrasing, background sewing-machine acoustic behavior, shared-phone privacy, and contractor friction risks in quiet and noisy home settings before broader deployment.</li>
+          <li><strong>Consent &amp; Safeguards:</strong> Conduct only with informed verbal/written consent through trusted community contacts; pay fair compensation for participants' time; discard test recordings on request.</li>
+          <li><strong>Exit Gate to Stage 1:</strong> Confirm native-speaker review of Hindi (<code>hi-IN</code>), Tamil (<code>ta-IN</code>), and Kannada (<code>kn-IN</code>) wording, plus TalkBack Android accessibility sign-off and completion of paused batch-closure UI cleanup.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Stage 1 · Closed Cluster Pilot Target (100 Workers, 3 Months)</h3>
+        <ul class="clean">
+          <li><strong>Target Cluster:</strong> One dense piece-rate cluster (modeled on the Ambur footwear/stitching context or an equivalent garment cluster with existing collective support).</li>
+          <li><strong>Onboarding Channel:</strong> Facilitated opt-in through self-help groups (SHGs), trade collectives, or local NGOs—never through employer mandates.</li>
+          <li><strong>Support Loop:</strong> Provide a lightweight facilitator playbook for initial mic permission setup and collect error logs / confusion reports ethically without accessing private wage figures unasked.</li>
+          <li><strong>Honesty Note:</strong> Zero partnerships, MOUs, or onboarded workers exist yet—Stage 0 and Stage 1 are planned launch phases.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 24 / 30</span><span>Launch Plan Gates: 5–10 Worker Discovery → 100 Worker 3-Month Pilot</span></div>
+  </section>
+
+  <!-- SLIDE 25 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>6. Launch Plan · Stage 2 Scale, Distribution &amp; Sustainability</span></div>
+      <span class="pill pill--caution">Gated Expansion · Zero Worker Paywall</span>
+    </div>
+    <h2 class="slide-title">Launch Plan (Stage 2): Multi-Cluster Expansion &amp; Ethical Sustainability Hypothesis</h2>
+    <p class="subtitle">Broader geographic and language scaling opens only after Stage 1 empirically proves usability, ledger clarity, and absence of social harm.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Stage 2 · Multi-Cluster Scaling Target (10,000 Workers)</h3>
+        <ul class="clean">
+          <li><strong>Strict Entry Condition:</strong> Do not expand to new clusters unless Stage 1 clears all evaluation thresholds (<code>>= 80%</code> unassisted entry, <code>>= 95%</code> accuracy, zero safety incidents).</li>
+          <li><strong>Language &amp; Feature Expansion Sequence:</strong> Promote regional verb parsers (<code>te-IN</code> Telugu, <code>ml-IN</code> Malayalam, <code>mr-IN</code> Marathi) alongside native speaker validation and full multi-round rework acceptance + closure workflows.</li>
+          <li><strong>Low-Cost Cloud Option (If Needed):</strong> Keep keyless browser voice as the free default; layer optional self-hosted or collective-funded server STT only where target workers' low-end handsets lack reliable browser speech support.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Distribution Strategy &amp; Financial Sustainability</h3>
+        <ul class="clean">
+          <li><strong>Trusted Community Channels:</strong> Partner with women's SHGs, pieceworker cooperatives, craft guilds, and labor-rights clinics rather than paid consumer ad spend.</li>
+          <li><strong>Free for Workers Permanently:</strong> Workers never pay subscription fees, transaction cuts, or micro-fees to log their own earnings.</li>
+          <li><strong>Zero Data Monetization:</strong> Never sell worker earnings histories, lead-gen credit scores, or employer analytics.</li>
+          <li><strong>Sustainability Hypothesis:</strong> Explore B2NGO / worker-collective tooling support grants or ethical supply-chain CSR sponsorships covering minimal VPS/API overhead (<code>PENDING</code> real outreach).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 25 / 30</span><span>Launch Plan Stage 2 Gated on Field Validation · Ethical Worker-First Model</span></div>
+  </section>
+
+  <!-- SLIDE 26 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>6. Launch Plan · Evaluation Hypotheses &amp; Success Metrics</span></div>
+      <span class="pill pill--caution">Proposed Pilot KPI Targets — Not Claimed Outcomes</span>
+    </div>
+    <h2 class="slide-title">Pilot Evaluation Framework: Pre-Registered Targets &amp; Anti-Bias Measurement Rules</h2>
+    <p class="subtitle">Every metric tracks honest numerator/denominator (<code>x/n</code>) completion, retaining failed retries rather than cherry-picking clean demo runs.</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Evaluation Dimension</th><th>Proposed Target Goal</th><th>Exact Operational Measurement &amp; Honesty Guardrail</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Unassisted Entry Completion</strong></td><td><strong>&gt;= 80%</strong></td><td>Share of consenting pilot participants completing new batch + delivery split + payment update without facilitator intervention</td></tr>
+          <tr><td><strong>Median Routine Entry Duration</strong></td><td><strong>&lt; 20 seconds</strong></td><td>Time from tapping Speak/Edit to confirmed ledger commit across routine updates (retaining retries and corrections)</td></tr>
+          <tr><td><strong>Confirmed Ledger Accuracy</strong></td><td><strong>&gt;= 95%</strong></td><td>Exact match of saved pieces, unit, rate, and integer paise against test vignette ground truth (reported with <code>x/n</code> counts)</td></tr>
+          <tr><td><strong>Time-to-Reconcile Reduction</strong></td><td><strong>50% reduction</strong></td><td>Comparison of paper chit / mental calculation duration vs. passbook lookup &amp; split workflows on matched multi-batch logs</td></tr>
+          <tr><td><strong>Unresolved Balance Discrepancies</strong></td><td><strong>30% reduction</strong></td><td>Reduction in unexplained missing pieces or disputed balances per closed batch (adjusted carefully for baseline reporting rise)</td></tr>
+        </tbody>
+      </table>
+      <div class="card card--caution">
+        <h3>Integrity Boundary on Targets vs. Reality</h3>
+        <p><strong>None of the targets above are achieved field metrics today.</strong> No live worker pilot has started; our current evidence comprises deterministic backend/API verification, mocked browser speech E2E tests, UI reflow audits, and clean-clone Docker runtime checks.</p>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 26 / 30</span><span>Measurement Plan Grounded in Honest Numerator/Denominator Reporting</span></div>
+  </section>
+
+  <!-- SLIDE 27 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>7. Verification &amp; QA · Automated Test Suite Coverage</span></div>
+      <span class="pill pill--accepted">Phase 5 Milestone Verified (79 pytest + 8 Playwright)</span>
+    </div>
+    <h2 class="slide-title">Comprehensive Automated Testing Across Domain Oracle, API Transactions &amp; Live Browser</h2>
+    <p class="subtitle">Reproducible test suites verify every financial invariant, ambiguity prompt, atomic rollback, retry key, and responsive viewport.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Backend Domain, Parser &amp; API Suite (79 Passed)</h3>
+        <ul class="clean">
+          <li><strong>Pure Domain Oracle &amp; Edge Cases (<code>F01–F18</code>):</strong> Canonical ₹440 walkthrough, <code>-₹40</code> pre-delivery net, <code>F08</code> non-netting advance/credit, refund bounds, unit mismatch blocking, delta vs. cumulative progress, AST import isolation.</li>
+          <li><strong>Clarification &amp; Integration Tests:</strong> Tests "30,000 for 10 pairs", "15 returned", "kal" IST ambiguity, multi-batch "Got 1000", atomic "80 accepted, 15 rework, 5 unaccounted, got 1000", <code>409 STALE_VERSION</code>, idempotency replay, and <code>503</code> keyless upload handling.</li>
+          <li><strong>Multilingual Parser Suite:</strong> Validates English, Hindi Devanagari/Hinglish, Tamil/Tanglish, Kannada/Kanglish terms, self-correction ("100 nahi, 120"), and safe read-only queries.</li>
+        </ul>
+      </div>
+      <div class="card card--blue">
+        <h3>Playwright Headless Chromium E2E Suites (8 Passed at Phase 5)</h3>
+        <ul class="clean">
+          <li><strong><code>smoke_e2e.py</code> &amp; <code>phase3_ui_e2e.py</code>:</strong> Complete live registration, touch creation, bundles, 80/15/0/5 split, ₹1,000 payment, receipt default expense exclusion, <code>₹440</code> verification, and transient failure retry key match.</li>
+          <li><strong><code>phase2_clarification_e2e.py</code> &amp; <code>phase3_integration_e2e.py</code>:</strong> Clarification buttons, read-back blocking unreviewed confirms, <code>409 STALE_VERSION</code> auto-recalc, and persistence across page reloads.</li>
+          <li><strong><code>phase4_voice_e2e.py</code> &amp; <code>phase5_resilience_e2e.py</code>:</strong> Mocked speech/media capture, echo drop during TTS, interim stop flush, offline IndexedDB queue isolation, and <code>320px</code>/Tamil/<code>200%</code>-zoom reflow audit (<code>phase5_ui_polish_e2e.py</code> + <code>phase6_qa_e2e.py</code>).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 27 / 30</span><span>Phase 5 Verified Milestone · Mocked Speech/Media Scopes Clearly Disclosed</span></div>
+  </section>
+
+  <!-- SLIDE 28 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>7. Verification &amp; QA · Keyless Docker Cold-Start &amp; Persistence</span></div>
+      <span class="pill">Reproducible Single-Container Deployment</span>
+    </div>
+    <h2 class="slide-title">Clean-Clone Keyless Docker Verification &amp; Restart Volume Persistence (F16)</h2>
+    <p class="subtitle">Rehearsed inside a clean disposable clone without <code>.env</code> files or host secrets—confirming container isolation and durable SQLite WAL storage.</p>
+    <div class="grid-2">
+      <div class="card card--blue">
+        <h3>Verified Clean-Clone Docker Checks (M6 / M8)</h3>
+        <ul class="clean">
+          <li><strong>Zero-Secret Cold Boot:</strong> Root <code>docker compose up --build -d</code> launched cleanly with zero <code>.env</code> file and zero <code>OPENAI_*</code> / <code>WISPR_*</code> / speech credentials.</li>
+          <li><strong>Readiness &amp; Origin Routing:</strong> Verified <code>http://localhost:3000/api/health</code> (<code>database: "ready"</code>), <code>/api/capabilities</code> (<code>keyless_mode: true</code>), strict <code>/api/missing</code> JSON <code>404</code> isolation, and SPA deep-route serving (<code>/work</code>, <code>/earnings</code>, <code>/settings</code>).</li>
+          <li><strong>Non-Root Container Process:</strong> Confirmed container execution under non-root <code>appuser</code> writing safely to <code>/data/kaamgawah.db</code> on <code>kaamgawah_data</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Restart &amp; Recreation Durability (F16) + Current Build Caution</h3>
+        <ul class="clean">
+          <li><strong>SQLite Persistence Across Restarts:</strong> Committed orders, splits, payments, and thread expenses survived both <code>docker compose restart</code> and full container <code>down</code> / <code>up</code> cycles without data loss or reset overwrite.</li>
+          <li><strong>Current Git HEAD Build Note:</strong> Because Phase 6 batch-closure edits were paused mid-way prior to export (<code>003_phase6_followup_and_closure.sql</code> additive migration + partial <code>schemas_ledger.py</code> + <code>WorkPassbookScreen.tsx</code> JSX splice error), <code>WorkPassbookScreen.tsx</code> needs cleanup before running a fresh <code>docker compose up --build</code> from latest <code>main</code> (while local pre-built <code>frontend/dist</code> + Uvicorn runs cleanly right now).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 28 / 30</span><span>Docker Architecture Verified at M6/M8 · Exact HEAD Status Disclosed Honestly</span></div>
+  </section>
+
+  <!-- SLIDE 29 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>8. Risks &amp; Mitigations · Socio-Technical Safeguards</span></div>
+      <span class="pill">Safety-First Engineering Controls</span>
+    </div>
+    <h2 class="slide-title">Operational, Acoustic &amp; Social Risks Addressed by Built-In Product Guards</h2>
+    <p class="subtitle">Addressing both engineering edge cases (noisy mics, dropped signal, double taps) and human vulnerabilities (shared phones, contractor disputes).</p>
+    <div class="body-flex">
+      <table class="table-clean">
+        <thead>
+          <tr><th>Risk Category</th><th>Real-World Failure Hazard</th><th>Built-In KaamGawah Mitigation</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Acoustic Noise &amp; Mic Refusal</strong></td><td>Sewing machines, kitchen clatter, or blocked browser permissions cause misheard digits (<code>100</code> vs <code>1000</code>) or stuck listening</td><td>Explicit bounds validation, non-mutating read-back confirmation, mic constraint hints, honest permission guidance, and automatic 2-failure switch to large touch forms</td></tr>
+          <tr><td><strong>LLM Arithmetic Hallucination</strong></td><td>Language model invents totals, turns <code>15 rework</code> into paid money, or alters historical ₹ amounts</td><td>Strict domain boundary: parsers never compute totals or confirm saves; deterministic Python integer-paise domain code owns all ledger math</td></tr>
+          <tr><td><strong>Lost Connectivity Mid-Confirm</strong></td><td>Slow mobile data drops HTTP response after server saved payment, tempting double submission</td><td>Deterministic <code>idempotency_key</code> + <code>request_hash</code> returns saved snapshot without duplicating payment; failed saves retain draft inputs for safe retry</td></tr>
+          <tr><td><strong>Household Privacy &amp; Friction</strong></td><td>Family members overhear earnings or shared phone unlocks open ledger</td><td>Zero financial autoplay on load; manual <code>Read Balance</code> tap required; optional 4-digit PIN &amp; fast Log Out; one-tap batch/workspace deletion</td></tr>
+          <tr><td><strong>Contractor Dispute / Retaliation</strong></td><td>Contractor objects to worker presenting app screenshot as legal proof or seeing personal material costs</td><td>Explicit "Worker-reported personal record only" disclaimer; personal thread expenses excluded unchecked by default; non-accusatory phrasing</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 29 / 30</span><span>Technical Resilience + Social Harm Prevention Designed Together</span></div>
+  </section>
+
+  <!-- SLIDE 30 -->
+  <section class="slide">
+    <div class="slide-top">
+      <div class="brand-tag"><span class="brand-badge">KG</span><span>8. Honest Limits, NOT RUN Gates &amp; Next Immediate Steps</span></div>
+      <span class="pill pill--caution">Zero Exaggeration · Clear Remaining Checklist</span>
+    </div>
+    <h2 class="slide-title">Explicit Prototype Limits, Unrun Validations (NOT RUN) &amp; Path to Deployment</h2>
+    <p class="subtitle">KaamGawah delivers a working, deterministic passbook foundation while transparently documenting every unverified dependency and remaining build task.</p>
+    <div class="grid-2">
+      <div class="card card--caution">
+        <h3>Explicitly Unrun / Pending Validations (NOT RUN)</h3>
+        <ul class="clean">
+          <li><strong>Live Human Microphone Trials (<code>NOT RUN</code>):</strong> Automated voice tests used mocked Chromium SpeechRecognition/TTS hooks; noisy-room physical mic trials with Hindi, Tamil, and Kannada speakers remain next.</li>
+          <li><strong>Manual Screen-Reader Checks (<code>NOT RUN</code>):</strong> Automated keyboard focus, ARIA state badges, and reflow passed in Chromium; physical Android TalkBack &amp; NVDA audio checks remain pending.</li>
+          <li><strong>Keyless Offline Audio Transcription (<code>NOT IMPLEMENTED</code>):</strong> Consented local audio saves safely for replay + text entry, without local Whisper models.</li>
+          <li><strong>Paused Phase 6 Completion &amp; Repo Cleanup:</strong> Finish/repair <code>WorkPassbookScreen.tsx</code> JSX &amp; Phase 6 closure wiring (bounded queries, rework acceptance, unresolved closure UI) before clean Docker rebuild on <code>main</code>.</li>
+        </ul>
+      </div>
+      <div class="card card--dark">
+        <h3>Closing Summary — Why KaamGawah Matters</h3>
+        <ul class="clean" style="color:#F5F7FB;">
+          <li><strong>Solves a Real Record-Keeping Gap:</strong> Translates spoken piecework handovers into unambiguous, verified, worker-owned passbook history (<code>₹440</code> confirmed vs. <code>₹270</code> conditional rework vs. <code>-₹40</code> material expenses).</li>
+          <li><strong>Honest, Keyless &amp; Accessible Today:</strong> Cold-starts without secrets, preserves full non-voice keyboard/touch equality across 6 bundled Indian languages, and keeps workers protected via neutral "Worker-reported" provenance.</li>
+          <li><strong>Repository:</strong> <code>github.com/mouneshbelavadi/MaverickMarvels-KaamGawah</code></li>
+        </ul>
+        <p style="font-size:12pt; font-weight:700; color:#9EC0FF; margin-top:0.08in;">
+          KaamGawah — Bolti Passbook · "Every piece counts. Every rupee matters."
         </p>
       </div>
     </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 2 / 7</span>
-      <span>Grounded in WIEGO &amp; Cividep Public Research Only</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 3: ACTUAL SOLUTION & FLOW ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Actual Voice &amp; Passbook Solution</span></div>
-      <span class="pill pill--accepted">Live Implemented Workflow</span>
-    </div>
-
-    <div style="margin-bottom:0.1in;">
-      <h2 class="slide-title">Spoken Entry → Draft Review → 4-Way Reconciliation → On-Demand Read-Back</h2>
-      <p class="subtitle">Every voice or touch update passes explicit Step 2 confirmation (<code>idempotency_key</code> + <code>expected_order_version</code>) before touching SQLite.</p>
-    </div>
-
-    <div class="step-row" style="margin-bottom:0.14in;">
-      <div class="step-box">
-        <strong>1. Speak / Type Batch</strong>
-        <span><code>100</code> pairs @ <code>₹18</code> (<code>Ramesh</code>). Resolves <code>"kal"</code> IST ambiguity (<code>yesterday</code> vs <code>tomorrow</code>); blank payment date never triggers overdue.</span>
-      </div>
-      <div class="step-box">
-        <strong>2. Atomic Bundle</strong>
-        <span><code>35</code> completed + <code>₹40</code> thread commits all-or-none. Unaccepted work shows <code>-₹40</code> net; then <code>+65</code> reaches <code>100/100</code>.</span>
-      </div>
-      <div class="step-box">
-        <strong>3. 4-Way Split</strong>
-        <span><code>80</code> Accepted + <code>15</code> Rework + <code>0</code> Rejected + <code>5</code> Unaccounted (<code>100</code> conserved). Surfaces neutral clarification flags.</span>
-      </div>
-      <div class="step-box">
-        <strong>4. Payment &amp; Query</strong>
-        <span><code>₹1,000</code> received. Read-only balance check answers &amp; speaks <strong>₹440 outstanding</strong> only when tapped (no autoplay).</span>
-      </div>
-      <div class="step-box">
-        <strong>5. Correct &amp; Share</strong>
-        <span>Audited event supersession (<code>F11</code>) + <code>"Worker-reported"</code> text receipt excluding private expenses by default.</span>
-      </div>
-    </div>
-
-    <div class="grid-3" style="flex:1; align-items:stretch;">
-      <div class="shot-frame">
-        <img src="assets/draft-review-en-desktop.png" alt="SharedDraftReview Step 2 Bundle Confirmation Modal" style="max-height:3.65in;" />
-        <span class="shot-caption">Pre-confirm Draft Review: keyboard-trapped modal + atomic bundle preview + Read Summary TTS.</span>
-      </div>
-      <div class="shot-frame">
-        <img src="assets/work-passbook-en-desktop.png" alt="Work Passbook 4-Way Reconciliation Cards 80/15/0/5 and ₹1,440 / ₹1,000 / ₹440" style="max-height:3.65in;" />
-        <span class="shot-caption">Work Passbook: <code>80 / 15 / 0 / 5</code> conservation cards &amp; confirmed <code>₹1,440 / ₹1,000 / ₹440</code>.</span>
-      </div>
-      <div class="shot-frame">
-        <img src="assets/earnings-en-desktop.png" alt="Earnings Screen Separated Confirmed vs Expenses Zones" style="max-height:3.65in;" />
-        <span class="shot-caption">Earnings Screen: IST period filters + Zone separation (Confirmed vs Costs <code>-₹40</code> Net Cash <code>₹960</code>).</span>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 3 / 7</span>
-      <span>Zero Client-Side Calculators · All Arithmetic Computed Authoritatively in Python Paise</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 4: BENEFICIARIES & MARKET LIMITS ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Beneficiaries &amp; Disciplined Beachhead</span></div>
-      <span class="pill">Narrow Wedge Before National Scale</span>
-    </div>
-
-    <div style="margin-bottom:0.12in;">
-      <h2 class="slide-title">Focused First on Piece-Rate Footwear &amp; Garment Artisans, Not Inflated TAM</h2>
-      <p class="subtitle">We distinguish broad national statistics from our initial cluster wedge and clearly separate prototype reality from future targets.</p>
-    </div>
-
-    <div class="grid-2">
-      <div style="display:flex; flex-direction:column; gap:0.14in;">
-        <div class="card">
-          <h3>Population Segmentation vs. Initial Beachhead</h3>
-          <table class="table-clean">
-            <thead>
-              <tr><th>Layer</th><th>Grounded Figure / Anchor</th><th>Role &amp; Analytical Limit</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Broad National Category</strong></td>
-                <td>~74M workers (~44M women) <em>(WIEGO)</em></td>
-                <td>Context only; spans agricultural, craft, and <span class="nowrap">non-piecework</span> home trades. Not an addressable day-1 user count.</td>
-              </tr>
-              <tr>
-                <td><strong>Cluster Beachhead Reference</strong></td>
-                <td>&gt;10,000 local workers in Ambur cluster <em>(Cividep estimate)</em></td>
-                <td>Dense leather stitching hub with acute verbal chit friction (98% piece-rate, 10% countersigned cards in n=80 survey).</td>
-              </tr>
-              <tr>
-                <td><strong>Proposed Phase-1 Pilot Target</strong></td>
-                <td><strong>100 workers (3 months)</strong></td>
-                <td><strong>Target only</strong> via consenting collectives / SHGs — zero users onboarded today.</td>
-              </tr>
-              <tr>
-                <td><strong>Post-Validation Ambition</strong></td>
-                <td><strong>10,000 workers</strong> across multi-cluster hubs</td>
-                <td><strong>Aspirational goal</strong> strictly gated on <span class="nowrap">Phase-1</span> field completion &amp; accuracy validation.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card card--caution">
-          <h3>Explicit Integrity Statement</h3>
-          <p style="font-size:9.6pt;">
-            <strong>No Partnerships or Outcomes Claimed:</strong> Zero NGO MOUs, zero commercial contracts, and zero recovered rupee claims exist today. All active copy (<code>hi-IN</code>, <code>ta-IN</code>) awaits native-speaker validation prior to deployment.
-          </p>
-        </div>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:0.14in;">
-        <div class="card card--teal">
-          <h3>Who Benefits &amp; What Worker Ownership Means</h3>
-          <ul class="clean">
-            <li><strong>Primary Beneficiary — Home-Based Piece-Rate Artisans:</strong> Fast localized logging in Hindi/Hinglish (<code>hi-IN</code>), Tamil (<code>ta-IN</code>, provisional), or English (<code>en-IN</code>), distinguishing confirmed balance (<code>₹440</code>) from conditional rework (<code>₹270</code>).</li>
-            <li><strong>Shared-Phone Household Fit:</strong> Large 48px touch targets, permanent zero-key touch/text path beside mic, and <strong>zero financial autoplay</strong> when others are nearby.</li>
-            <li><strong>Enablers — Worker Collectives &amp; Caseworkers:</strong> Workers can optionally copy or download a plain <code>"Worker-reported"</code> <code>.txt</code> summary (excluding thread expenses by default).</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>Built-In Guardrails for Low-Power Environments</h3>
-          <ul class="clean">
-            <li><strong>Neutral Framing (<code>F10</code>):</strong> Never makes automated accusations or prints fake "contractor-verified" badges; calm <code>"according to your records"</code> language avoids escalating retaliation risk.</li>
-            <li><strong>No Employer Login or Lock-In:</strong> Records stay in the worker-controlled SQLite volume with one-tap deletion (<code>Settings</code> local cache purge &amp; batch/event deletion).</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 4 / 7</span>
-      <span>Distinguishing National Category (WIEGO), Cluster Context (Cividep), &amp; Unvalidated Targets</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 5: ARCHITECTURE, FALLBACK & COST MODEL ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Implementation, Outage Fallback &amp; Cost Model</span></div>
-      <span class="pill pill--accepted">Single-Container · Zero Secret Boot</span>
-    </div>
-
-    <div style="margin-bottom:0.1in;">
-      <h2 class="slide-title">Deterministic Architecture, Keyless Fallback &amp; Transparent Cost Formula</h2>
-      <p class="subtitle">Only actually implemented components are listed below; optional paid cloud providers stay unset by default (<code>SPEECH_PROVIDER=browser</code>).</p>
-    </div>
-
-    <div class="grid-2">
-      <div style="display:flex; flex-direction:column; gap:0.12in;">
-        <div class="card">
-          <h3>Implemented Stack &amp; Keyless Outage Fallbacks</h3>
-          <ul class="clean">
-            <li><strong>Runtime &amp; Storage:</strong> React 19 + TypeScript Vite SPA served single-origin by FastAPI (<code>0.141.1</code>) + Uvicorn + SQLite WAL (<code>/data/kaamgawah.db</code> on <code>kaamgawah_data</code> Docker volume, non-root <code>appuser</code>, Compose <code>3000:8000</code>).</li>
-            <li><strong>Voice &amp; Parser Path:</strong> Browser <code>SpeechRecognition</code> + <code>SpeechSynthesis</code> paired with deterministic backend multilingual parser (<code>en-IN</code>, <code>hi-IN</code>, provisional <code>ta-IN</code>).</li>
-            <li><strong>Absent-Key / Outage / Cost-Spike Fallback:</strong> Unconfigured <code>/api/voice/transcribe</code> cleanly returns <code>503 PROVIDER_UNAVAILABLE</code>. App automatically falls back to browser STT or permanent touch/text forms without breaking any ledger workflow.</li>
-            <li><strong>Offline Boundaries (Honest Limit):</strong> Minimal SW caches UI shell assets only (never <code>/api/*</code> or financial mutations). Consented raw audio saves to IndexedDB (7d, 60s/5 MiB max); <strong>keyless offline blob STT is NOT implemented</strong> — users play back saved clips and type/<span class="nowrap">re-dictate</span> cleanly.</li>
-          </ul>
-        </div>
-
-        <div class="card card--teal">
-          <h3>Privacy &amp; Transaction Integrity Invariants</h3>
-          <p style="font-size:9.3pt;">
-            Integer-paise arithmetic only; <code>BEGIN IMMEDIATE</code> atomic progress+expense transactions; SHA-256 <code>idempotency_key</code> replay + <code>409 STALE_VERSION</code> protection; explicit consent prompt before saving raw audio blobs; no telemetry or secrets.
-          </p>
-        </div>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:0.12in;">
-        <div class="card">
-          <h3>Assumptions-Based Cost Formula (No Fabricated Pricing)</h3>
-          <p style="font-size:9.4pt; color:var(--ink-muted);">
-            Because external provider credentials and vendor tariffs are not locked, costs are modeled as a transparent formula verified against live pricing only if an optional API is enabled:
-          </p>
-          <div class="formula-box" style="padding:0.09in 0.13in; font-size:9pt; line-height:1.36;">
-            Monthly Cost = (M_in × R_stt) + (N_parse × C_llm) + C_tts + C_host<br/><br/>
-            Illustrative Sizing Example (Master Handoff Assumption — NOT Observed Usage):<br/>
-            100 workers × 4 utterances/day × 10 sec × 26 days ≈ 1,733 input min/mo<br/>
-            (before recognition retries, noisy repeats, or server-side TTS).<br/><br/>
-            Default Keyless Browser Mode: R_stt = ₹0 · C_llm = ₹0 · C_tts = ₹0<br/>
-            Cost-spike circuit breaker: switch SPEECH_PROVIDER back to 'browser'.
-          </div>
-          <p style="font-size:8.8pt; color:var(--caution-ink); font-weight:600;">
-            Note: 1,733 input-audio minutes/month is an illustrative pre-retry workload assumption from the project handoff, NOT measured pilot telemetry.
-          </p>
-        </div>
-
-        <div class="shot-frame" style="padding:5px 8px;">
-          <img src="assets/work-passbook-en-mobile.png" alt="Mobile 390px Work Passbook View" style="height:1.38in; width:auto; margin:0 auto; object-fit:contain; background:#FAF8F4;" />
-          <span class="shot-caption">Mobile <code>390px</code> view: 4-way counts render cleanly in a 2×2 grid above the 48px nav.</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 5 / 7</span>
-      <span>Keyless Single-Container Architecture · Zero External API Keys Required to Boot &amp; Run</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 6: LAUNCH & PROPOSED IMPACT ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Launch Plan &amp; Proposed Impact Targets</span></div>
-      <span class="pill pill--caution">Targets &amp; Hypotheses Only — Not Achieved Results</span>
-    </div>
-
-    <div style="margin-bottom:0.12in;">
-      <h2 class="slide-title">Consent-First Validation Path &amp; Measurable Evaluation Hypotheses</h2>
-      <p class="subtitle">Every adoption number and impact indicator below is a proposed study target gated on speaker verification and ethical worker consent.</p>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>Phased Validation &amp; Community Distribution</h3>
-        <ul class="clean" style="margin-top:0.04in;">
-          <li><strong>Stage 0 · Pre-Pilot Discovery (<code>5–10</code> homeworkers):</strong> Consenting qualitative sessions testing voice/touch comfort, shared-phone privacy, and contractor handover risks before any rollout.</li>
-          <li><strong>Stage 1 · Closed Pilot Target (<code>100</code> workers, <code>3 months</code>):</strong> Voluntary opt-in facilitated through worker collectives / SHGs / local NGOs in 1 accessible footwear cluster; zero outreach to employers without explicit worker permission.</li>
-          <li><strong>Stage 2 · Multi-Cluster Expansion Target (<code>10,000</code> workers):</strong> Pursued only if Stage 1 proves unassisted usability, accurate arithmetic clarity, and zero harm.</li>
-          <li><strong>Proposed Sustainability Hypothesis:</strong> Keep core worker usage permanently free; evaluate NGO/collective tooling support or ethical supply-chain grants (no partner or funding confirmed). Never sell worker financial data or enable employer surveillance.</li>
-        </ul>
-      </div>
-
-      <div class="card card--teal">
-        <h3>Proposed Evaluation Targets (Activity 3 Framework)</h3>
-        <table class="table-clean" style="background:#FFFFFF; margin-top:0.04in;">
-          <thead>
-            <tr><th>Proposed Metric</th><th>Target Goal</th><th>Measurement Definition</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Unassisted Entry Completion</strong></td>
-              <td><strong>≥ 80%</strong></td>
-              <td>Standardized piecework flow completed by worker without facilitator assistance.</td>
-            </tr>
-            <tr>
-              <td><strong>Median Routine Entry Time</strong></td>
-              <td><strong>&lt; 20 seconds</strong></td>
-              <td>Start of update to confirmed SQLite save (retaining failed attempts honestly).</td>
-            </tr>
-            <tr>
-              <td><strong>Confirmed Field Accuracy</strong></td>
-              <td><strong>≥ 95%</strong></td>
-              <td>Final confirmed qty / rate / rupees vs consented ground truth (with <code>x/n</code> counts).</td>
-            </tr>
-            <tr>
-              <td><strong>Tracking / Reconciling Time</strong></td>
-              <td><strong>50% reduction</strong></td>
-              <td>Baseline notebook/mental time vs passbook duration on matched batch volume.</td>
-            </tr>
-            <tr>
-              <td><strong>Unresolved Discrepancies</strong></td>
-              <td><strong>30% reduction</strong></td>
-              <td>Unexplained piece/balance differences per closed batch after reporting adjustment.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 6 / 7</span>
-      <span>All Launch &amp; KPI Figures Explicitly Marked as Unvalidated Proposed Targets</span>
-    </div>
-  </section>
-
-  <!-- ==================== SLIDE 7: RISKS, LIMITS & NEXT STEPS ==================== -->
-  <section class="slide">
-    <div class="slide-top">
-      <div class="brand-tag"><span class="brand-badge">KG</span><span>Risks, Prototype Limits &amp; Submission Readiness</span></div>
-      <span class="pill">Honest Engineering &amp; Verification Log</span>
-    </div>
-
-    <div style="margin-bottom:0.1in;">
-      <h2 class="slide-title">Known Technical/Social Risks, Explicit Gaps (<code>NOT RUN</code>) &amp; Immediate Next Steps</h2>
-      <p class="subtitle">Verified code/Docker baseline is complete; human speech, screen-reader, video recording, and external portal checks remain clearly tracked.</p>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h3>Key Risks &amp; Concrete Mitigations</h3>
-        <table class="table-clean">
-          <thead>
-            <tr><th>Risk / Limit</th><th>Prototype Guard / Disclosure</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Acoustic Noise &amp; Phone Variance</strong></td>
-              <td>Browser <code>echoCancellation</code>/<code>noiseSuppression</code> requested (no false promise); narrow clarification prompts + 2-failure touch fallback.</td>
-            </tr>
-            <tr>
-              <td><strong>Offline Blob STT Unavailable Keyless</strong></td>
-              <td>Documented transparently: consented audio saves locally for playback + manual typing rather than faking offline ASR.</td>
-            </tr>
-            <tr>
-              <td><strong>Locale &amp; Dialect Maturity</strong></td>
-              <td><code>hi-IN</code> (unreviewed) and <code>ta-IN</code> (provisional) disclosed cleanly; <code>te-IN</code> / <code>mr-IN</code> deferred; <code>F15</code> second delivery omitted (<code>ADR-008</code>).</td>
-            </tr>
-            <tr>
-              <td><strong>Household / Contractor Privacy</strong></td>
-              <td>No autoplay audio; local-only SQLite; <code>"according to your records"</code> neutral receipts excluding supply costs by default.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="display:flex; flex-direction:column; gap:0.12in;">
-        <div class="card card--dark">
-          <h3>Verified Code &amp; QA Baseline (<code>1074b93</code>)</h3>
-          <ul class="clean" style="color:#FAF8F4;">
-            <li><strong>Original Code (Excl. Skills/Locks/Docs):</strong> <code>59</code> app files (<code>26,534</code> non-blank LOC) + <code>16</code> test/fixture files (<code>3,981</code> LOC) + <code>12</code> config files (<code>338</code> LOC).</li>
-            <li><strong>Automated Checks:</strong> <code>59/59</code> <code>pytest</code>, <code>tsc --noEmit</code> + Vite build (<code>0</code> chunk warnings), <code>smoke</code>, <code>phase3</code>, <code>phase4 [MOCKED SPEECH]</code>, <code>phase5 [MOCKED MEDIA]</code>, <code>phase6</code> (<code>F01–F14, F17–F18</code>, <code>F15 N/A</code>).</li>
-            <li><strong>Clean-Clone Docker (<code>29.4.3</code>, Zero <code>.env</code>):</strong> Built <code>3000:8000</code>, non-root <code>appuser</code>, <code>503</code> keyless transcribe fallback, <code>F16</code> restart &amp; recreate SQLite persistence passed.</li>
-          </ul>
-        </div>
-
-        <div class="card card--caution">
-          <h3>Unfinished Pre-Submission Actions (<code>NOT RUN</code> / <code>PENDING</code>)</h3>
-          <ul class="clean">
-            <li><strong>Live Human Speech &amp; TalkBack/NVDA:</strong> Consenting Hindi &amp; Tamil noisy-room speech trials and manual Android/desktop screen-reader passes (<code>NOT RUN</code>).</li>
-            <li><strong>Video &amp; Public Push:</strong> Capture <code>&lt;=180s</code> live-speaker video (<code>2:50</code> script ready), upload to YouTube, push public repo &amp; run teammate remote clone test (<code>PENDING TEAM ACCESS</code>).</li>
-            <li><strong>Portal Check (<code>M8</code>):</strong> Confirm Round 2 brief &amp; live deadline (<code>29 Nov</code> vs <code>30 Nov</code>) before single team-lead submission.</li>
-          </ul>
-          <p style="font-size:8.4pt; color:var(--ink-muted); margin-top:2px;">
-            References: WIEGO India Home-Based Workers (<code>wiego.org</code>) · Cividep India Ambur Footwear Report &amp; May 2024 Diary (<code>cividep.org</code>).
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <div class="slide-foot">
-      <span>KaamGawah — Bolti Passbook · Slide 7 / 7</span>
-      <span>Selectable-Text PDF Deck · Editable Source: <code>docs/submission/kaamgawah-deck.html</code></span>
-    </div>
+    <div class="slide-foot"><span>KaamGawah — Bolti Passbook · Slide 30 / 30</span><span>Team MaverickMarvels · Text-Only 30-Slide Selectable PDF</span></div>
   </section>
 
 </body>

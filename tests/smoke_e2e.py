@@ -130,6 +130,7 @@ def verify_browser_ui(base_url: str, screenshot_dir: Path | None = None) -> None
                 assert "Server Diagnostics" not in settings_text, "Technical diagnostics should not appear in simplified Settings"
                 assert "Active Language Coverage" not in settings_text, "Language disclaimer should not appear in simplified Settings"
                 assert "Your Profile" in settings_text
+                assert "Not configured (key not set)" in settings_text, "Settings should display keyless provider status"
 
                 # Verify global Log Out button is visible right in the header & signs out cleanly
                 if label == "desktop-1280":

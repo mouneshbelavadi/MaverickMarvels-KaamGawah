@@ -43,7 +43,7 @@ def test_health_ready_returns_ok_and_request_id(client: TestClient) -> None:
     parsed = HealthResponse.model_validate(data)
     assert parsed.status == "ok"
     assert parsed.database == "ready"
-    assert parsed.schema_version == 2
+    assert parsed.schema_version == 3
     assert parsed.demo_mode is True
     assert parsed.timestamp_utc.endswith("Z")
 
@@ -112,7 +112,8 @@ def test_capabilities_keyless_defaults(client: TestClient) -> None:
     assert isinstance(caps.parser_locales, list)
     assert caps.supported_units == ["pair", "piece", "dozen", "bundle"]
     assert caps.features.single_delivery_plus_correction is True
-    assert caps.features.rework_resubmission_lifecycle is False
+    assert caps.features.rework_resubmission_lifecycle is True
+    assert caps.features.explicit_batch_closure is True
     assert caps.features.contractor_verified_acknowledgment is False
 
 

@@ -1,4 +1,4 @@
-"""Render editable 7-slide HTML deck into selectable-text PDF and verify every page."""
+"""Render editable 30-slide text-only HTML deck into selectable-text PDF and verify every page."""
 
 from __future__ import annotations
 
@@ -16,6 +16,9 @@ def build_and_verify_pdf() -> dict[str, object]:
     pdf_path = repo_root / "docs" / "submission" / "kaamgawah-pitch-deck.pdf"
     render_dir = Path(tempfile.gettempdir()) / "kaamgawah-pdf-pages"
     render_dir.mkdir(parents=True, exist_ok=True)
+
+    html_source = html_path.read_text(encoding="utf-8")
+    assert "<img" not in html_source.lower(), "Text-only deck must contain zero <img> tags"
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -39,49 +42,58 @@ def build_and_verify_pdf() -> dict[str, object]:
     page_summaries = []
     full_text_parts = []
     try:
-        assert doc.page_count == 7, f"Expected 7 slides in PDF, got {doc.page_count}"
+        assert doc.page_count == 30, f"Expected 30 slides in PDF, got {doc.page_count}"
         for idx in range(doc.page_count):
             pg = doc[idx]
             text = pg.get_text("text").strip()
-            assert len(text) >= 200, f"Slide {idx + 1} extracted selectable text too short ({len(text)} chars)"
+            assert len(text) >= 400, f"Slide {idx + 1} extracted selectable text too short ({len(text)} chars)"
             assert "\ufffd" not in text, f"Slide {idx + 1} extracted text contains replacement glyph U+FFFD"
-            assert f"Slide {idx + 1} / 7" in text, f"Slide {idx + 1} footer clipped or missing in extracted text"
+            assert f"Slide {idx + 1} / 30" in text, f"Slide {idx + 1} footer clipped or missing in extracted text"
+            assert len(pg.get_images()) == 0, f"Slide {idx + 1} contains embedded raster images"
             full_text_parts.append(text)
-            pix = pg.get_pixmap(dpi=150)
+            pix = pg.get_pixmap(dpi=120)
             png_path = render_dir / f"slide_{idx + 1}.png"
             pix.save(str(png_path))
             page_summaries.append(
                 {
                     "page": idx + 1,
                     "chars": len(text),
-                    "first_line": text.splitlines()[0] if text else "",
                     "rendered_png": str(png_path),
                 }
             )
     finally:
         doc.close()
 
+    pdf_bytes = pdf_path.stat().st_size
+    assert pdf_bytes <= 10 * 1024 * 1024, f"PDF exceeds 10 MB limit: {pdf_bytes} bytes"
+
     combined = "\n".join(full_text_parts)
     required_topics = [
+        "The Problem",
+        "Primary Users",
+        "Secondary Users",
+        "What It Depends On",
+        "Launch Plan",
         "WIEGO",
         "Cividep",
-        "74M",
+        "74 Million",
         "80",
         "1,440",
         "440",
         "1,733",
         "SPEECH_PROVIDER",
         "NOT RUN",
-        "PENDING TEAM DETAILS",
+        "MaverickMarvels",
     ]
     missing = [tok for tok in required_topics if tok not in combined]
     assert not missing, f"Missing expected tokens in extracted PDF text: {missing}"
 
     return {
         "pdf_path": str(pdf_path),
-        "pdf_bytes": pdf_path.stat().st_size,
+        "pdf_bytes": pdf_bytes,
         "page_count": len(page_summaries),
-        "pages": page_summaries,
+        "total_extracted_chars": sum(item["chars"] for item in page_summaries),
+        "embedded_images": 0,
         "required_tokens_verified": required_topics,
     }
 

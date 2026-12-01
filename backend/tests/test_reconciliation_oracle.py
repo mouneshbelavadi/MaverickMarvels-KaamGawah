@@ -262,6 +262,9 @@ def test_lakshmi_canonical_oracle_steps_3_to_7() -> None:
     assert as_of_standing == {
         "total_outstanding_paise": 44000,
         "total_advance_or_credit_paise": 0,
+        "closed_clean_orders_count": 0,
+        "closed_unresolved_orders_count": 0,
+        "closed_unresolved_outstanding_paise": 0,
     }
 
     # Receipt preview excludes personal expenses by default
@@ -615,6 +618,9 @@ def test_workspace_summary_no_cross_netting_and_ist_period_separation() -> None:
     assert as_of_standing == {
         "total_outstanding_paise": 44000,
         "total_advance_or_credit_paise": 20000,
+        "closed_clean_orders_count": 0,
+        "closed_unresolved_orders_count": 0,
+        "closed_unresolved_outstanding_paise": 0,
     }
 
     # November IST period flow:
