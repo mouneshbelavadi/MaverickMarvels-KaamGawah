@@ -97,6 +97,10 @@ class AppSettings(BaseSettings):
         default_factory=_default_static_dir,
         description="Directory containing compiled frontend static bundle assets.",
     )
+    cors_allow_origins: str = Field(
+        default="*",
+        description="Comma-separated allowed CORS origins for split frontend/backend hosting.",
+    )
 
     @field_validator("app_db_path", mode="before")
     @classmethod
@@ -140,6 +144,14 @@ class AppSettings(BaseSettings):
     def keyless_mode(self) -> bool:
         """Whether the backend is operating without any external speech/LLM keys."""
         return not (self.upload_stt_configured or self.llm_parser_configured)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated CORS origins cleanly."""
+        raw = (self.cors_allow_origins or "*").strip()
+        if not raw or raw == "*":
+            return ["*"]
+        return [item.strip() for item in raw.split(",") if item.strip()] or ["*"]
 
 
 @lru_cache(maxsize=1)

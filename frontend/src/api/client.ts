@@ -819,6 +819,27 @@ function isCapabilitiesResponse(value: unknown): value is CapabilitiesResponse {
   );
 }
 
+const API_BASE_URL: string = (
+  (typeof import.meta !== "undefined" &&
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_API_BASE_URL) ||
+  ""
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+/** Resolve `/api/...` paths cleanly for both single-origin Docker and split Vercel/Render hosting. */
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+  if (!API_BASE_URL) {
+    return path;
+  }
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${API_BASE_URL}${normalizedPath}`;
+}
+
 interface RequestApiJsonOptions<T> {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
@@ -866,7 +887,7 @@ async function requestApiJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await fetch(resolveApiUrl(path), init);
   } catch (error: unknown) {
     return makeErrorResult(buildTransportError(error, signal));
   }
@@ -1239,7 +1260,7 @@ export async function transcribeVoiceAudio(options: {
 
   let response: Response;
   try {
-    response = await fetch("/api/voice/transcribe", {
+    response = await fetch(resolveApiUrl("/api/voice/transcribe"), {
       method: "POST",
       headers: { Accept: "application/json" },
       body: formData,
